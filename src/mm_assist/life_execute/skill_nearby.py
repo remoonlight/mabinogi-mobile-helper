@@ -1,6 +1,7 @@
 """生活技能格 → 详情物 → 寻找附近。流程结束=曾 stp=1 后新鲜主界面明确待机。"""
 
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 from mm_assist.life_plan.game_stop import operation_wall_time
 
@@ -190,12 +191,11 @@ def execute_skill_nearby(
 
             if layer != "detail" and not _wanted_skill_list():
                 nav = prepare_to(
-                    "gather_skill",
+                    UiTarget("gather_skill", skill_id=sid),
                     grab=_frame,
                     click=_click,
                     on_progress=_prog,
                     root=root,
-                    skill_id=sid,
                     title=f"采集 {out_name}",
                     read_stp=_stp,
                     **({'native_only': True} if kwargs.get('native_only') else {}),

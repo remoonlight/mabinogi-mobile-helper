@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 from native_geometry import synthetic_frame
 import time
 from types import SimpleNamespace as NS
@@ -44,7 +45,7 @@ def test_standalone_wood_continues_without_back_navigation():
     def resolve(frame):
         node=ni.compute_inspect(frame,view=_view(native))['node']
         return UiWhere(node,1,0,0,'direct+mem',stack_ready=True,stack_sampled_ts=time.time())
-    result=ui_nav.ensure_node('facility',facility='wood',grab=lambda:frame,
+    result=ui_nav.ensure_node(UiTarget('facility', facility='wood'),grab=lambda:frame,
         click=lambda x,y:clicks.append((x,y)) or True,sleep_fn=lambda _:None,resolve=resolve,
         already_ok=lambda img:ps.detect_facility_page(img,expected='wood',memory_view=native)['ok'])
     assert result.ok and result.status=='at_node'
@@ -54,7 +55,7 @@ def test_standalone_wood_continues_without_back_navigation():
 def test_named_destination_does_not_make_unknown_facility_wrong(monkeypatch):
     monkeypatch.setattr(ui_nav,'locate_edge',lambda *a,**k:(7,8))
     clicks=[]
-    result=ui_nav.ensure_node('facility',facility='wood',grab=lambda:object(),
+    result=ui_nav.ensure_node(UiTarget('facility', facility='wood'),grab=lambda:object(),
         click=lambda x,y:clicks.append((x,y)) or True,sleep_fn=lambda _:None,
         resolve=lambda _:UiWhere('facility',1,0,0,'mem'),already_ok=lambda _:False,
         leave_wrong_page=lambda _:False)

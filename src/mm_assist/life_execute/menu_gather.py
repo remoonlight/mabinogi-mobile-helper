@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 from mm_assist.life_plan.types import ExecuteResult
 
 
@@ -35,7 +36,7 @@ def execute_menu_gather(cfg=None, win=None, *, mat, skill='', detail='', items=N
         if own_production:production_mode(True)
         for sid in skills:
             if cancelled():return ExecuteResult(False, 'cancel', '已停止操作')
-            result = ui_act.prepare_to('gather_skill', grab=frame, click=click, skill_id=sid,
+            result = ui_act.prepare_to(UiTarget('gather_skill', skill_id=sid), grab=frame, click=click, 
                 native_only=True, resolve=resolve, on_progress=kwargs.get('on_progress'),
                 root=kwargs.get('root'), sleep_fn=kwargs.get('sleep_fn'), read_stp=kwargs.get('read_stp'))
             if not result.ok:return result

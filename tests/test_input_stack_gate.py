@@ -1,4 +1,5 @@
 """Retained click-shield stack must block input on the visible underlying hub."""
+from mm_assist.life_execute.ui_logic import UiTarget
 from native_geometry import synthetic_frame
 from types import SimpleNamespace
 import time
@@ -99,7 +100,7 @@ def test_live_hub_stack_waits_for_shield_before_real_card_location(monkeypatch, 
         clicks.append((x,y))
         return True
     monkeypatch.setattr('mm_assist.tool_repair.op_cancelled', lambda: mode == 'cancel' and clock[0] >= .3)
-    result = ui_nav.ensure_node('facility', facility='metal',
+    result = ui_nav.ensure_node(UiTarget('facility', facility='metal'), 
         grab=lambda: arrived if clicks else frame, click=click,
         resolve=lambda f: ui_logic.resolve_navigation(f, reader=reader),
         sleep_fn=lambda s: clock.__setitem__(0, clock[0]+s))

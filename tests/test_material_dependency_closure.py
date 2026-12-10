@@ -71,7 +71,7 @@ def test_magic_herb_missing_native_model_never_uses_recipe_fallback(monkeypatch)
     from mm_assist.life_execute import menu_gather, obtain_gather, ui_act
     frame=ClientGeometry((1440,1920));calls=[]
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
-    monkeypatch.setattr(ui_act,'prepare_to',lambda target,**kw: calls.append(target) or ExecuteResult(True,'at_node'))
+    monkeypatch.setattr(ui_act,'prepare_to',lambda target,**kw: calls.append(target.page) or ExecuteResult(True,'at_node'))
     monkeypatch.setattr(obtain_gather,'execute_obtain_gather',lambda *a,**kw:
         calls.append(('source',kw['mat'])) or ExecuteResult(False,'gather_source_missing'))
     def resolve(*a):

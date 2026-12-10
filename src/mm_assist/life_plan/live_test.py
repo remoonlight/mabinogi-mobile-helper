@@ -1,4 +1,5 @@
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 import hashlib
 import json
@@ -726,7 +727,7 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
                         on_progress=progress)
                 else:
                     result = ensure_node(
-                        target, skill_id=skill, facility=facility, item_name=item_name,
+                        UiTarget(target, skill_id=skill, facility=facility, item_name=item_name), 
                         grab=lambda: grab_client(win),
                         click=lambda x, y: click_client(win, x, y, hold_s=0.08),
                         drag_fn=lambda x0, y0, x1, y1: drag_client(win, x0, y0, x1, y1, end_hold_s=0.4),

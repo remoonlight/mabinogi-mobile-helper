@@ -43,7 +43,7 @@ def test_entry_only_reaches_items_then_stops_before_any_recipe_or_primary_action
     args['resolve'] = resolve
     targets = []
     def nav(target, **kw):
-        targets.append(target); args['do_click'](1, 2)
+        targets.append(target.page); args['do_click'](1, 2)
         return ExecuteResult(True, 'page_matched')
     monkeypatch.setattr(ui_act, 'prepare_to', nav)
     flow._visits['滴答螢火蟲'] = 1

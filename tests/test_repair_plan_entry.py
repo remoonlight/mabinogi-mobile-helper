@@ -32,7 +32,7 @@ def test_repair_plan_prepares_open_facility_before_repairing(monkeypatch, arrive
         return ui_logic.UiWhere(page, 0, 0, None, "fixture")
 
     def prepare(target, **kwargs):
-        progress.append(target)
+        progress.append(target.page)
         return original_prepare(target, **kwargs, resolve=resolve,
                                 sleep_fn=lambda _: None, read_stp=lambda: 0)
 

@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 import time
 from types import SimpleNamespace
 
@@ -44,7 +45,7 @@ def test_direct_navigation_does_not_find_menu_or_click_under_result():
     where = resolve(image)
     assert where.node == 'overlay'
     clicked = []
-    result = ui_nav.ensure_node('facility', facility='medicine', grab=lambda:image,
+    result = ui_nav.ensure_node(UiTarget('facility', facility='medicine'), grab=lambda:image,
         resolve=resolve, click=lambda *xy: clicked.append(xy), sleep_fn=lambda _:None)
     assert not result.ok and not clicked
 

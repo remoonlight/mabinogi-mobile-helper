@@ -170,8 +170,8 @@ def test_skill_nearby_waits_stp_then_counts(monkeypatch):
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'main_hud', 'zh': '主界面-待机'})
 
     def fake_prepare(target, **_k):
-        targets.append(str(target))
-        return ExecuteResult(ok=True, status='at_node', message=str(target))
+        targets.append(target.page)
+        return ExecuteResult(ok=True, status='at_node', message=target.page)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
     from synthetic_skill_facts import transition_io
@@ -202,8 +202,8 @@ def test_skill_nearby_detail_clicks_nearby_without_main_hud(monkeypatch):
     monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
 
     def fake_prepare(target, **_k):
-        targets.append(str(target))
-        return ExecuteResult(ok=True, status='at_node', message=str(target))
+        targets.append(target.page)
+        return ExecuteResult(ok=True, status='at_node', message=target.page)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     from synthetic_skill_facts import transition_io
     sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=True)
@@ -231,8 +231,8 @@ def test_skill_nearby_life_grid_does_not_prepare_main_hud(monkeypatch):
     monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
 
     def fake_prepare(target, **_k):
-        targets.append(str(target))
-        return ExecuteResult(ok=True, status='at_node', message=str(target))
+        targets.append(target.page)
+        return ExecuteResult(ok=True, status='at_node', message=target.page)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     from synthetic_skill_facts import transition_io
     sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
@@ -258,8 +258,8 @@ def test_skill_nearby_inspect_hud_clicks_despite_resolve_unknown(monkeypatch):
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'main_hud', 'zh': '主界面-待机'})
 
     def fake_prepare(target, **_k):
-        targets.append(str(target))
-        return ExecuteResult(ok=True, status='at_node', message=str(target))
+        targets.append(target.page)
+        return ExecuteResult(ok=True, status='at_node', message=target.page)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
     from synthetic_skill_facts import transition_io
@@ -278,7 +278,7 @@ def test_skill_nearby_unread_inspect_does_not_click(monkeypatch):
     targets: list[str] = []
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('unknown', 0, 0, 0, 'mem'))
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {})
-    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(str(target)) or None)
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(target.page) or None)
     clicks: list[tuple[int, int]] = []
     from synthetic_skill_facts import transition_io
     sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
@@ -306,8 +306,8 @@ def test_skill_nearby_facility_recipe_prepares(monkeypatch):
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'facility:medicine:淨淨蘑菇孢子', 'zh': '制作-加工-药品加工-净净蘑菇孢子'})
 
     def fake_prepare(target, **_k):
-        targets.append(str(target))
-        return ExecuteResult(ok=True, status='at_node', message=str(target))
+        targets.append(target.page)
+        return ExecuteResult(ok=True, status='at_node', message=target.page)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
     from synthetic_skill_facts import transition_io
@@ -345,7 +345,7 @@ def test_skill_nearby_matching_list_skips_prepare(monkeypatch):
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_skill:herb', 'zh': '角色-生活技能-採集藥草'})
     monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
     monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
-    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(str(target)) or ExecuteResult(True, 'at_node'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(target.page) or ExecuteResult(True, 'at_node'))
     clicks: list[tuple[int, int]] = []
     from synthetic_skill_facts import transition_io
     sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
@@ -383,7 +383,7 @@ def test_skill_nearby_wrong_skill_list_still_prepares(monkeypatch):
     )
     monkeypatch.setattr(
         "mm_assist.life_execute.ui_act.prepare_to",
-        lambda target, **_k: targets.append(str(target)) or ExecuteResult(True, "at_node"),
+        lambda target, **_k: targets.append(target.page) or ExecuteResult(True, "at_node"),
     )
     stp = [1, 0]
     execute_skill_nearby(

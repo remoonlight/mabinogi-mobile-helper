@@ -1,5 +1,7 @@
 # 状态栏代码入口
 
+`ui_logic.UiTarget`集中声明目标页、技能、设施与物品；`ui_act.prepare_to`和`ui_nav.ensure_node`在入口取同一对象，业务不再分散传导航目标字段，既有路径图与逐步确认沿用。
+
 2026-12-10：platform.capture.Grabber._wgc_client在auto路径复用platform.wgc.WgcCapture；后者以进程活句柄／PID、HWND、客户区及DWM边框绑定，双边检查且只接受请求后的渲染／回调。_generation隔离迟到转换，close经_stop_capture_frame解除Python及原生包装器的引用环，清空像素并关闭进程句柄；共享get_grabber／configure_grabber由_default_lock保护。WGC失败回到PrintWindow，显式后端与地图私有采图规则保持。45项独立契约和5个旧源反例、当前API24对截图及实际GC回收见`logs/life_verify_20261001/mmml_reduce_20261210_wgc_backend_102751_review.json`、benchmark_final.json和native_release_confirmed.json。
 
 2026-12-10：platform.capture生产路径保持PrintWindow；scratch/mmml_reduce_20261210_capture_buffer_101407/wgc_session.py为待接入原生窗口捕获原型，按HWND／客户区、请求代与回调时间取新帧，BGR在回调中生成且独立持有。实际原型成对截图27.87105→7.87950ms，源和测试字节未改。时间戳语义查[微软帧时间说明](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframe.systemrelativetime)；原始timespan及回调QPC保存在wgc_benchmark.json，不归零改写。证据`logs/life_verify_20261001/mmml_reduce_20261210_capture_buffer_101407_review.json`。

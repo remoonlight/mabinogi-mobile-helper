@@ -19,7 +19,7 @@ from mm_assist.life_execute.ui_act import (
     stack_has_facility_result,
     _from_node,
 )
-from mm_assist.life_execute.ui_logic import UiWhere
+from mm_assist.life_execute.ui_logic import UiTarget, UiWhere
 from mm_assist.life_plan.types import ExecuteResult, PlanItem
 from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
 
@@ -87,7 +87,7 @@ def test_click_spot_stops_when_cancelled(monkeypatch):
 
 
 def test_nav_target_wired_kinds():
-    assert nav_target(PlanItem(id="p1", kind="repair", title="修")) == ("main_hud", "", "")
+    assert nav_target(PlanItem(id="p1", kind="repair", title="修")) == UiTarget("main_hud")
     g = PlanItem(
         id="p1",
         kind="gather",
@@ -95,7 +95,7 @@ def test_nav_target_wired_kinds():
         skill="日常採集",
         detail="水井",
     )
-    assert nav_target(g) == ("gather_skill", "daily", "")
+    assert nav_target(g) == UiTarget("gather_skill", skill_id="daily")
     feed = PlanItem(
         id="p1",
         kind="feed",
@@ -103,7 +103,26 @@ def test_nav_target_wired_kinds():
         facility="metal",
         recipe="合金鋼錠",
     )
-    assert nav_target(feed) == ("facility", "", "metal")
+    assert nav_target(feed) == UiTarget("facility", facility="metal")
+    assert nav_target(PlanItem(id="c", kind="claim", title="领", facility="food")) == UiTarget("facility", facility="food")
+
+
+@pytest.mark.parametrize('native_only', [False, True])
+def test_prepare_passes_the_complete_target_to_navigation(monkeypatch, native_only):
+    from mm_assist.life_plan.types import ExecuteResult
+
+    target = UiTarget('facility_recipe', facility='metal', item_name='合金鋼錠')
+    seen = []
+    def navigate(destination, **options):
+        seen.append((destination, options))
+        return ExecuteResult(True, 'at_node')
+    monkeypatch.setattr('mm_assist.life_execute.ui_nav.ensure_node', navigate)
+    result = prepare_to(target, grab=object, click=lambda *xy: pytest.fail('already at target'),
+        resolve=lambda _: UiWhere('facility:metal:合金鋼錠', 1, 0, 0, 'direct+mem', facility_id='metal'),
+        sleep_fn=lambda _: None, native_only=native_only)
+    assert result.ok and len(seen) == 1
+    assert seen[0][0] is target
+    assert not {'skill_id', 'facility', 'item_name'}.intersection(seen[0][1])
 
 
 def test_prepare_waits_stp_on_hud_then_overlay(monkeypatch):
@@ -129,12 +148,11 @@ def test_prepare_waits_stp_on_hud_then_overlay(monkeypatch):
         stp["n"] = 0
 
     r = prepare_to(
-        "facility",
+        UiTarget("facility", facility="cloth"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=sleep,
         read_stp=lambda: stp["n"],
-        facility="cloth",
     )
     assert r.ok is True
     assert clicks == []
@@ -160,12 +178,11 @@ def test_prepare_waits_for_pending_unknown_then_proceeds_without_click(monkeypat
         lambda *a, **k: ExecuteResult(True, "at_node", "facility"),
     )
     r = prepare_to(
-        "facility",
+        UiTarget("facility", facility="metal"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda _s: None,
         read_stp=lambda: 0,
-        facility="metal",
     )
     assert r.ok is True
     assert clicks == []
@@ -184,12 +201,11 @@ def test_prepare_pending_unknown_timeout_does_not_click(monkeypatch):
         lambda _f=None: UiWhere("unknown", None, None, None, "direct_pending"),
     )
     r = prepare_to(
-        "facility",
+        UiTarget("facility", facility="metal"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda s: now.__setitem__(0, now[0] + float(s)),
         read_stp=lambda: 0,
-        facility="metal",
     )
     assert r.ok is False
     assert r.status == "unknown_ui"
@@ -213,12 +229,11 @@ def test_prepare_true_hud_stack_ready_not_unknown_ui(monkeypatch):
         lambda *a, **k: ExecuteResult(True, "at_node", "gather_skill"),
     )
     r = prepare_to(
-        "gather_skill",
+        UiTarget("gather_skill", skill_id="daily"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda _s: None,
         read_stp=lambda: 0,
-        skill_id="daily",
     )
     assert r.ok is True
     assert clicks == []
@@ -238,12 +253,11 @@ def test_prepare_inspect_idle_not_unknown_ui(monkeypatch):
         lambda *a, **k: ExecuteResult(True, "at_node", "facility"),
     )
     r = prepare_to(
-        "facility",
+        UiTarget("facility", facility="metal"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda _s: None,
         read_stp=lambda: 0,
-        facility="metal",
     )
     assert r.ok is True
     assert clicks == []
@@ -273,12 +287,11 @@ def test_prepare_live_inspect_hud_while_stack_scan_pending(monkeypatch):
         lambda *a, **k: ExecuteResult(True, "at_node", "gather_skill"),
     )
     r = prepare_to(
-        "gather_skill",
+        UiTarget("gather_skill", skill_id="daily"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda _s: None,
         read_stp=lambda: 0,
-        skill_id="daily",
     )
     assert r.ok is True
     assert r.status != "unknown_ui"

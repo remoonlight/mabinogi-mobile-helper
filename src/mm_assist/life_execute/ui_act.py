@@ -7,7 +7,7 @@ from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_ti
 from dataclasses import replace
 from typing import Any, Callable
 
-from mm_assist.life_execute.ui_logic import UiWhere, graph_node, hud_page_pending, recognized_click_xy
+from mm_assist.life_execute.ui_logic import UiTarget, UiWhere, graph_node, hud_page_pending, recognized_click_xy
 from mm_assist.memory.readers.ui_stack import (
     stack_common_popup,
     stack_inv,
@@ -568,17 +568,16 @@ def click_spot(
     return None
 
 
-def nav_target(item: PlanItem) -> tuple[str, str, str]:
-    """返回 (ensure_node 目标, skill_id, facility)。"""
+def nav_target(item: PlanItem) -> UiTarget:
     kind = str(item.kind or "")
     if kind == "repair":
-        return "main_hud", "", ""
+        return UiTarget("main_hud")
     if kind == "gather":
         skill = skill_id_for(str(item.skill or "").strip())
-        return "gather_skill", skill, ""
+        return UiTarget("gather_skill", skill_id=skill)
     if kind in {"feed", "claim"}:
-        return "facility", "", str(item.facility or "").strip()
-    return "", "", ""
+        return UiTarget("facility", facility=str(item.facility or "").strip())
+    return UiTarget("")
 
 
 def have_layer(where: UiWhere) -> str:
@@ -635,15 +634,12 @@ def _from_node(where: UiWhere) -> str:
 
 
 def prepare_to(
-    target: str,
+    target: UiTarget | str,
     *,
     grab: Callable[[], Any],
     click: Callable[[int, int], bool],
     on_progress: Callable[[str], None] | None = None,
     root: Any = None,
-    skill_id: str = "",
-    facility: str = "",
-    item_name: str = "",
     title: str = "",
     allow_dialog: bool = False,
     read_stp: Callable[[], int | None] | None = None,
@@ -653,7 +649,8 @@ def prepare_to(
     leave_wrong_page: Callable[[Any], bool] | None = None,
     native_only: bool = False,
 ) -> ExecuteResult:
-    """正式导航统一沿当前页面走允许边；注入观测器保留兼容测试路径。"""
+    destination = UiTarget(target) if isinstance(target, str) else target
+    target, skill_id, facility = destination.page, destination.skill_id, destination.facility
     import time
 
     from mm_assist.life_execute.ui_nav import (
@@ -747,8 +744,7 @@ def prepare_to(
             stop = read_stp() if read_stp is not None else getattr(view, 'stp', None)
             if stop != 0:
                 return ExecuteResult(False, 'stp_busy' if stop == 1 else 'stp_unknown', '等待原生主界面明确待机')
-        return ensure_node(target, grab=grab, click=click, root=root, skill_id=skill_id,
-            facility=facility, item_name=item_name, on_progress=on_progress,
+        return ensure_node(destination, grab=grab, click=click, root=root, on_progress=on_progress,
             sleep_fn=sleep_fn, already_ok=already_ok, leave_wrong_page=leave_wrong_page,
             resolve=resolver, native_only=True)
 
@@ -953,14 +949,11 @@ def prepare_to(
     already = already_ok
 
     return ensure_node(
-        target,
+        destination,
         grab=grab,
         click=click,
         on_progress=on_progress,
         root=root,
-        skill_id=skill_id,
-        facility=facility,
-        **({'item_name': item_name} if item_name else {}),
         already_ok=already,
         leave_wrong_page=leave_wrong_page,
         sleep_fn=sleep_fn,

@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 import copy
 import time
 from types import SimpleNamespace as NS
@@ -78,7 +79,7 @@ def navigation(waiting,grid,monkeypatch):
         state.inputs.append((x,y));state.clicked=True;return True
     @w.m.guard_life_pump
     def work(cfg,win):
-        return ui_nav.ensure_node('gather_skill',grab=lambda:w.clear,click=click,skill_id='mine',
+        return ui_nav.ensure_node(UiTarget('gather_skill', skill_id='mine'),grab=lambda:w.clear,click=click,
             native_only=True,resolve=resolve,sleep_fn=lambda _:None)
     state.run=lambda:work(None,state.win);state.captures=captures;state.w=w;state.native=native;state.reader=reader
     yield state

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from mm_assist.config import ROOT
-from mm_assist.life_execute.ui_logic import graph_node, hud_page_pending, is_craft_shell, observe, Observation, recognized_click_xy, read_inspect_record, resolve_navigation, skip_click, skip_wait_ui_params, ui_param_key
+from mm_assist.life_execute.ui_logic import UiTarget, graph_node, hud_page_pending, is_craft_shell, observe, Observation, recognized_click_xy, read_inspect_record, resolve_navigation, skip_click, skip_wait_ui_params, ui_param_key
 from mm_assist.life_plan.types import ExecuteResult
 from mm_assist.platform.match import match_template as _match
 
@@ -582,15 +582,12 @@ def _native_edge_check(where,frame,edge,xy,*,root,skill_id,facility,item_name):
 
 
 def ensure_node(
-    target: str,
+    target: UiTarget | str,
     *,
     grab: Callable[[], Any],
     click: Callable[[int, int], bool],
     on_progress: Callable[[str], None] | None = None,
     root: Path | None = None,
-    skill_id: str = "",
-    facility: str = "",
-    item_name: str = "",
     already_ok: Callable[[Any], bool] | None = None,
     leave_wrong_page: Callable[[Any], bool] | None = None,
     sleep_fn: Callable[[float], None] | None = None,
@@ -598,7 +595,8 @@ def ensure_node(
     drag_fn: Callable[[int, int, int, int], Any] | None = None,
     native_only: bool = False,
 ) -> ExecuteResult:
-    """从当前任意已知页沿允许边走到 target。单击后即时确认；认不到不点。"""
+    destination = UiTarget(target) if isinstance(target, str) else target
+    target, skill_id, facility, item_name = destination.page, destination.skill_id, destination.facility, destination.item_name
     sleeper = sleep_fn or __import__("time").sleep
     resolver = resolve or resolve_navigation
     from mm_assist.perception.item_sense import GATHER_SKILL_IDS, fold_zh
@@ -1094,7 +1092,7 @@ def ensure_node(
             if mismatch.status == "wrong_skill":
 
 
-                back = ensure_node("life_grid", grab=grab, click=click,
+                back = ensure_node(UiTarget("life_grid"), grab=grab, click=click,
                     on_progress=on_progress, root=root, sleep_fn=sleep_fn, resolve=resolve,
                     **({'native_only': True} if native_only else {}))
                 if not back.ok:

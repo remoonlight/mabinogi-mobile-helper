@@ -115,7 +115,7 @@ def flow(monkeypatch, *, fault='', mat='煤炭', inventory_identity=None):
         clicks.append((x, y)); state['page'] += 1
         return True
     def nav(target, **k):
-        assert target == 'inventory' and k['native_only'] is True
+        assert target.page == 'inventory' and k['native_only'] is True
         return ExecuteResult(True, 'at_node')
     monkeypatch.setattr(ui_nav, 'ensure_node', nav)
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)

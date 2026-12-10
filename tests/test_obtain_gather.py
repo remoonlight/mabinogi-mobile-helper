@@ -1,4 +1,5 @@
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 import time
 import copy
@@ -35,7 +36,7 @@ def test_sap_repeated_plan_leaves_inventory_for_softwood_recipe(monkeypatch):
     prepare, clicks = [], []
 
     def prepare_to(target, **kwargs):
-        prepare.append((target, kwargs.get('facility'), kwargs.get('item_name')))
+        prepare.append((target.page, target.facility, target.item_name))
         return ExecuteResult(False, 'fixture_stop')
 
     monkeypatch.setattr(ui_act, 'prepare_to', prepare_to)
@@ -211,7 +212,7 @@ def test_sap_keeps_dispatch_when_interrupted_and_does_not_reopen_for_observation
 
     nav = []
     monkeypatch.setattr(ui_act, 'prepare_to', lambda target, **kw:
-                        nav.append(target) or ExecuteResult(True, 'at_node'))
+                        nav.append(target.page) or ExecuteResult(True, 'at_node'))
     monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda frame:
         ui_logic.UiWhere(sap_sense.OBTAIN_PAGE, 1, 0, 0, 'fixture',
                          stack_ready=True, stack_sampled_ts=time.time(), mmml_view=sap_facts['obtain']))
@@ -261,7 +262,7 @@ def test_sap_unverified_recipe_does_not_open_material(monkeypatch, sap_frames, s
         stamp = time.time() if fresh else previous_stamp
         return ui_logic.UiWhere(node, 1, 0, 0, 'fixture', stack_ready=True, stack_sampled_ts=stamp, mmml_view=sap_facts['list'])
 
-    result = ui_nav.ensure_node('facility_recipe', facility='wood', item_name=sap_sense.RECIPE,
+    result = ui_nav.ensure_node(UiTarget('facility_recipe', facility='wood', item_name=sap_sense.RECIPE), 
         grab=lambda: sap_frames['list'], click=lambda x, y: clicks.append((x, y)) or True,
         resolve=resolve, sleep_fn=lambda _: None)
     assert result.status == 'nav_verify_timeout'

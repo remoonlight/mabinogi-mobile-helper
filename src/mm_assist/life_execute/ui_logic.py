@@ -50,6 +50,14 @@ KNOWN_NODES = (
 
 
 @dataclass(frozen=True)
+class UiTarget:
+    page: str
+    skill_id: str = ""
+    facility: str = ""
+    item_name: str = ""
+
+
+@dataclass(frozen=True)
 class UiWhere:
     node: str
     menu: int | None

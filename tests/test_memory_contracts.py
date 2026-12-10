@@ -14,15 +14,17 @@ def test_repository_configuration_matches_explicit_registration():
 def test_layout_config_checkout_preserves_registered_bytes():
     import subprocess
     from mm_assist.config import ROOT
+    from mm_assist.memory.client_build import configuration_files
 
-    relative = 'knowledge/ui/config/il2cpp_layout_checks.json'
-
-    checked_out = subprocess.check_output(
-        ['git', '-c', 'core.autocrlf=true', 'cat-file', '--filters', f'HEAD:{relative}'],
-        cwd=ROOT,
-    )
-    assert checked_out == (ROOT / relative).read_bytes()
-    assert b'\r\n' not in checked_out
+    for name, path in configuration_files().items():
+        relative = path.relative_to(ROOT).as_posix()
+        checked_out = subprocess.check_output(
+            ['git', '-c', 'core.autocrlf=true', 'cat-file', '--filters', f'HEAD:{relative}'],
+            cwd=ROOT,
+        )
+        assert checked_out == path.read_bytes(), name
+        if name == 'il2cpp_layout_checks.json':
+            assert b'\r\n' not in checked_out
 
 
 def test_build_requires_exact_files_and_configuration(tmp_path):

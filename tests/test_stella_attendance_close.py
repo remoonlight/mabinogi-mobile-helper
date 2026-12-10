@@ -30,9 +30,9 @@ def test_stella_x_uses_native_navigation_and_preserves_pending(monkeypatch, chan
                         pytest.fail('closing Stella must not reserve another attendance reward'))
     calls, clicks = [], []
     def navigate(target, **kwargs):
-        assert target == 'main_hud' and kwargs['native_only']
+        assert target.page == 'main_hud' and kwargs['native_only']
         assert lease.in_production_mode()
-        calls.append(target)
+        calls.append(target.page)
         if change == 'during_click':
             current.paused = True
         sent = kwargs['click'](1862, 58)

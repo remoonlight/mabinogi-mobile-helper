@@ -1,6 +1,7 @@
 """一键修理执行器：生产旁路 + 两次一检由外层暂停取消。"""
 
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 from typing import Any, Callable
 
@@ -39,7 +40,7 @@ def execute_repair(
             from mm_assist.safety.input import click_client
 
             prep = prepare_to(
-                "main_hud",
+                UiTarget("main_hud"),
                 grab=lambda: grab_client(win),
                 click=lambda x, y: bool(click_client(win, x, y)),
                 on_progress=on_progress,

@@ -6,6 +6,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _precise_wall_clock(monkeypatch):
+    import time
+
+    wall, counter = time.time(), time.perf_counter
+    started = counter()
+    monkeypatch.setattr(time, 'time', lambda: wall + (counter() - started))
+
+
+@pytest.fixture(autouse=True)
 def _isolate_life_evidence(tmp_path, monkeypatch):
     """模拟故障不能覆盖正式日记，或清理实机失败图。"""
     from mm_assist.life_plan import anomalies

@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 def _phase_key(fact):
     import json,hashlib
     model=[fact.get(key) for key in ('identity','model_identity','dialogue_text','display_text')]
@@ -56,7 +57,7 @@ def _handle_stella_recommendation(win, state):
         if own_production:
             production_mode(True)
         with foreground_input_scope(win.hwnd, win=win):
-            result = ensure_node('main_hud', grab=lambda: sample_client(win), native_only=True,
+            result = ensure_node(UiTarget('main_hud'), grab=lambda: sample_client(win), native_only=True,
                 click=lambda x,y: active() and click_client(win,x,y,method='sendinput',refocus=True))
         if active():
             set_current_action('StellaPick：已按右上角关闭返回游戏' if result.ok

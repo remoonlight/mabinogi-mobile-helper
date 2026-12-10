@@ -4,6 +4,7 @@
 """
 
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_time
 
@@ -671,12 +672,11 @@ def _run_process(
                 from mm_assist.life_execute.ui_act import prepare_to
 
                 return prepare_to(
-                    "facility",
+                    UiTarget("facility", facility=fac),
                     grab=_frame,
                     click=_click,
                     on_progress=_prog,
                     root=root,
-                    facility=fac,
                     title=f"{'领取' if mode == 'claim' else '投料'} {title}",
                     already_ok=_on_this_facility,
                     leave_wrong_page=_leave_wrong,

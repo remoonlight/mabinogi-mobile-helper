@@ -1,4 +1,3 @@
-"""Retained p2 loading title has a ready HUD shell, but no closable page."""
 from native_geometry import synthetic_frame
 import time
 from types import SimpleNamespace
@@ -57,7 +56,7 @@ def test_loading_after_pump_gate_never_searches_for_close_or_clicks(loading, mon
     ui_nav.note_edge_clicked('main_hud_menu_system_menu', 'system_menu')
     before = dict(ui_nav._PENDING_EDGES)
     execute = ui_act.prepare_to if entry.startswith('prepare') else ui_nav.ensure_node
-    result = execute('gather_skill', skill_id='mine', grab=lambda: image,
+    result = execute(ui_logic.UiTarget('gather_skill', skill_id='mine'), grab=lambda: image,
         click=lambda *xy: pytest.fail('loading must be read-only'),
         resolve=resolve if entry.endswith('injected') else None,
         sleep_fn=lambda _: None, **({'read_stp': lambda: 0} if entry.startswith('prepare') else {}))

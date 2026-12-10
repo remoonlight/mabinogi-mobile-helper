@@ -1,4 +1,5 @@
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 import pytest
 import time
@@ -110,7 +111,7 @@ def test_ensure_node_facility_result_clicks_confirm_then_arrives(monkeypatch):
         return True
 
     result = ui_nav.ensure_node(
-        "facility", facility="wood", grab=lambda: object(), click=click, sleep_fn=lambda s: None
+        UiTarget("facility", facility="wood"), grab=lambda: object(), click=click, sleep_fn=lambda s: None
     )
     assert result.ok
     assert clicks == [(1100, 980)]
@@ -141,12 +142,11 @@ def test_prepare_confirmed_hud_unknown_node_is_not_unknown_ui(monkeypatch):
         lambda *a, **k: ExecuteResult(True, "at_node", "gather_skill"),
     )
     result = ui_act.prepare_to(
-        "gather_skill",
+        UiTarget("gather_skill", skill_id="daily"),
         grab=lambda: object(),
         click=lambda *xy: pytest.fail("true hud must not fail-closed"),
         sleep_fn=lambda _s: None,
         read_stp=lambda: 0,
-        skill_id="daily",
     )
     assert result.ok
     assert result.status != "unknown_ui"
@@ -168,7 +168,7 @@ def test_direct_waits_for_menu_control_animation_without_reclick(monkeypatch):
 
 
 def test_unnamed_skill_page_does_not_confirm_requested_skill():
-    result = ui_nav.ensure_node("gather_skill", skill_id="herb", grab=lambda: object(),
+    result = ui_nav.ensure_node(UiTarget("gather_skill", skill_id="herb"), grab=lambda: object(),
         click=lambda *xy: pytest.fail("unidentified skill"), sleep_fn=lambda s: None,
         resolve=lambda f: UiWhere("gather_skill", 1, 0, None, "mem"))
     assert not result.ok
@@ -258,12 +258,11 @@ def test_gather_chain_one_click_per_edge(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (1, 1))
     r = ui_nav.ensure_node(
-        "gather_skill",
+        UiTarget("gather_skill", skill_id="mine"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="mine",
     )
     assert r.ok is True
     assert seen == ["system_menu", "profile", "life_grid"]
@@ -289,7 +288,7 @@ def test_wrong_skill_list_cannot_pass_real_prepare(monkeypatch):
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: None)
     clicks = []
     result = ui_act.prepare_to(
-        "gather_skill", skill_id="herb", grab=lambda: object(),
+        UiTarget("gather_skill", skill_id="herb"), grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere("gather_skill:mine", 1, 0, 0, "mem"),
@@ -308,7 +307,7 @@ def test_cross_skill_returns_to_grid_before_selecting_target(monkeypatch):
         page[0] = "life_grid" if page[0] == "gather_skill:mine" else "gather_skill:herb"
         return True
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
-    result = ui_nav.ensure_node("gather_skill", skill_id="herb", grab=lambda: object(), click=click,
+    result = ui_nav.ensure_node(UiTarget("gather_skill", skill_id="herb"), grab=lambda: object(), click=click,
         sleep_fn=lambda s: None, resolve=lambda f: UiWhere(page[0], 1, 0, None, "mem"))
     assert result.ok
     assert edges == ["gather_skill_close_life_grid", "life_grid_skill_gather_detail"]
@@ -397,12 +396,11 @@ def test_old_page_stage_full_chain_still_runs(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (1, 1))
     r = ui_nav.ensure_node(
-        "gather_skill",
+        UiTarget("gather_skill", skill_id="mine"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="mine",
     )
     assert r.ok is True
     assert page["n"] == "gather_skill:mine"
@@ -491,13 +489,11 @@ def test_ensure_wrong_skill_detail_leaves_before_item(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "gather_detail",
+        UiTarget("gather_detail", skill_id="herb", item_name="淨淨蘑菇"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="herb",
-        item_name="淨淨蘑菇",
     )
     assert r.ok is True
     assert page["n"] == "gather_detail:淨淨蘑菇"
@@ -525,13 +521,11 @@ def test_ensure_sheep_from_unlabeled_detail_closes_not_obtain(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="shear", item_name="羊"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="shear",
-        item_name="羊",
     )
     assert r.ok is True
     assert ids[0] != "gather_detail_open_obtain_method"
@@ -564,13 +558,11 @@ def test_ensure_daily_list_to_woodcut_item_info_closes_first(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="woodcut", item_name="樹木"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="woodcut",
-        item_name="樹木",
     )
     assert r.ok is True
     assert "找不到物名" not in str(r.message or "")
@@ -610,13 +602,11 @@ def test_ensure_nest_detail_to_web_item_info_closes_before_obtain(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="daily", item_name="蜘蛛網"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="daily",
-        item_name="蜘蛛網",
     )
     assert r.ok is True
     assert ids
@@ -649,13 +639,11 @@ def test_ensure_wrong_detail_close_landing_on_skill_list_continues(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="daily", item_name="水井"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="daily",
-        item_name="水井",
     )
     assert r.ok is True
     assert ids[0] == "gather_detail_close_life_grid"
@@ -787,13 +775,12 @@ def test_menu_opens_quick_then_process_tab_to_facility(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "facility",
+        UiTarget("facility", facility="metal"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
         already_ok=lambda _f: page["n"] == "facility",
-        facility="metal",
     )
     assert r.ok is True
     assert page["n"] == "facility"
@@ -838,8 +825,7 @@ def test_ensure_node_unknown_facility_does_not_leave_when_target_named(monkeypat
         ]
     )
     r = ui_nav.ensure_node(
-        "facility",
-        facility="wood",
+        UiTarget("facility", facility="wood"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda s: None,
@@ -855,14 +841,13 @@ def test_ensure_node_leaves_only_when_wrong_facility_confirmed(monkeypatch):
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (7, 8))
     clicks: list[tuple[int, int]] = []
     r = ui_nav.ensure_node(
-        "facility",
+        UiTarget("facility", facility="metal"),
         grab=lambda: object(),
         click=lambda x, y: clicks.append((x, y)) or True,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere("facility", 1, 0, 0, "mem"),
         already_ok=lambda _f: False,
         leave_wrong_page=lambda _f: True,
-        facility="metal",
     )
     assert clicks[0] == (7, 8)
     assert r.status != "at_node" or r.ok is True
@@ -900,14 +885,12 @@ def test_ensure_node_drags_item_list_before_missing_name(monkeypatch):
         return True
 
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="herb", item_name="淨淨蘑菇"),
         grab=lambda: frame,
         click=click,
         drag_fn=lambda x0, y0, x1, y1: drags.append((x0, y0, x1, y1)),
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem",mmml_view=native),
-        skill_id="herb",
-        item_name="淨淨蘑菇",
     )
     assert drags
     assert len(drags) <= 2
@@ -933,14 +916,12 @@ def test_ensure_node_item_list_scroll_caps_at_two(monkeypatch):
         },
     )
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="herb", item_name="淨淨蘑菇"),
         grab=lambda: frame,
         click=lambda x, y: clicks.append((x, y)) or True,
         drag_fn=lambda x0, y0, x1, y1: drags.append((x0, y0, x1, y1)),
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere("gather_skill:herb", 1, 0, 0, "mem"),
-        skill_id="herb",
-        item_name="淨淨蘑菇",
     )
     assert drags == drags[:2] and len(drags) == 2
     assert clicks == []
@@ -969,14 +950,12 @@ def test_ensure_node_does_not_click_clipped_row(monkeypatch):
 
     monkeypatch.setattr(mod, "locate_skill_item", fake_locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="herb", item_name="淨淨蘑菇"),
         grab=lambda: frame,
         click=lambda x, y: clicks.append((x, y)) or True,
         drag_fn=lambda x0, y0, x1, y1: drags.append((x0, y0, x1, y1)),
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere("gather_skill:herb", 1, 0, 0, "mem"),
-        skill_id="herb",
-        item_name="淨淨蘑菇",
     )
     assert clicks == []
     assert len(drags) == 2
@@ -1030,12 +1009,11 @@ def test_ensure_facility_wood_from_confirmed_wrong_generic_x_closes_to_hud(monke
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "facility",
+        UiTarget("facility", facility="wood"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        facility="wood",
         leave_wrong_page=lambda _f: page["n"] == "facility",
     )
     assert r.ok is True
@@ -1061,12 +1039,11 @@ def test_ensure_facility_wood_from_metal_goes_hub(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "facility",
+        UiTarget("facility", facility="wood"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        facility="wood",
     )
     assert r.ok is True
     assert ids[0] == "facility_back_craft_hub"
@@ -1197,13 +1174,11 @@ def test_ensure_medicine_recipe_from_wood_backs_hub(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "facility_recipe",
+        UiTarget("facility_recipe", facility="medicine", item_name="淨淨蘑菇孢子"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        facility="medicine",
-        item_name="淨淨蘑菇孢子",
     )
     assert r.ok is True
     assert ids[0] == "facility_back_craft_hub"
@@ -1257,13 +1232,11 @@ def test_ensure_sap_from_herb_list_closes_not_click_item(monkeypatch):
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
     r = ui_nav.ensure_node(
-        "item_info",
+        UiTarget("item_info", skill_id="wood", item_name="樹液"),
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
         resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-        skill_id="wood",
-        item_name="樹液",
     )
     assert ids
     assert ids[0] != "gather_skill_item_item_info"

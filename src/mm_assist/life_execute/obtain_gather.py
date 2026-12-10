@@ -1,6 +1,7 @@
 """从已登记加工配方的材料卡打开獲得方法。"""
 
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 import time
 from typing import Any, Callable
@@ -102,8 +103,8 @@ def execute_obtain_gather(
                     and 0 <= time.time() - current.stack_sampled_ts <= 3
                     and current_native.get('profile') == 'obtain' and current_native.get('item_name') == name)
             for target, item_name in (() if obtain_open else (('facility_recipe', recipe), ('obtain_method', name))):
-                nav = prepare_to(target, grab=frame_now, click=click, on_progress=on_progress,
-                                 root=root, facility=facility, item_name=item_name,
+                nav = prepare_to(UiTarget(target, facility=facility, item_name=item_name), grab=frame_now, click=click, on_progress=on_progress,
+                                 root=root, 
                                  read_stp=read_stp or ((lambda: 0) if not armed else None),
                                  sleep_fn=sleep_fn, **({'native_only': True} if kwargs.get('native_only') else {}))
                 if not nav.ok:

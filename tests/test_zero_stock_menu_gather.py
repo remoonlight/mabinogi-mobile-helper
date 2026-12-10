@@ -31,8 +31,8 @@ def menu(monkeypatch, rows, *, fault=''):
     navigation, gathered = [], []
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     def prepare(target, **kwargs):
-        assert target == 'gather_skill' and kwargs['native_only']
-        state['sid'] = kwargs['skill_id'];navigation.append(state['sid'])
+        assert target.page == 'gather_skill' and kwargs['native_only']
+        state['sid'] = target.skill_id;navigation.append(state['sid'])
         if fault == 'pause':controller.pause_life()
         return ExecuteResult(True, 'at_node')
     monkeypatch.setattr(ui_act, 'prepare_to', prepare)

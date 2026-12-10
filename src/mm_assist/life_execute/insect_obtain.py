@@ -1,5 +1,6 @@
 """First visit uses potion material; later visits use the bag insect icon."""
 from __future__ import annotations
+from mm_assist.life_execute.ui_logic import UiTarget
 
 import time
 from typing import Any
@@ -313,7 +314,7 @@ def execute_insect_obtain(cfg: Any = None, win: Any = None, *, mat: str,
                 if nav_done:
                     return fail('insect_entry_unknown', '未确认虫料入口，不点')
                 target = 'inventory' if not (entry_only or recipe_only) and items and items.get(mat, 0) > 0 else 'craft_make'
-                result = prepare_to(target, grab=frame, click=click, resolve=observe,
+                result = prepare_to(UiTarget(target), grab=frame, click=click, resolve=observe,
                     sleep_fn=sleep_fn, on_progress=on_progress, root=root, title='采集 ' + mat,
                     read_stp=kwargs.get('read_stp'),
                     **({'native_only': True} if kwargs.get('native_only') else {}))

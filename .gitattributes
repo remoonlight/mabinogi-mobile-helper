@@ -1,4 +1,3 @@
-# Preserve the exact bytes used by the registered memory configuration digest.
 knowledge/ui/config/il2cpp_button_hits.json text eol=crlf
 knowledge/ui/config/il2cpp_client_builds.json text eol=crlf
 knowledge/ui/config/il2cpp_consumable.json text eol=lf
@@ -6,7 +5,7 @@ knowledge/ui/config/il2cpp_craft_recipe.json text eol=crlf
 knowledge/ui/config/il2cpp_dye_palette.json text eol=crlf
 knowledge/ui/config/il2cpp_equip.json text eol=crlf
 knowledge/ui/config/il2cpp_facility.json text eol=crlf
-knowledge/ui/config/il2cpp_facility_ui.json text eol=lf
+knowledge/ui/config/il2cpp_facility_ui.json text eol=crlf
 knowledge/ui/config/il2cpp_living_skill.json text eol=lf
 knowledge/ui/config/il2cpp_position.json text eol=crlf
 knowledge/ui/config/il2cpp_scene.json text eol=crlf

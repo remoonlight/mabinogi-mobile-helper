@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 
 from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.platform import match as _image_match
@@ -135,7 +136,7 @@ def test_current_result_navigates_through_real_confirmation_to_facility(monkeypa
     gates.reset_stage_gates_for_tests()
     ui_nav.reset_edge_memo_for_tests()
     try:
-        result = ui_nav.ensure_node('facility', facility='food', grab=lambda: frame, resolve=resolve,
+        result = ui_nav.ensure_node(UiTarget('facility', facility='food'), grab=lambda: frame, resolve=resolve,
             click=lambda x, y: clicks.append((x, y)) or True, sleep_fn=lambda _: None,
             native_only=native_only)
         assert result.ok and clicks == [(800, 1128)]

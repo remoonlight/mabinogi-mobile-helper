@@ -91,7 +91,7 @@ def test_observed_inventory_uses_inventory_icon_and_still_recognizes_card(monkey
     args, clicks = harness(monkeypatch, ['hud','bag','card','obtain','hud'], mat='滴答螢火蟲')
     targets = []
     def nav(target, **kw):
-        targets.append(target)
+        targets.append(target.page)
         args['do_click'](1,2)
         return ExecuteResult(True,'page_matched')
     monkeypatch.setattr(ui_act, 'prepare_to', nav)
@@ -149,7 +149,7 @@ def test_first_visit_navigates_make_and_visible_recipe_without_crafting(monkeypa
     args, clicks = harness(monkeypatch, ['hud','make','items','recipe','card','obtain','hud'])
     targets = []
     def nav(target, **kw):
-        targets.append(target)
+        targets.append(target.page)
         args['do_click'](1,2)
         return ExecuteResult(True,'page_matched')
     monkeypatch.setattr(ui_act, 'prepare_to', nav)

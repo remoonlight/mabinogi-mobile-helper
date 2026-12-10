@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 import time
 
 from mm_assist.life_plan.types import ExecuteResult
@@ -73,7 +74,7 @@ def execute_inventory_gather(cfg=None, win=None, *, mat, items=None, grab=None, 
         try:
             initial = read()
             if initial is None or initial[1].node not in {f'item_info:{mat}', f'obtain_method:{mat}'}:
-                nav = ensure_node('inventory', grab=frame, click=click, resolve=resolver,
+                nav = ensure_node(UiTarget('inventory'), grab=frame, click=click, resolve=resolver,
                                   native_only=True, on_progress=on_progress, root=root, sleep_fn=sleep_fn)
                 if not nav.ok:
                     return nav

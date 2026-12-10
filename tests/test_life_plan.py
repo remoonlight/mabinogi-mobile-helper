@@ -1994,8 +1994,8 @@ def test_life_hotspots_still_wired():
         gather_mode="process_mat",
     )
     feed = PlanItem(id="f", kind="feed", title="投料 鋼錠", facility="metal", recipe="鋼錠")
-    assert nav_target(gather)[0] == "gather_skill"
-    assert nav_target(feed)[0] == "facility"
+    assert nav_target(gather).page == "gather_skill"
+    assert nav_target(feed).page == "facility"
     inv = [e["id"] for e in path_edges("main_hud", "inventory") or []]
     assert inv == ["main_hud_menu_system_menu", "system_menu_bag_inventory"]
     fac = [e["id"] for e in path_edges("facility", "gather_skill") or []]

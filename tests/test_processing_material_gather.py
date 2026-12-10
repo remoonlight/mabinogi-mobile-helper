@@ -1,3 +1,4 @@
+from mm_assist.life_execute.ui_logic import UiTarget
 import copy
 import time
 from types import SimpleNamespace
@@ -103,7 +104,7 @@ def test_registered_recipe_material_executor_uses_verified_obtain_once(monkeypat
     nav, clicks, issued, reads = [], [], [], []
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'prepare_to', lambda target, **kw:
-                        nav.append((target, kw['facility'], kw['item_name'], kw.get('native_only'))) or ExecuteResult(True, 'at_node'))
+                        nav.append((target.page, target.facility, target.item_name, kw.get('native_only'))) or ExecuteResult(True, 'at_node'))
     def resolve(frame, **kw):
         reads.append(kw.get('native_only'))
         return SimpleNamespace(node=f'obtain_method:{name}', stack_ready=True,
@@ -186,7 +187,7 @@ def test_material_navigation_engine_reaches_obtain_through_native_recipe_and_car
 
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     ui_nav.reset_edge_memo_for_tests()
-    result = ui_nav.ensure_node('obtain_method', facility=facility, item_name=name,
+    result = ui_nav.ensure_node(UiTarget('obtain_method', facility=facility, item_name=name), 
                                 grab=lambda: FRAME, click=click, resolve=resolve,
                                 sleep_fn=lambda _: None)
     assert result.ok and stage == 2 and clicks == [(140, 220)] * 2

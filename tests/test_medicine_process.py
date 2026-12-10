@@ -1390,8 +1390,6 @@ def test_wood_feed_from_live_metal_recipe_navigates_before_recipe_search(monkeyp
     monkeypatch.setattr(ui_logic, "read_inspect_record", lambda **k: {})
     monkeypatch.setattr(ui_logic, "resolve_navigation", lambda *a, **k:
         ui_logic.UiWhere("facility:metal:鋼錠", 1, 0, 0, "mem+icon", facility_id="metal"))
-    # Keep real prepare_to -> ensure_node. Stop at the first navigation edge;
-    # searching wood recipes or dispatching process input on metal is a defect.
     exits = []
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: exits.append(k) or None)
     monkeypatch.setattr(process_sense, "locate_process_recipe", lambda *a, **k:

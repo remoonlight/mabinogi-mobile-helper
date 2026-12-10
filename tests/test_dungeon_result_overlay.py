@@ -1,10 +1,8 @@
-"""A retained dungeon result must not expose the underlying HUD or facilities."""
 import time
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
 import pytest
+from native_geometry import recorded_geometry
 
 from mm_assist.config import ROOT
 from mm_assist.memory.readers import ui_stack as stack
@@ -13,8 +11,7 @@ from mm_assist.life_plan import node_inspect
 
 
 def pixels():
-    return cv2.imdecode(np.fromfile(ROOT / 'tests/fixtures/life_faults_20261023/dungeon_result.png',
-                                   dtype=np.uint8), cv2.IMREAD_COLOR)
+    return recorded_geometry(ROOT / 'tests/fixtures/life_faults_20261023/dungeon_result.png')
 
 
 @pytest.mark.parametrize('names', [

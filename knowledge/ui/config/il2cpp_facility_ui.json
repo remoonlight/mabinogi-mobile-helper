@@ -3,34 +3,755 @@
   "semantic_model": {
     "typeinfo_rva": "0x11aa5ae0",
     "note": "Name IDs are process-local. Resolve every root attribute via current UniqueStringErinn permanentStrings; validate class, table, index, name/type schema and all sampled bytes. dump.cs UniqueStringErinn/Name fields; current Name.ToString@15542D0 jumps BC4EC00 and its RIP load resolves TypeInfo@1083DA68. Retained disassembly and 20 resolved strings: logs/life_verify_20261001/name_table_code_readonly_20261014.json and facility_name_table_readonly_20261014.json. Unknown/new client fails closed; no guessed numeric translation.",
-    "schema": [["uiTitle",6],["backButtonClick",8],["canGoBack",1],["scrollToRecipeIndex",6],["currencyGroup",7],["filterButtonGroup",7],["onSearchButtonClicked",8],["isSearchApplied",1],["currentFacilityName",6],["facilityDescription",6],["facilityImagePath",6],["isUpgradeVisible",1],["isUpgradable",1],["isGetAll",1],["upgradeButton",7],["moveToFacilityButton",7],["isMoveToFacilityVisible",1],["getAllButton",7],["processingQueue",7],["itemRecipeList",7]]
+    "schema": [
+      [
+        "uiTitle",
+        6
+      ],
+      [
+        "backButtonClick",
+        8
+      ],
+      [
+        "canGoBack",
+        1
+      ],
+      [
+        "scrollToRecipeIndex",
+        6
+      ],
+      [
+        "currencyGroup",
+        7
+      ],
+      [
+        "filterButtonGroup",
+        7
+      ],
+      [
+        "onSearchButtonClicked",
+        8
+      ],
+      [
+        "isSearchApplied",
+        1
+      ],
+      [
+        "currentFacilityName",
+        6
+      ],
+      [
+        "facilityDescription",
+        6
+      ],
+      [
+        "facilityImagePath",
+        6
+      ],
+      [
+        "isUpgradeVisible",
+        1
+      ],
+      [
+        "isUpgradable",
+        1
+      ],
+      [
+        "isGetAll",
+        1
+      ],
+      [
+        "upgradeButton",
+        7
+      ],
+      [
+        "moveToFacilityButton",
+        7
+      ],
+      [
+        "isMoveToFacilityVisible",
+        1
+      ],
+      [
+        "getAllButton",
+        7
+      ],
+      [
+        "processingQueue",
+        7
+      ],
+      [
+        "itemRecipeList",
+        7
+      ]
+    ]
   },
-  "note": "Current active MMML facility widgets only, zero heap scan. dump.cs:537428,428026,427599,431286,3640577,445176,435247,443550,1539659,3637916,3640529; il2cpp.h Il2CppClass_1. 2026-10-13 metal away/arrived paired evidence. LayoutAttrValues is absolute Left,Width,Top,Height in service global_ScreenSize units. Do not use unresolved FacilityUIWriter static Name IDs or stale button-hit RVAs.",
+  "note": "MMML layout: Left,Width,Top,Height in service screen units, adjusted by ancestor scroll ContentLeftEdgeOffset and -ContentTopEdgeOffset. dump.cs:537428,428026,427599,431286,3640577,445176,435247,443550,1539659,3637916,3640529; il2cpp.h Il2CppClass_1. 2026-10-13 metal away/arrived; 2026-12-05 native profiles and scroll captures below.",
   "offsets": {
-    "klass.name": "0x10", "klass.static_fields": "0xB8",
-    "NameTable.next_index": "0x8", "NameTable.strings": "0x10",
-    "UIAPI.Stacking": "0x50", "Stacking.players": "0x18",
-    "MMList.items": "0x10", "MMList.version": "0x18", "MMList.size": "0x1C",
-    "Array.length": "0x18", "Array.data": "0x20", "Player.instance": "0x28",
-    "Facility.base_handle": "0x28", "Facility.type": "0x50", "Facility.vm": "0x58",
-    "Facility.vmc": "0x60", "Facility.handle": "0x68", "VMC.handle": "0x18",
-    "Crafting.handle": "0x50", "Crafting.hub": "0x48", "CraftingVMC.hub": "0x20",
-    "CraftingHub.selector": "0x20", "CraftingSelector.main": "0x10",
-    "CraftingSelector.group": "0x18", "CraftingSelector.has_sub": "0x1C",
+    "klass.name": "0x10",
+    "klass.static_fields": "0xB8",
+    "NameTable.next_index": "0x8",
+    "NameTable.strings": "0x10",
+    "UIAPI.Stacking": "0x50",
+    "Stacking.players": "0x18",
+    "MMList.items": "0x10",
+    "MMList.version": "0x18",
+    "MMList.size": "0x1C",
+    "Array.length": "0x18",
+    "Array.data": "0x20",
+    "Player.instance": "0x28",
+    "Facility.base_handle": "0x28",
+    "Facility.type": "0x50",
+    "Facility.vm": "0x58",
+    "Facility.vmc": "0x60",
+    "Facility.handle": "0x68",
+    "VMC.handle": "0x18",
+    "Crafting.handle": "0x50",
+    "Crafting.hub": "0x48",
+    "CraftingVMC.hub": "0x20",
+    "CraftingHub.selector": "0x20",
+    "CraftingSelector.main": "0x10",
+    "CraftingSelector.group": "0x18",
+    "CraftingSelector.has_sub": "0x1C",
     "CraftingSelector.dropdown": "0x24",
-    "Handle.root": "0x10", "Handle.root_id": "0x18", "Handle.window_id": "0x40",
-    "Handle.service": "0x58", "Handle.vm": "0x60", "Handle.active": "0x68",
-    "Service.windows": "0x50", "Service.screen": "0x68",
-    "Dict.keys": "0x10", "Dict.values": "0x18", "Dict.count": "0x34",
-    "Window.closing": "0x88", "Window.root": "0xa0", "Window.root_id": "0xa8",
-    "Window.id": "0x138", "Window.elements": "0x148", "Window.scope": "0x1b0",
-    "Scope.destroyed": "0x20", "Element.window": "0x20", "Element.id": "0x34",
-    "Element.parent": "0x38", "Element.layout": "0x48", "Element.dirty": "0x58",
-    "Element.disposed": "0x59", "Text.raw": "0x70", "Text.text": "0x80",
-    "UIText.text": "0xE0", "Button.control": "0x70", "Button.enabled": "0x121",
-    "Control.interactable": "0x84", "Control.enabled": "0x85", "Control.can_execute": "0x8C",
-    "String.length": "0x10", "String.data": "0x14",
-    "Forest.attributes": "0x20", "Attrs.table": "0x10", "Attrs.array": "0x18",
-    "Attrs.version": "0x24"
+    "Handle.root": "0x10",
+    "Handle.root_id": "0x18",
+    "Handle.window_id": "0x40",
+    "Handle.service": "0x58",
+    "Handle.vm": "0x60",
+    "Handle.active": "0x68",
+    "Service.windows": "0x50",
+    "Service.screen": "0x68",
+    "Dict.keys": "0x10",
+    "Dict.values": "0x18",
+    "Dict.count": "0x34",
+    "Window.closing": "0x88",
+    "Window.root": "0xa0",
+    "Window.root_id": "0xa8",
+    "Window.id": "0x138",
+    "Window.elements": "0x148",
+    "Window.scope": "0x1b0",
+    "Scope.destroyed": "0x20",
+    "Element.window": "0x20",
+    "Element.id": "0x34",
+    "Element.parent": "0x38",
+    "Element.layout": "0x48",
+    "Element.dirty": "0x58",
+    "Element.disposed": "0x59",
+    "Text.raw": "0x70",
+    "Text.text": "0x80",
+    "UIText.text": "0xE0",
+    "Button.control": "0x70",
+    "Button.enabled": "0x121",
+    "Control.interactable": "0x84",
+    "Control.enabled": "0x85",
+    "Control.can_execute": "0x8C",
+    "String.length": "0x10",
+    "String.data": "0x14",
+    "Forest.attributes": "0x20",
+    "Attrs.table": "0x10",
+    "Attrs.array": "0x18",
+    "Attrs.version": "0x24",
+    "Scroll.left": "0xA4",
+    "Scroll.top": "0xB0",
+    "Scroll.virtual": "0x14D",
+    "VMC.vm": "0x10",
+    "Button.click_event": "0x88"
+  },
+  "profiles": {
+    "hub": {
+      "class": "CraftingHubPopupUIInstance",
+      "vmc_class": "CraftingHubPopupUIViewModelComponent",
+      "parents": [],
+      "fields": {
+        "handle": "0xB8",
+        "vm": "0xC0",
+        "vmc": "0xC8"
+      },
+      "schema": [
+        [
+          "closeButtonEvent",
+          8
+        ],
+        [
+          "uiData",
+          7
+        ]
+      ]
+    },
+    "recipe": {
+      "class": "AlteringPanelPopupUIInstance",
+      "vmc_class": "AlteringPanelPopupUIViewModelComponent",
+      "parents": [
+        "CraftingHubPopupUIInstance",
+        "AlteringFacilityPopupUIInstance"
+      ],
+      "fields": {
+        "handle": "0x48",
+        "vm": "0x50",
+        "vmc": "0x58"
+      },
+      "schema": [
+        [
+          "closeEvent",
+          8
+        ],
+        [
+          "uiData",
+          7
+        ]
+      ],
+      "parent_sets": [
+        [
+          "CraftingHubPopupUIInstance",
+          "AlteringFacilityPopupUIInstance"
+        ],
+        [
+          "AlteringFacilityPopupUIInstance"
+        ]
+      ]
+    },
+    "craft": {
+      "class": "CraftingFacilityPopupUIInstance",
+      "vmc_class": "CraftingFacilityPopupUIViewModelComponent",
+      "parents": [
+        "CraftingHubPopupUIInstance"
+      ],
+      "fields": {
+        "handle": "0x50",
+        "vm": "0x58",
+        "vmc": "0x60"
+      },
+      "schema": [
+        [
+          "uiTitle",
+          6
+        ],
+        [
+          "backButtonClick",
+          8
+        ],
+        [
+          "canGoBack",
+          1
+        ],
+        [
+          "currentCategoryButtonIdx",
+          3
+        ],
+        [
+          "scrollToRecipeIndex",
+          6
+        ],
+        [
+          "currencyGroup",
+          7
+        ],
+        [
+          "filterButtonGroup",
+          7
+        ],
+        [
+          "description",
+          6
+        ],
+        [
+          "bgImagePath",
+          6
+        ],
+        [
+          "tables",
+          7
+        ],
+        [
+          "onSearchButtonClicked",
+          8
+        ],
+        [
+          "isSearchApplied",
+          1
+        ],
+        [
+          "emptyReason",
+          5
+        ]
+      ],
+      "parent_sets": [
+        [
+          "CraftingHubPopupUIInstance"
+        ],
+        []
+      ]
+    },
+    "craft_recipe": {
+      "class": "CraftingPanelPopupUIInstance",
+      "vmc_class": "CraftingPanelPopupUIViewModelComponent",
+      "parents": [
+        "CraftingHubPopupUIInstance",
+        "CraftingFacilityPopupUIInstance"
+      ],
+      "fields": {
+        "handle": "0x48",
+        "vm": "0x50",
+        "vmc": "0x58"
+      },
+      "schema": [
+        [
+          "closeEvent",
+          8
+        ],
+        [
+          "uiData",
+          7
+        ]
+      ],
+      "parent_sets": [
+        [
+          "CraftingHubPopupUIInstance",
+          "CraftingFacilityPopupUIInstance"
+        ],
+        [
+          "CraftingFacilityPopupUIInstance"
+        ]
+      ]
+    },
+    "result": {
+      "class": "FacilityResultUIInstance",
+      "vmc_class": "FacilityResultUIViewModelComponent",
+      "parents": [
+        "CraftingHubPopupUIInstance",
+        "AlteringFacilityPopupUIInstance"
+      ],
+      "fields": {
+        "handle": "0x18",
+        "base_handle": "0x18",
+        "vm": "0x68",
+        "vmc": "0x70"
+      },
+      "vmc_handle": false,
+      "schema": [
+        [
+          "rewards",
+          7
+        ],
+        [
+          "criticalSuccessRewards",
+          7
+        ],
+        [
+          "bottomButtons",
+          7
+        ],
+        [
+          "showBottomButton",
+          8
+        ]
+      ],
+      "parent_sets": [
+        [
+          "CraftingHubPopupUIInstance",
+          "AlteringFacilityPopupUIInstance"
+        ],
+        [
+          "AlteringFacilityPopupUIInstance"
+        ],
+        []
+      ]
+    },
+    "menu": {
+      "class": "SideNavigationUIInstance",
+      "vmc_class": "SideNavigationUIViewModelComponent",
+      "parents": [],
+      "fields": {
+        "handle": "0x18",
+        "base_handle": "0x18",
+        "vmc": "0x68"
+      },
+      "vm_from_handle": true,
+      "vmc_fields": {
+        "handle": "0x10",
+        "vm": "0x18"
+      },
+      "multiple_roots": true,
+      "schema": [
+        [
+          "closeButtonEvent",
+          8
+        ],
+        [
+          "onGameCameraAreaChanged",
+          8
+        ],
+        [
+          "enabledMenuClickEventName",
+          5
+        ],
+        [
+          "disabledMenuClickEventName",
+          5
+        ],
+        [
+          "focus",
+          6
+        ],
+        [
+          "isDesktop",
+          1
+        ],
+        [
+          "isIOS",
+          1
+        ],
+        [
+          "banner",
+          7
+        ],
+        [
+          "menu_notice",
+          7
+        ],
+        [
+          "menu_mail",
+          7
+        ],
+        [
+          "menu_event",
+          7
+        ],
+        [
+          "menu_adventurerPass",
+          7
+        ],
+        [
+          "menu_cashShop",
+          7
+        ],
+        [
+          "menu_character",
+          7
+        ],
+        [
+          "menu_rebirth",
+          7
+        ],
+        [
+          "menu_quest",
+          7
+        ],
+        [
+          "menu_arbeit",
+          7
+        ],
+        [
+          "menu_inventory",
+          7
+        ],
+        [
+          "menu_rideAndPet",
+          7
+        ],
+        [
+          "menu_mission",
+          7
+        ],
+        [
+          "menu_chulseokboo",
+          7
+        ],
+        [
+          "menu_achievements",
+          7
+        ],
+        [
+          "menu_collection",
+          7
+        ],
+        [
+          "menu_friend",
+          7
+        ],
+        [
+          "menu_guild",
+          7
+        ],
+        [
+          "menu_crafting",
+          7
+        ],
+        [
+          "menu_alchemy",
+          7
+        ],
+        [
+          "menu_exchange",
+          7
+        ],
+        [
+          "menu_wecaAuction",
+          7
+        ],
+        [
+          "menu_dailyDungeon",
+          7
+        ],
+        [
+          "menu_fieldboss",
+          7
+        ],
+        [
+          "menu_abyssDungeon",
+          7
+        ],
+        [
+          "menu_sagaTower",
+          7
+        ],
+        [
+          "menu_memorialSaga",
+          7
+        ],
+        [
+          "menu_raid",
+          7
+        ],
+        [
+          "menu_breakthroughDungeon",
+          7
+        ],
+        [
+          "menu_bardSong",
+          7
+        ],
+        [
+          "menu_stellagram",
+          7
+        ],
+        [
+          "menu_guideMission",
+          7
+        ],
+        [
+          "menu_guide",
+          7
+        ],
+        [
+          "menu_community",
+          7
+        ],
+        [
+          "menu_freeBoard",
+          7
+        ],
+        [
+          "menu_creator",
+          7
+        ],
+        [
+          "menu_playhint",
+          7
+        ],
+        [
+          "menu_advice",
+          7
+        ],
+        [
+          "menu_ranking",
+          7
+        ],
+        [
+          "menu_coupon",
+          7
+        ],
+        [
+          "menu_storage",
+          7
+        ],
+        [
+          "menu_sideGame",
+          7
+        ],
+        [
+          "menu_setting",
+          7
+        ],
+        [
+          "menu_photoMode",
+          7
+        ],
+        [
+          "menu_exit",
+          7
+        ],
+        [
+          "menu_housing",
+          7
+        ],
+        [
+          "menu_soulStream",
+          7
+        ]
+      ]
+    },
+    "profile": {
+      "class": "NewProfileUIInstance",
+      "vmc_class": "ProfileUIViewModelComponent",
+      "parents": [],
+      "fields": {
+        "handle": "0x18",
+        "base_handle": "0x18",
+        "vmc": "0x68"
+      },
+      "vm_from_handle": true,
+      "vmc_fields": {
+        "handle": "0x10",
+        "vm": "0x18"
+      },
+      "multiple_roots": true,
+      "elements": [
+        "ViewportCameraElement"
+      ],
+      "schema": [
+        [
+          "uiData",
+          7
+        ],
+        [
+          "cameraSetting",
+          7
+        ],
+        [
+          "closeButtonEvent",
+          8
+        ]
+      ]
+    },
+    "obtain": {
+      "class": "HowToGetSelectUIInstance",
+      "vmc_class": "HowToGetSelectUIViewComponent",
+      "parents": [
+        "CraftingHubPopupUIInstance",
+        "AlteringFacilityPopupUIInstance",
+        "AlteringPanelPopupUIInstance",
+        "DetailCardUIInstance"
+      ],
+      "fields": {
+        "handle": "0x18",
+        "base_handle": "0x18",
+        "vmc": "0x68",
+        "model": "0x70"
+      },
+      "parent_sets": [
+        [
+          "CraftingHubPopupUIInstance",
+          "AlteringFacilityPopupUIInstance",
+          "AlteringPanelPopupUIInstance",
+          "DetailCardUIInstance"
+        ],
+        [
+          "EquipmentInventoryUIInstance",
+          "DetailCardUIInstance"
+        ],
+        [
+          "AlteringFacilityPopupUIInstance",
+          "AlteringPanelPopupUIInstance",
+          "DetailCardUIInstance"
+        ]
+      ],
+      "item_model": {
+        "class": "HowToGetSelectUIModelComponent",
+        "name": "0x18"
+      },
+      "button_model_schema": [
+        [
+          "displayText",
+          6
+        ],
+        [
+          "iconPath",
+          6
+        ],
+        [
+          "distance",
+          3
+        ],
+        [
+          "difficultyType",
+          5
+        ],
+        [
+          "difficulty",
+          3
+        ],
+        [
+          "difficultyName",
+          5
+        ],
+        [
+          "difficultyDisplayName",
+          6
+        ],
+        [
+          "isEnabled",
+          1
+        ],
+        [
+          "isRecommended",
+          1
+        ],
+        [
+          "fieldBossAppearingType",
+          5
+        ],
+        [
+          "fieldBossAppearingText",
+          6
+        ],
+        [
+          "onClickItemEvent",
+          8
+        ]
+      ],
+      "vm_from_handle": true,
+      "vmc_handle": false,
+      "vmc_fields": {
+        "vm": "0x18"
+      },
+      "multiple_roots": true,
+      "fullscreen_roots": [
+        "MMMLTemplateElement",
+        "MMMLNonDrawingGraphicElement"
+      ],
+      "schema": [
+        [
+          "itemName",
+          6
+        ],
+        [
+          "uiData",
+          7
+        ],
+        [
+          "closeButtonEvent",
+          8
+        ],
+        [
+          "subTitle",
+          6
+        ]
+      ]
+    }
+  },
+  "profile_sources": {
+    "layout": "_ref/il2cpp_dump/dump.cs:537606,538402,687649,688713",
+    "hub": "logs/life_verify_20261001/mmml_expand_20261205_hub_models.json",
+    "recipe": "logs/life_verify_20261001/mmml_expand_20261205_metal_recipe_models.json",
+    "craft": "_ref/il2cpp_dump/dump.cs:537979,687749; logs/life_verify_20261001/mmml_expand_20261205_craft_items.json",
+    "scroll": "_ref/il2cpp_dump/dump.cs:440351,1520861; logs/life_verify_20261001/mmml_expand_20261205_craft_scroll_current.png",
+    "craft_recipe": "_ref/il2cpp_dump/dump.cs:538801,689945,331892; logs/life_verify_20261001/mmml_expand_20261205_craft_recipe.json",
+    "result": "_ref/il2cpp_dump/dump.cs:482954,690137,302732; il2cpp.h:526510; logs/life_verify_20261001/mmml_expand_20261205_result_raw.json",
+    "menu": "_ref/il2cpp_dump/dump.cs:497008,635339,293425; logs/life_verify_20261001/mmml_reduce_20261206_event_probe.json",
+    "events": "_ref/il2cpp_dump/dump.cs:435255,3641558,3642215; current MMMLButtonElement.SetOnLongPress method metadata resolves XValue event conversion: logs/life_verify_20261001/mmml_reduce_20261206_event_decode.txt and mmml_reduce_20261206_event_decode_callee.txt; event Name = (auxHigh << 16 | auxLow) - 1, EventId = i32",
+    "profile": "_ref/il2cpp_dump/dump.cs:514033,652971,306695,444408; logs/life_verify_20261001/mmml_reduce_20261206_profile_probe.json",
+    "obtain": "_ref/il2cpp_dump/dump.cs:488563,669603,249730; logs/life_verify_20261001/mmml_reduce_20261206_obtain_probe.json and .png; current schema adds subTitle; two fullscreen roots verified at 1920x1440; item model: _ref/il2cpp_dump/dump.cs:669509; logs/life_verify_20261001/mmml_reduce_20261206_obtain_model.json; route permissions: logs/life_verify_20261001/mmml_reduce_20261206_obtain_forest.json"
   }
 }

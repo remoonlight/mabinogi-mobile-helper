@@ -1,4 +1,3 @@
-"""加工进度：10 分钟同步堆扫一次；期间用 endAt 墙钟模拟。暂停冻结计时。"""
 
 from __future__ import annotations
 
@@ -27,14 +26,7 @@ class FacilitySimState:
     accrued_s: float = 0.0
     tick_at: float | None = None
     did_scan: bool = False
-    slots: dict[FacilityId, tuple[QueueSlot, ...]] = field(
-        default_factory=lambda: {
-            "metal": (),
-            "wood": (),
-            "cloth": (),
-            "medicine": (),
-        }
-    )
+    slots: dict[FacilityId, tuple[QueueSlot, ...]] = field(default_factory=lambda:dict.fromkeys(FACILITY_ORDER,()))
 
 
 _STATE = FacilitySimState()
@@ -61,12 +53,7 @@ def seed_facility_slots(
         st.last_scan_at = float(now)
         st.accrued_s = 0.0
         st.tick_at = float(now)
-        st.slots = {
-            "metal": tuple(slots.get("metal") or ()),
-            "wood": tuple(slots.get("wood") or ()),
-            "cloth": tuple(slots.get("cloth") or ()),
-            "medicine": tuple(slots.get("medicine") or ()),
-        }
+        st.slots = {fac:tuple(slots.get(fac) or ()) for fac in FACILITY_ORDER}
 
 
 def set_facility_read_for_tests(fn) -> None:
@@ -76,7 +63,6 @@ def set_facility_read_for_tests(fn) -> None:
 
 
 def forget_claimed_slots(facility: FacilityId) -> dict[FacilityId, tuple[QueueSlot, ...]]:
-    """领取流程完成后移除本地已完成槽，未完成槽保留；下次内存扫描校正。"""
     with _LOCK:
         _STATE.slots[facility] = tuple(s for s in _STATE.slots.get(facility, ()) if not s.done)
         return dict(_STATE.slots)
@@ -88,23 +74,9 @@ def facility_sim_ok() -> bool:
 
 
 def peek_facility_sim() -> FacilitySimState:
-    """只读当前模拟态；不扫描、不推进计时。"""
     with _LOCK:
         st = _STATE
-        return FacilitySimState(
-            ok=st.ok,
-            error=st.error,
-            last_scan_at=st.last_scan_at,
-            accrued_s=st.accrued_s,
-            tick_at=st.tick_at,
-            did_scan=False,
-            slots={
-                "metal": tuple(st.slots.get("metal") or ()),
-                "wood": tuple(st.slots.get("wood") or ()),
-                "cloth": tuple(st.slots.get("cloth") or ()),
-                "medicine": tuple(st.slots.get("medicine") or ()),
-            },
-        )
+        return replace(st, did_scan=False, slots={fac:tuple(st.slots.get(fac) or ()) for fac in FACILITY_ORDER})
 
 
 def simulate_slot(slot: QueueSlot, *, now_ms: int) -> QueueSlot:
@@ -132,12 +104,7 @@ def simulate_facilities(
     slots: dict[FacilityId, tuple[QueueSlot, ...]], *, now_s: float
 ) -> dict[FacilityId, tuple[QueueSlot, ...]]:
     now_ms = int(float(now_s) * 1000)
-    out: dict[FacilityId, tuple[QueueSlot, ...]] = {
-        "metal": (),
-        "wood": (),
-        "cloth": (),
-        "medicine": (),
-    }
+    out: dict[FacilityId, tuple[QueueSlot, ...]] = dict.fromkeys(FACILITY_ORDER,())
     for fac, rows in slots.items():
         out[fac] = tuple(simulate_slot(s, now_ms=now_ms) for s in rows)
     return out
@@ -149,10 +116,6 @@ def done_count(slots: tuple[QueueSlot, ...]) -> int:
 
 def should_claim_medicine(slots: dict[FacilityId, tuple[QueueSlot, ...]]) -> bool:
     return done_count(slots.get("medicine", ())) >= CLAIM_DONE_MIN
-
-
-def should_claim_now(slots: dict[FacilityId, tuple[QueueSlot, ...]]) -> bool:
-    return any(done_count(slots.get(fac, ())) >= CLAIM_DONE_MIN for fac in FACILITY_ORDER)
 
 
 def _do_scan() -> tuple[bool, str, dict[FacilityId, tuple[QueueSlot, ...]]]:
@@ -189,7 +152,6 @@ def tick_facility_sim(
     force_scan: bool = False,
     scan_fn=None,
 ) -> FacilitySimState:
-    """running=False 冻结 10 分钟计时。扫描失败 → ok=False，禁止领料。"""
     ts = float(now if now is not None else time.time())
     with _LOCK:
         st = _STATE
@@ -208,31 +170,18 @@ def tick_facility_sim(
                 st.last_scan_at = ts
                 st.accrued_s = 0.0
             else:
-                scanned = False  # Polling a read is not another whole-bag scan.
+                scanned = False
             if ok:
                 st.ok = True
                 st.error = ""
-                st.slots = {
-                    "metal": tuple(slots.get("metal") or ()),
-                    "wood": tuple(slots.get("wood") or ()),
-                    "cloth": tuple(slots.get("cloth") or ()),
-                    "medicine": tuple(slots.get("medicine") or ()),
-                }
+                st.slots = {fac:tuple(slots.get(fac) or ()) for fac in FACILITY_ORDER}
             else:
                 st.ok = False
                 st.error = err
         simulated = simulate_facilities(st.slots, now_s=ts) if st.ok else st.slots
         if st.ok:
             st.slots = simulated
-        return FacilitySimState(
-            ok=st.ok,
-            error=st.error,
-            last_scan_at=st.last_scan_at,
-            accrued_s=st.accrued_s,
-            tick_at=st.tick_at,
-            did_scan=scanned,
-            slots=dict(st.slots),
-        )
+        return replace(st, did_scan=scanned, slots=dict(st.slots))
 
 
 def overlay_snapshot(snap: LifeSnapshot, slots: dict[FacilityId, tuple[QueueSlot, ...]]) -> LifeSnapshot:

@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import os
 import threading
-import time
-from contextlib import contextmanager
 
 _TRUE = ("1", "true", "on", "yes")
 _ENABLED = (os.environ.get("MM_HUD_PROF") or "").strip().lower() in _TRUE
@@ -20,11 +18,6 @@ _stats: dict[str, list[float]] = {}
 
 def enabled() -> bool:
     return _ENABLED
-
-
-def set_enabled(on: bool) -> None:
-    global _ENABLED
-    _ENABLED = bool(on)
 
 
 def record(name: str, ms: float, extra: float = 0.0) -> None:
@@ -39,18 +32,6 @@ def record(name: str, ms: float, extra: float = 0.0) -> None:
             s[1] += ms
             s[2] = max(s[2], ms)
             s[3] += extra
-
-
-@contextmanager
-def span(name: str):
-    if not _ENABLED:
-        yield
-        return
-    t0 = time.perf_counter()
-    try:
-        yield
-    finally:
-        record(name, (time.perf_counter() - t0) * 1000.0)
 
 
 def drain() -> str:
@@ -71,4 +52,4 @@ def drain() -> str:
     return " | ".join(parts)
 
 
-__all__ = ["enabled", "set_enabled", "record", "span", "drain"]
+__all__ = ["enabled", "record", "drain"]

@@ -10,7 +10,7 @@ from test_facility_memory import arena,sample
 
 
 def test_retained_current_native_widgets_and_semantic_table_reach_real_locator(monkeypatch):
-    import numpy as np
+    from mm_assist.life_plan.game_stop import ClientGeometry
     from mm_assist.perception import process_sense
     native=json.loads((Path(__file__).parent/'fixtures/facility_memory/semantic_names_20261014.json').read_text('utf-8'))
     assert native['names']['115910']=='isGetAll' and native['names']['108193']=='isMoveToFacilityVisible'
@@ -20,16 +20,13 @@ def test_retained_current_native_widgets_and_semantic_table_reach_real_locator(m
     for item in row['items']:item['name']=native['names'][str(item['name_id'])]
     row['render']['root_attributes']=row['items']
     row['forest'],row['element_id']=row['render']['view_root']
-    # The retained production render omits dictionary IDs after validating
-    # them. Synthetic associations supply IDs; widget content stays native.
     for index,element in enumerate(row['render']['elements'],1):
         element['id']=element['key']=index
     mod,*_=arena(row,monkeypatch)
     fact=mod.read_active_facility(1,1,1,budget_s=2)
     assert fact is not None and fact['facility']=='metal'
-    monkeypatch.setattr(process_sense,'_ocr_lines',lambda *a,**kw:pytest.fail('no OCR'))
-    monkeypatch.setattr(process_sense,'match_template',lambda *a,**kw:pytest.fail('no image button fallback'))
-    frame=np.zeros((1440,1920,3),np.uint8)
+    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('no image button fallback'))
+    frame=ClientGeometry((1440,1920))
     assert process_sense.locate_claim_all(frame,memory_view=fact,facility='metal')['ok']
 
 

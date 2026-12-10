@@ -285,27 +285,6 @@ def test_prepare_live_inspect_hud_while_stack_scan_pending(monkeypatch):
     assert clicks == []
 
 
-def test_prepare_to_unknown_overlay_exits_not_craft(monkeypatch):
-    clicks: list[tuple[int, int]] = []
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_nav.locate_edge",
-        lambda *a, **k: None,
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.stack_has_common_popup",
-        lambda *a, **k: False,
-    )
-    r = prepare_to(
-        "facility",
-        grab=lambda: object(),
-        click=lambda x, y: clicks.append((x, y)) or True,
-        sleep_fn=lambda _s: None,
-        resolve=lambda _f=None: UiWhere("unknown", 1, 0, 0, "mem"),
-        title="投料 藥品",
-    )
-    assert r.ok is False
-    assert clicks == []
-    assert r.status != "at_node"
 
 
 def test_prepare_menu_not_clicked_twice_when_params_lag(monkeypatch):
@@ -489,14 +468,6 @@ def test_recover_preserves_unverified_stage_gate(monkeypatch):
     assert allow_stage_action("edge-stuck") is False
     recover_once("nav_verify_timeout")
     assert allow_stage_action("edge-stuck") is False
-
-
-def test_diagnose_hud_menu_miss_no_calib():
-    from mm_assist.safety.autofarm_gates import diagnose_hud_menu_miss
-
-    assert diagnose_hud_menu_miss(peak_score=0.1) == "hud_occluded"
-    assert diagnose_hud_menu_miss(peak_score=0.9) == "menu_icon_miss"
-    assert isinstance(diagnose_hud_menu_miss(), str)
 
 
 def test_stack_has_facility_result_spacing():

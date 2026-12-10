@@ -1,0 +1,129 @@
+{
+  "kind": "current_runtime_layout_only",
+  "source": "logs/life_verify_20261001/mmml_reduce_20261208_map_close_metadata.json",
+  "process_identity": {
+    "pid": 20688,
+    "birth": 134411333301378958,
+    "module_base": 140729567281152,
+    "build_id": "tw-20261202-unity-b1ef9f51",
+    "config_sha256": "48e0d5f03b052a9fd4d1cea16b6968c131dcd785f8e782edfa58cdf9c8a693d4",
+    "module_paths": {
+      "GameAssembly.dll": [
+        140729567281152,
+        "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+      ],
+      "UnityPlayer.dll": [
+        140731312635904,
+        "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+      ]
+    },
+    "files": {
+      "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+      "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+      "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+    },
+    "verified": true,
+    "reason": "verified"
+  },
+  "script_sha256": "01e80d2143ba7c2f87ea37f3f4eeb4c82c9fb7522470dee02db68e0670cbfbbd",
+  "types": [
+    {
+      "typeinfo_name": "MM.Client.Presentation.UI.Controls.Map.V2.MapButtonUI_TypeInfo",
+      "typeinfo_rva": 298886944,
+      "klass": 1983366959520,
+      "fields": {
+        "stateNone": 16,
+        "stateNormal": 20,
+        "stateHard": 24,
+        "stateVeryHard": 28,
+        "stateDeepHard": 32,
+        "stateDeepVeryHard": 36,
+        "stateSingle": 40,
+        "stateHell": 44,
+        "stateEntry": 48,
+        "UISlot": 56,
+        "myHomeButton": 64,
+        "myLocationButton": 72,
+        "closeButton": 80,
+        "currentLocationMapType": 88,
+        "breadcrumbControl": 96,
+        "worldMapMarqueeLabelControl": 104,
+        "townMapMarqueeLabelControl": 112,
+        "dungeonMapMarqueeLabelControl": 120,
+        "lastSelectedMapType": 128,
+        "isVisible": 132
+      },
+      "parent_klass": 1975437791616
+    },
+    {
+      "typeinfo_name": "Client.CodeGenerated.UI.MapButtonUISlot_TypeInfo",
+      "typeinfo_rva": 298891000,
+      "klass": 1984461683488,
+      "fields": {
+        "<BreadcrumbRoot>k__BackingField": 48,
+        "<WorldMapMarqueeLabel>k__BackingField": 56,
+        "<TownMapMarqueeLabel>k__BackingField": 64,
+        "<DungeonMapMarqueeLabel>k__BackingField": 72,
+        "<BreadcrumbSeparators>k__BackingField": 80,
+        "<CategorySelectedDepthGlyphFormat>k__BackingField": 88,
+        "<CategoryUnselectedDepthGlyphFormat>k__BackingField": 96,
+        "<CategoryUnselectedDepthNameFormat>k__BackingField": 104,
+        "<MyLocationButton>k__BackingField": 112,
+        "<MyHomeButton>k__BackingField": 120,
+        "<TitlePasscodeText>k__BackingField": 128,
+        "<CloseButton>k__BackingField": 136,
+        "<ModularUISlot>k__BackingField": 144
+      },
+      "parent_klass": 1980534626656
+    },
+    {
+      "typeinfo_name": "MM.Client.Presentation.UI.Instances.StageScene.MapUIInstance_TypeInfo",
+      "typeinfo_rva": 299151888,
+      "klass": 1983368743472,
+      "fields": {
+        "ctx": 16,
+        "characterControlBlockerHandle": 24,
+        "uiInstanceLifeCycleResources": 32,
+        "mapPreLoadedAssets": 40,
+        "blurDimmerUI": 48,
+        "mapTouchUI": 56,
+        "mapImageUI": 64,
+        "mapPathUI": 72,
+        "mapMarkerUI": 80,
+        "mapButtonUI": 88,
+        "mapQuestPanelUI": 96,
+        "mapQuestPanelUIComponent": 104,
+        "mapQuestPanelListUIComponent": 112,
+        "radioDialogueUI": 120,
+        "hudUIStepState": 128,
+        "mapShowHideResourceScope": 136,
+        "mapQuestPanelUISlot": 144,
+        "detailMapQuestTrackerUI": 152,
+        "questTrackerHandlerSet": 160,
+        "npcRadioDialogueHandlerSet": 168,
+        "mapButtonUIDataSource": 176,
+        "mapQuestUIHandlerSet": 184,
+        "mapBattlefieldContentsInfoListControl": 192,
+        "mapBattlefieldContentsInfoUIHandlerSet": 200,
+        "divisionProgressShortcutListControl": 208,
+        "divisionProgressShortcutUIHandlerSet": 216,
+        "mapQuestArbeitPageDataSource": 224,
+        "mapQuestPanelListUIHandlerSet": 232,
+        "subQuestDropDownButtonFilterCategoryHandlerSet": 240,
+        "isComponentCreated": 248,
+        "isRegisteredAsStackingListener": 249,
+        "mapUICircleTransitionAnimationComponent": 256
+      },
+      "parent_klass": 1975437791616
+    }
+  ],
+  "getter": {
+    "Address": 23723984,
+    "Name": "Client.CodeGenerated.UI.MapButtonUISlot$$get_CloseButton",
+    "Signature": "MM_Client_Framework_UI_Object_UISlot_ButtonSlot__o* Client_CodeGenerated_UI_MapButtonUISlot__get_CloseButton (Client_CodeGenerated_UI_MapButtonUISlot_o* __this, const MethodInfo* method);",
+    "TypeSignature": "iii",
+    "raw_hex": "488b8188000000c3cccccccccccccccc0fb68199000000c3cccccccccccccccc"
+  },
+  "snapshot_valid": true,
+  "button_geometry_captured": false
+}

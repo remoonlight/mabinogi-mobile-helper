@@ -1,0 +1,101 @@
+{
+  "protocol_before": {
+    "tests": "16",
+    "failures": "10",
+    "errors": "0",
+    "skipped": "0",
+    "time": "0.687"
+  },
+  "targeted": {
+    "tests": "97",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "5.105"
+  },
+  "baseline_full": {
+    "tests": "3225",
+    "failures": "2",
+    "errors": "4",
+    "skipped": "5",
+    "time": "518.310"
+  },
+  "current_full": {
+    "tests": "3267",
+    "failures": "2",
+    "errors": "0",
+    "skipped": "3",
+    "time": "584.325"
+  },
+  "live": "NOT_RUN",
+  "remote_ci": "NOT_RUN",
+  "known_failures": [
+    "test_meteoric_registration_preserves_original_and_old_variant",
+    "test_thunder_tree_registration_preserves_original_and_old_variant"
+  ],
+  "source_snapshot_note": "Full baseline excludes ignored historical logs; current working tree also lacks the two required originals. Tk environment errors occurred only in frozen-baseline run; different environment/skip results are not treated as causal evidence.",
+  "final_targeted": {
+    "tests": "104",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "6.634"
+  },
+  "protocol_after": {
+    "tests": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "evidence": "subset of final_targeted.xml"
+  },
+  "semantic_review_followup": {
+    "frozen_units": 4690,
+    "remaining_candidates_reviewed": 4369,
+    "remaining_candidates": 0,
+    "full_isolated_snapshot": {
+      "tests": 3334,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 5,
+      "passed": 3327,
+      "time_s": 485.52,
+      "failed_cases": [
+        "test_meteoric_registration_preserves_original_and_old_variant",
+        "test_thunder_tree_registration_preserves_original_and_old_variant"
+      ]
+    },
+    "final_cli_audit_related": {
+      "tests": 86,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2,
+      "passed": 84,
+      "time_s": 1.69,
+      "failed_cases": []
+    },
+    "final_policy": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 28,
+      "time_s": 1.0,
+      "failed_cases": []
+    },
+    "empty_scope_guards": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 8,
+      "time_s": 0.686,
+      "failed_cases": []
+    },
+    "python": "3.13.12",
+    "remote_ci": "NOT_RUN",
+    "live": "NOT_RUN",
+    "scope_note": "Full snapshot source stayed unchanged during that run. Small later CLI/type/auditor/policy changes were checked by the related and policy runs. Concurrent business changes outside this snapshot are not claimed verified.",
+    "verification_manifest": "logs/agent_text_audit/20261206/semantic_review/verification_manifest.json",
+    "final_delta": "logs/agent_text_audit/20261206/semantic_review/verification_final_delta.json"
+  }
+}

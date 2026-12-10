@@ -1,0 +1,22 @@
+{
+  "id": "process_medicine_傷痕花粉末",
+  "name": "傷痕花粉末",
+  "label": "傷痕花粉末",
+  "file": "傷痕花粉末.png",
+  "rel_dir": "knowledge/templates/process/medicine",
+  "source_frame": "tests/fixtures/process_stance/medicine_standalone.png",
+  "source_sha256": "668b50043de7177791982e9b257b20dfe1011a7aa9cbd4a0ee5ccbcc190b9618",
+  "source_dimensions": [
+    1912,
+    1442
+  ],
+  "crop_client_px": [
+    1195,
+    1035,
+    158,
+    36
+  ],
+  "transform": "exact crop; no resize",
+  "coordinate_source": "inspected retained game_frame full recipe label",
+  "template_sha256": "03d737de7a2398808fe856037131c5b0f412551087e827843caab3d1bf5f559e"
+}

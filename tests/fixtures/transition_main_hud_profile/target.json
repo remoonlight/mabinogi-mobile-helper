@@ -1,0 +1,17 @@
+{
+  "id": "unit_dst",
+  "status": "idle",
+  "args": { "pair_role": "target", "edge_id": "main_hud_avatar_profile" },
+  "result": {
+    "ui_params": "inv=0 menu=1 dlg=0",
+    "icons": [{ "name": "Close", "x": 1800, "y": 40 }],
+    "icon_errors": [],
+    "panel_probe": {
+      "menu_open": true,
+      "inventory_open": false,
+      "dialog_active": false,
+      "map_open": false,
+      "profile_open": true
+    }
+  }
+}

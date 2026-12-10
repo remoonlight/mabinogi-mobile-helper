@@ -1,4 +1,4 @@
-"""Permanent page-only statusbar calibration: never starts insect acquisition."""
+from synthetic_insect_facts import recipe as native_recipe
 from types import SimpleNamespace
 import pytest
 from test_insect_obtain_flow import harness
@@ -20,10 +20,20 @@ def test_items_calibration_is_registered_in_existing_statusbar_catalog():
     assert live_test.scenarios()['nav:insect_items'].detail == 'insect_items'
 
 
+@pytest.mark.parametrize('mat',['獨角仙','滴答螢火蟲'])
+def test_recipe_calibration_stops_before_material_or_primary_input(monkeypatch,mat):
+    assert live_test.scenarios()['nav:insect_recipe:'+mat].detail=='insect_recipe:'+mat
+    args,clicks=harness(monkeypatch,['recipe'])
+    args['resolve']=lambda f:SimpleNamespace(node='item_info',mmml_view=native_recipe(mat),stack_ready=True,stack_sampled_ts=1001)
+    result=flow.execute_insect_obtain(mat=mat,recipe_only=True,**args)
+    assert result.ok and result.status=='page_matched' and not result.action_issued
+    assert not clicks and not flow._source_after
+    assert live_test.nav_page_matched('insect_recipe:'+mat,'insect_recipe:'+mat)
+    assert not live_test.nav_page_matched('craft_items','insect_recipe:'+mat)
+
+
 @pytest.mark.parametrize('initial', ['hud', 'obtain', 'card', 'recipe', 'bag'])
 def test_entry_only_reaches_items_then_stops_before_any_recipe_or_primary_action(monkeypatch, initial):
-    from mm_assist.perception import ocr
-    from mm_assist.perception.ocr import OcrLine
     args, clicks = harness(monkeypatch, [initial, 'make', 'items'])
     original = args['resolve']
     def resolve(frame):
@@ -31,13 +41,12 @@ def test_entry_only_reaches_items_then_stops_before_any_recipe_or_primary_action
         if result.node == 'unknown': result.node = 'craft_make'; result.stack_ready = True
         return result
     args['resolve'] = resolve
-    monkeypatch.setattr(ocr, 'ocr_roi', lambda *a, **kw: [OcrLine('道具', .99, [[10,10],[20,10],[20,20],[10,20]])])
     targets = []
     def nav(target, **kw):
         targets.append(target); args['do_click'](1, 2)
         return ExecuteResult(True, 'page_matched')
     monkeypatch.setattr(ui_act, 'prepare_to', nav)
-    flow._visits['滴答螢火蟲'] = 1  # Calibration never chooses the second-visit bag route.
+    flow._visits['滴答螢火蟲'] = 1
     result = flow.execute_insect_obtain(mat='滴答螢火蟲', entry_only=True, **args)
     assert result.ok and result.status == 'page_matched' and not result.action_issued
     assert targets == ['craft_make'] and len(clicks) == 2
@@ -45,10 +54,9 @@ def test_entry_only_reaches_items_then_stops_before_any_recipe_or_primary_action
 
 
 def test_already_items_entry_only_is_zero_input_and_does_not_search_recipe(monkeypatch):
-    from mm_assist.perception import ocr
+    from test_insect_native import synthetic_items_view
     args, clicks = harness(monkeypatch, ['items'])
-    args['resolve'] = lambda f: SimpleNamespace(node='craft_shell',stack_ready=True,stack_sampled_ts=1001)
-    monkeypatch.setattr(ocr, 'ocr_roi', lambda *a, **kw: pytest.fail('recipe OCR must not run'))
+    args['resolve'] = lambda f: SimpleNamespace(node='craft_shell',stack_ready=True,stack_sampled_ts=1001,mmml_view=synthetic_items_view())
     result = flow.execute_insect_obtain(mat='滴答螢火蟲', entry_only=True, **args)
     assert result.ok and not clicks and not result.action_issued
 
@@ -63,19 +71,18 @@ def test_items_calibration_does_not_clear_previously_issued_primary_evidence(mon
     assert flow._source_after['滴答螢火蟲']==999 and flow._source_attempts['滴答螢火蟲']==2
 
 
-@pytest.mark.parametrize('mutation', ['old', 'not_ready', 'wrong_node', 'wrong_pixels'])
+@pytest.mark.parametrize('mutation', ['old', 'not_ready', 'wrong_node', 'wrong_native'])
 def test_independent_final_items_proof_rejects_stale_unknown_and_wrong_pages(monkeypatch, mutation):
-    from mm_assist.perception import insect_obtain_sense as sense
-    monkeypatch.setattr(sense, 'phase', lambda *a, **kw: '' if mutation=='wrong_pixels' else 'items')
+    from test_insect_native import synthetic_items_view
     where = SimpleNamespace(node='inventory' if mutation=='wrong_node' else 'craft_shell',
-        stack_ready=mutation!='not_ready',stack_sampled_ts=99 if mutation=='old' else 101)
+        stack_ready=mutation!='not_ready',stack_sampled_ts=99 if mutation=='old' else 101,
+        mmml_view={} if mutation=='wrong_native' else synthetic_items_view())
     assert live_test.insect_items_navigation_node(object(), where, captured_at=100) == ''
 
 
 def test_independent_final_items_proof_uses_current_frame_and_stack(monkeypatch):
-    from mm_assist.perception import insect_obtain_sense as sense
-    monkeypatch.setattr(sense, 'phase', lambda *a, **kw: 'items')
-    where = SimpleNamespace(node='craft_shell',stack_ready=True,stack_sampled_ts=101)
+    from test_insect_native import synthetic_items_view
+    where = SimpleNamespace(node='craft_shell',stack_ready=True,stack_sampled_ts=101,mmml_view=synthetic_items_view())
     assert live_test.insect_items_navigation_node(object(), where, captured_at=100) == 'insect_items'
 
 

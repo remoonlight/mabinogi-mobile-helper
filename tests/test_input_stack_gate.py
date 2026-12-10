@@ -1,8 +1,10 @@
 """Retained click-shield stack must block input on the visible underlying hub."""
+from native_geometry import synthetic_frame
 from types import SimpleNamespace
-import cv2
+import time
 import pytest
 
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.config import ROOT
 from mm_assist.life_execute import ui_act, ui_logic, ui_nav
 from mm_assist.memory.readers.ui_stack import UiStackSnap
@@ -16,7 +18,7 @@ def test_input_guard_checks_game_stop_once_and_still_checks_cancellation(monkeyp
     events = []
     monkeypatch.setattr(lease, 'cancel_requested', lambda: False)
     monkeypatch.setattr(game_stop, 'game_stop_interrupted',
-                        lambda **kw: events.append(('frame', kw.get('force', False))) or stopped)
+                        lambda **kw: events.append(('frame', kw.get('force', False), kw.get('allow_native_wait', False))) or stopped)
     monkeypatch.setattr('mm_assist.jobs.bar.click_owner_block_reason', lambda: '')
     monkeypatch.setattr(lease, 'in_test_mode', lambda: False)
     monkeypatch.setattr(lease, 'require_action', lambda *a, **kw: events.append('authorized'))
@@ -27,7 +29,7 @@ def test_input_guard_checks_game_stop_once_and_still_checks_cancellation(monkeyp
             inputs._guard_before_input('click', SimpleNamespace(hwnd=11), method='sendinput')
     else:
         inputs._guard_before_input('click', SimpleNamespace(hwnd=11), method='sendinput')
-    assert events == [('frame', True)] + ([] if stopped else ['authorized', 'stack'])
+    assert events == [('frame', True, True)] + ([] if stopped else ['authorized', 'stack'])
     events.clear()
     monkeypatch.setattr(lease, 'cancel_requested', lambda: True)
     with pytest.raises(inputs.AbortRequested, match='user abort'):
@@ -40,7 +42,8 @@ def test_pump_known_shield_waits_before_dispatching_a_plan(monkeypatch, layer):
     from mm_assist.life_plan import bar_ui
     from mm_assist.platform import capture
     monkeypatch.setattr(capture, 'grab_client', lambda _: object())
-    monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda _: ui_logic.UiWhere(
+    monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client', lambda _: ClientGeometry((1440,1920)))
+    monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda _, **_kw: ui_logic.UiWhere(
         'overlay', 1, 0, 0, 'direct+mem', stack_ready=True,
         stack_names=('NewProfileUIInstance', layer), stack_sampled_ts=1.0))
     assert not bar_ui._execution_page_ready(SimpleNamespace(hwnd=11))
@@ -50,12 +53,11 @@ def test_pump_preserves_identified_facility_travel_confirmation(monkeypatch):
     from mm_assist.life_plan import bar_ui
     from mm_assist.platform import capture
     monkeypatch.setattr(capture, 'grab_client', lambda _: object())
-    monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda _: ui_logic.UiWhere(
+    monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client', lambda _: ClientGeometry((1440,1920)))
+    monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda _, **_kw: ui_logic.UiWhere(
         'overlay', 1, 0, 0, 'direct+mem', stack_ready=True,
         stack_names=('AlteringFacilityPopupUIInstance', 'ClickShieldUIState',
                      'ButtonCommonPopupUIState', 'ButtonCommonPopupInstance')))
-    # Only the existing exact popup/point guard may authorize its foreground
-    # button; a pump-level wait must not make that existing branch unreachable.
     assert bar_ui._execution_page_ready(SimpleNamespace(hwnd=11))
 
 
@@ -66,7 +68,6 @@ def reset(monkeypatch):
     ui_nav.reset_edge_memo_for_tests()
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **k: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda *a, **k: False)
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect._ocr_blob', lambda *a, **k: '')
     yield
     reset_stage_gates_for_tests()
     ui_nav.reset_edge_memo_for_tests()
@@ -74,19 +75,24 @@ def reset(monkeypatch):
 
 @pytest.mark.parametrize('mode', ['clears', 'timeout', 'cancel'])
 def test_live_hub_stack_waits_for_shield_before_real_card_location(monkeypatch, mode):
-    frame = cv2.imread(str(ROOT / 'tests/fixtures/process_stance/hub_with_toy_layer.png'))
-    arrived = cv2.imread(str(ROOT / 'tests/fixtures/process_stance/metal_standalone.png'))
+    frame = synthetic_frame(ROOT / 'tests/fixtures/process_stance/hub_with_toy_layer.png')
+    arrived = synthetic_frame(ROOT / 'tests/fixtures/process_stance/metal_standalone.png')
     clock, clicks = [0.0], []
     def blocked():
         return mode != 'clears' or clock[0] < .45
     class Reader:
+        _h=1
+        def read_mmml_ui(self, _):
+            from test_processing_native_required import native_hub_view
+            from test_native_recipe_page import current_view
+            return current_view('facility').mmml_view if clicks else native_hub_view().mmml_view
         def read(self, **k):
             names = ['CraftingHubPopupUIInstance']
             if clicks:
                 names.append('AlteringFacilityPopupUIInstance')
             elif blocked():
                 names.append('ToyTransparentLayerUIInstance')
-            return UiStackSnap(names=names, ready=True)
+            return UiStackSnap(names=names, ready=True, sampled_ts=time.time())
     reader = Reader()
     def click(x, y):
         assert not blocked(), 'visible underlying card is shielded'
@@ -98,7 +104,7 @@ def test_live_hub_stack_waits_for_shield_before_real_card_location(monkeypatch, 
         resolve=lambda f: ui_logic.resolve_navigation(f, reader=reader),
         sleep_fn=lambda s: clock.__setitem__(0, clock[0]+s))
     if mode == 'clears':
-        assert result.ok and clicks == [(416,402)]
+        assert result.ok and clicks == [(416,400)]
     else:
         assert result.status == ('cancel' if mode == 'cancel' else 'click_ui_blocked')
         assert not clicks
@@ -163,6 +169,5 @@ def test_confirm_scope_checks_actual_target_and_native_stack(monkeypatch, case):
         else:
             with pytest.raises(RuntimeError, match='click_ui_'):
                 inputs._guard_before_input(kind, win, method='sendinput', client_xy=point)
-    # Leaving the scope, including a failed dispatch, restores the default shield ban.
     with pytest.raises(RuntimeError, match='click_ui_'):
         inputs._guard_before_input('click', win, method='sendinput', client_xy=(600, 700))

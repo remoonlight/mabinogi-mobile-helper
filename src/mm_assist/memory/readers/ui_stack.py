@@ -1,6 +1,6 @@
 """IL2CPP 只读：当前打开的 UI 状态栈。
 
-主链：UIStateStack.stateList → 各 IUIState 的 Il2CppClass.name。
+主链：当前 PresentationSingleton → UIStateService → 八层状态栈。
 旁路：UIAPI.Stacking.players 与 listeners 中的当前有效地图。
 探针：``python -m mm_assist.tools.il2cpp_ui_stack_probe``
 """
@@ -10,13 +10,16 @@ from __future__ import annotations
 import json
 import logging
 import re
+import struct
 import threading
 import time
+from contextlib import ExitStack
+from importlib import import_module
 from dataclasses import dataclass, field
 from typing import Any
 
 from mm_assist.knowledge_paths import ui_config
-from mm_assist.memory.il2cpp import module_base, parse_int, resolve_klass, scan_klass_objects, read_il2cpp_string
+from mm_assist.memory.il2cpp import module_base, parse_int, resolve_klass, read_il2cpp_string
 from mm_assist.memory.process import (
     close_handle,
     find_game_pid,
@@ -33,12 +36,71 @@ log = logging.getLogger(__name__)
 
 _LINE_CACHE_S = 0.2
 _PLAYERS_THROTTLE_S = 0.35
-_SCAN_OK_S = 1.2
-_SCAN_FAIL_MIN_S = 1.2
-_SCAN_FAIL_MAX_S = 8.0
-_SCAN_WALL_S = 2.0
-_SCAN_MAX_HITS = 48
+_UI_READERS = {
+    'facility':('facility_ui','read_active_facility'),
+    'craft_render':('facility_ui','read_active_craft_render'),
+    'skill':('living_skill_ui','read_living_skill'),
+    'item_card':('item_card_ui','read_item_card'),
+    'ingredient_guide':('ingredient_guide_ui','read_ingredient_guide'),
+    'inventory':('inventory_ui','read_inventory'),
+    'windows':('mmml_windows','read_mmml_windows'),
+    'stop':('mmml_windows','read_stop_ui'),
+    'network':('network_ui','read_network_dialog'),
+    'popup':('network_ui','read_button_dialog'),
+    'overlay':('overlay_ui','read_overlay'),
+    'cash_shop':('overlay_ui','read_cash_shop'),
+    'currency_wallet':('overlay_ui','read_currency_wallet'),
+    'quick_navigator':('overlay_ui','read_quick_navigator'),
+    'dialogue':('dialogue_ui','read_dialogue_keywords'),
+    'repair':('repair_ui','read_repair'),
+    'hud':('hud_icons','read_hud_ui'),
+    'hud_map':('hud_icons','read_hud_map_ui'),
+    'map':('map_ui','read_map_controls'),
+    'map_npc':('map_ui','read_map_npc'),
+    'map_marker':('map_ui','read_map_marker'),
+    'map_place':('map_ui','read_map_marker'),
+}
+
 _ULARA_WORLD_RESOURCES = frozenset({"WorldMap@v1_5", "WorldMap@v2"})
+
+
+def _read_current_state_stacks(snapshot,ga,presentation_rva,*,skip=(),active_only=(),craft_category_offset=None):
+    from mm_assist.memory.readers.living_skill_ui import _Objects
+    o=_Objects(snapshot)
+    klass=resolve_klass(snapshot.handle,ga,presentation_rva)
+    root=o.typed(o.ptr(o.ptr(klass+0xb8)),'PresentationSingleton')
+    if o.ptr(root)!=klass:raise ValueError('presentation binding')
+    service=o.link(root,'<UIStateService>k__BackingField','UIStateService')
+    group=o.link(service,'stackGroup','UIStateStackGroup')
+    def table(key):
+        obj=o.link(group,key,'Dictionary`2')
+        if o.integer(o.field(obj,'_freeCount'))!=0:raise ValueError('stack removed entry')
+        o.integer(o.field(obj,'_version'))
+        pairs=o.dictionary(obj,integer_keys=True)
+        if len(pairs)!=8 or {key for key,value in pairs}!=set(range(8)):
+            raise ValueError('stack layers')
+        return dict(pairs)
+    stacks=table('stackTable');apis=table('apiTable');names=[];category=None;objects={}
+    if len(set(stacks.values()))!=8:raise ValueError('duplicate stack')
+    for key,stack in sorted(stacks.items()):
+        o.typed(stack,'UIStateStack');api=o.typed(apis[key],'UIStateStackAPI')
+        if o.link(api,'stack')!=stack or o.integer(o.field(api,'stackType'))!=key:
+            raise ValueError('stack api binding')
+        o.flag(o.field(stack,'<IsActive>k__BackingField'))
+        states=o.link(stack,'stateList','List`1');size=o.integer(o.field(states,'_size'))
+        values=o.link(states,'_items');o.integer(o.field(states,'_version'))
+        if not 0<=size<=128 or o.integer(values+0x18)<size:raise ValueError('state list bound')
+        for i in range(size):
+            state=o.ptr(values+0x20+8*i);name=o.name(state)
+            if not name:raise ValueError('state class')
+            if name in skip:continue
+            if name in active_only and not o.flag(state+0x10):continue
+            objects.setdefault(name,[]).append(state)
+            if name not in names:names.append(name)
+            if name=='CraftingHubUIState' and craft_category_offset is not None:
+                value=o.integer(state+craft_category_offset)
+                if value in CRAFT_CAT_VALID:category=value
+    return stacks,names,category,objects
 
 
 def selected_map_view(fact: Any) -> dict[str, Any] | None:
@@ -118,11 +180,11 @@ def format_stack_line(
 
 HUD_STEP_NAME = "HudUIStepState"
 TUTORIAL_TOOLTIP_NAME = "TutorialTooltipUIState"
-# Observed current result/rank layers cover the game even when the stateList
-# is temporarily absent and only the active player instance is available.
+
+
 RESULT_OVERLAY_NAMES = frozenset({'ClearResultUIInstance', 'ClearResultUIState', 'ClearRankUIState'})
-# Dump types own ClickShieldHandle; an underlying page is not input-ready
-# while these instances/states remain in the active UI stack.
+
+
 INPUT_BLOCKING_NAMES = frozenset({"ToyTransparentLayerUIInstance", "ToyTransparentLayerUIState",
     "ToyDimLayerUIInstance", "ToyDimLayerUIState", "ClickShieldInstance", "ClickShieldUIState"})
 
@@ -150,6 +212,15 @@ INVENTORY_NAMES = frozenset(
         "InventoryUIInstance",
     }
 )
+INVENTORY_STACK_NAMES = INVENTORY_NAMES | frozenset({
+    'HudUIStepState', 'TutorialTooltipUIState', 'UILayerHideState', 'SizeAdjustmentSender',
+})
+
+
+def inventory_stack_supported(names):
+    return names.count('EquipmentInventoryUIInstance') == 1 and set(names) <= INVENTORY_STACK_NAMES
+
+
 DIALOGUE_NAMES = frozenset(
     {"DialogueInteractionUIState", "DialoguePlayerComponent"}
 )
@@ -161,6 +232,8 @@ _PROFILE_SHELL_NAMES = PROFILE_NAMES | frozenset({
     "HudUIStepState", "TutorialTooltipUIState", "UILayerHideState", "SizeAdjustmentSender",
 })
 _PROFILE_CATEGORY_NODES = {0: "profile:info", 1: "profile:combat", 2: "life_grid", 3: "profile:career"}
+LIVING_SKILL_STACK_NAMES=_PROFILE_SHELL_NAMES | frozenset({'LivingSkillUIInstance','LivingSkillUIState'})
+LIVING_SKILL_DETAIL_STACK_NAMES=LIVING_SKILL_STACK_NAMES | frozenset({'DetailCardUIInstance','DetailCardUIState'})
 
 
 def profile_node_from_category(names, *, ready: bool, category: int | None) -> str:
@@ -190,7 +263,6 @@ MAP_STACK_NAMES = frozenset({"MapUIInstance", "MapUIState", "MapLocationPanelUIS
                              "MapLocationPanelUIInstance"})
 MAP_LISTENER_COMPANIONS = MAP_STACK_NAMES | {"HudUIStepState", "TutorialTooltipUIState"}
 SKIP_BUTTON_NAME = "SkipButtonUIState"
-HOWTO_NAME = "HowToGetSelectUIState"
 HOWTO_NAMES = frozenset({"HowToGetSelectUIState", "HowToGetSelectUIInstance"})
 DETAIL_CARD_NAME = "DetailCardUIState"
 DETAIL_CARD_INSTANCE_NAME = "DetailCardUIInstance"
@@ -225,6 +297,17 @@ def craft_node_from_current(names, *, ready: bool, category: int | None) -> str:
 CRAFT_PANEL_NAMES = frozenset({"AlteringPanelPopupUIInstance"})
 CRAFT_FACILITY_NAMES = frozenset({"AlteringFacilityPopupUIInstance"})
 CRAFT_FACILITY_STATE_FALLBACK = frozenset({"CraftingHubAlteringFacilityPanelState"})
+MMML_STACK_NAMES = CRAFT_CURRENT_SHELL_NAMES | _PROFILE_SHELL_NAMES | SIDE_NAV_NAMES | frozenset({
+    'AlteringFacilityPopupUIInstance','AlteringPanelPopupUIInstance','CraftingFacilityPopupUIInstance',
+    'CraftingPanelPopupUIInstance','FacilityResultUIInstance','FacilityResultUIState',
+    'CraftingHubAlteringState','CraftingHubAlteringFacilityState','CraftingHubAlteringFacilityPanelState',
+    'CraftingHubAlteringSelectState','CraftingHubAlteringFocusState','CraftingHubCraftingState',
+    'CraftingHubCraftingFacilityState','CraftingHubCraftingFacilityPanelState',
+    'CraftingHubCraftingSelectState','CraftingHubCraftingFocusState',
+    'DetailCardUIInstance','DetailCardUIState','HowToGetSelectUIInstance','HowToGetSelectUIState',
+    'EquipmentInventoryUIInstance','EquipmentInventoryUIState'})
+ITEM_CARD_STACK_NAMES=(MMML_STACK_NAMES-{'HowToGetSelectUIInstance','HowToGetSelectUIState',
+                                      'FacilityResultUIInstance','FacilityResultUIState'}) | INVENTORY_NAMES
 CRAFT_HUB_SHELL_NAMES = frozenset(
     {"CraftingHubPopupUIInstance", "CraftingHubUIInstance"}
 )
@@ -261,18 +344,9 @@ def _stack_facility_detail(names: list[str]) -> bool:
         return False
     if stack_inv(seq) or _stack_craft_item_focus(seq):
         return False
-    if stack_craft_hub(seq):
-        return True
-    if any(n in CRAFT_PANEL_NAMES or n in CRAFT_FACILITY_NAMES for n in seq):
-        return True
-    return any(n.startswith("Altering") or n.startswith("Facility") for n in seq)
+    return stack_craft_hub(seq)
 
 
-def _i32(h, addr: int) -> int | None:
-    raw = read_u32(h, addr)
-    if raw is None:
-        return None
-    return int(raw if raw < 0x80000000 else raw - 0x100000000)
 
 
 def craft_node_from_stack(
@@ -324,13 +398,11 @@ def stack_left_overlay(names: list[str] | None) -> bool:
         return True
     if stack_inv(seq) or stack_menu(seq) or stack_craft_hub(seq):
         return True
-    if "MapLocationPanelUIState" in seq or any(n in MAP_STACK_NAMES for n in seq):
+    if any(n in MAP_STACK_NAMES for n in seq):
         return True
     if any(n in LIFE_SKILL_NAMES or n in PROFILE_NAMES for n in seq):
         return True
     if any(n in _DISPLAY_STACK for n in seq):
-        return True
-    if _stack_craft_item_focus(seq):
         return True
     return False
 
@@ -434,45 +506,6 @@ def stack_kind(
     return "overlay"
 
 
-def stack_relation_label(kind: str | None) -> str | None:
-    if kind == "dialog":
-        return "对话界面"
-    if kind == "inventory":
-        return "物品界面"
-    if kind == "repair":
-        return "修理界面"
-    if kind == "life_skill":
-        return "生活技能界面"
-    if kind == "profile":
-        return "人物界面"
-    if kind == "craft_hub":
-        return "制作界面"
-    if kind == "map":
-        return "地图"
-    if kind == "side_nav":
-        return "菜单"
-    if kind == "overlay":
-        return "离开主界面"
-    if kind == "main":
-        return None
-    return None
-
-
-def pick_stack_addrs(sized: list[tuple[Any, int]], *, cap: int = 3) -> list[int]:
-    """(排序键, 地址) 大的优先，最多 cap 个。键可以是长度，或 (离开层, 类名数, 长度)。"""
-    ranked = sorted(
-        ((key, int(addr)) for key, addr in sized if addr),
-        reverse=True,
-    )
-    out: list[int] = []
-    for _sz, addr in ranked:
-        if addr not in out:
-            out.append(addr)
-        if len(out) >= cap:
-            break
-    return out
-
-
 def left_main_hud(names: list[str] | None) -> bool | None:
     """已离开主界面。names 为 None 表示未就绪。"""
     if names is None:
@@ -544,6 +577,7 @@ class UiStackSnap:
     empty_confirmed: bool = False
     cost_ms: dict[str, float] = field(default_factory=dict)
     process_identity: dict = field(default_factory=dict)
+    mmml_view: dict | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -571,6 +605,51 @@ _SHARED_READER = None
 _SHARED_READER_LOCK = threading.Lock()
 
 
+def native_ui_reader(reader, snap, size, *, watch=False, hud_entry=''):
+    if not watch and not getattr(reader, '_h', 0):return lambda: None, ''
+    names=set(snap.names)
+    if names<={'HudUIStepState','TutorialTooltipUIState'} and (names or snap.empty_confirmed):
+        role,method='hud','read_hud_map_ui' if not watch and hud_entry=='map' else 'read_hud_ui'
+        read=getattr(reader,method,None)
+    else:
+        overlay={'IngredientGuideUIInstance':'read_ingredient_guide_ui',
+            'QuickNavigatorUIInstance':'read_quick_navigator_ui','CurrencyUIInstance':'read_currency_wallet_ui',
+            'CashShopUIInstance':'read_cash_shop_ui'}
+        overlay_name=next((method for name,method in overlay.items() if name in names),'read_overlay_ui')
+        routes=(
+            ('map',not watch and size is not None and snap.map_identity and 'MapUIInstance' in names
+                and names<=MAP_LISTENER_COMPANIONS,'read_map_ui'),
+            ('popup','ButtonCommonPopupInstance' in names,'read_popup_ui'),
+            ('overlay',names & (overlay.keys() | {'StellaPickRecommendUIInstance','SimpleArrangementUIPopup',
+                'AbyssDungeonSelectUIInstance','NewDailyMissionUIInstance','DungeonListUIInstance','DungeonEntryUIInstance'}),overlay_name),
+            ('skill','LivingSkillUIInstance' in names and names<=LIVING_SKILL_DETAIL_STACK_NAMES,'read_skill_ui'),
+            ('card','DetailCardUIInstance' in names and names<=ITEM_CARD_STACK_NAMES,'read_item_card_ui'),
+            ('inventory',inventory_stack_supported(snap.names),'read_inventory_ui'),
+            ('auto',names and names<=MMML_STACK_NAMES and (not watch or any(n.endswith('UIInstance') for n in names)),
+                'read_mmml_ui'))
+        for role,enabled,method in routes:
+            if not enabled:continue
+            read=getattr(reader,method,None)
+            if role=='popup':read=read or getattr(reader,'read_network_ui',None)
+            if read is not None or watch:break
+        else:return lambda: None, ''
+    def read_native():
+        current_method=(next((m for n,m in overlay.items() if n in snap.names),'read_overlay_ui')
+            if watch and role=='overlay' else method)
+        current=getattr(reader,current_method) if watch and role=='skill' else getattr(reader,current_method,None) if watch else read
+        if watch and role=='popup':current=current or getattr(reader,'read_network_ui',None)
+        if current is None or size is None and role!='auto':return None
+        if role=='auto':return current('auto') or reader.read_facility_ui()
+        fact=current(*size)
+        if role=='map':
+            return fact if (isinstance(fact,dict) and fact.get('profile')=='map_controls'
+                and fact.get('src')=='unity_prefab' and not fact.get('error') and not fact.get('diagnostic_only')
+                and isinstance(fact.get('map_identity'),(list,tuple))
+                and tuple(fact['map_identity'])==tuple(snap.map_identity)) else None
+        return fact if role not in {'popup','overlay'} or fact and fact.get('present') else None
+    return read_native, role
+
+
 def shared_ui_stack_reader():
     """显示与导航共用定位结果；read(force=True) 仍读取当前游戏状态。"""
     global _SHARED_READER
@@ -578,19 +657,6 @@ def shared_ui_stack_reader():
         if _SHARED_READER is None:
             _SHARED_READER = Il2CppUiStackReader()
         return _SHARED_READER
-
-
-def peek_ui_stack(pid: int, *, max_age_s: float = 1.5) -> UiStackSnap | None:
-    """Scheduling hint only: no attach, read, wait or reader creation."""
-    reader = _SHARED_READER
-    if reader is None or getattr(reader, '_pid', None) != pid:
-        return None
-    snap = getattr(reader, '_last_snap', None)
-    if snap is None or not snap.ready or snap.error:
-        return None
-    if not -0.05 <= time.time() - float(snap.sampled_ts or 0) <= max_age_s:
-        return None
-    return snap
 
 
 class Il2CppUiStackReader:
@@ -610,13 +676,11 @@ class Il2CppUiStackReader:
         self._pid: int | None = None
         self._ga: int | None = None
         self._state_stacks: list[int] = []
-        self._empty_stacks: list[int] = []
-        self._scan_done_n = 0
+        self._state_names=([],None)
+        self._state_objects={}
+        self._native_epoch=0
+        self._hud_owner=None;self._hud_metadata={}
         self._empty_streak = 0
-        self._next_stack_scan = 0.0
-        self._scan_fail_s = _SCAN_FAIL_MIN_S
-        self._scan_busy = False
-        self._scan_busy_since = 0.0
         self._lock = threading.Lock()
         self._read_gate = threading.RLock()
         self._cached_players: tuple[list[str], int] = ([], 0)
@@ -629,16 +693,16 @@ class Il2CppUiStackReader:
 
     def close(self) -> None:
         with self._lock:
+            self._native_epoch=getattr(self,'_native_epoch',0)+1
+            self._hud_owner=None;self._hud_metadata={}
             h = self._h
             self._h = None
             self._ga = None
             self._pid = None
             self._state_stacks = []
-            self._empty_stacks = []
-            self._scan_done_n = 0
+            self._state_names=([],None)
+            self._state_objects={}
             self._empty_streak = 0
-            self._scan_busy = False
-            self._scan_busy_since = 0.0
         if h:
             close_handle(h)
 
@@ -699,201 +763,27 @@ class Il2CppUiStackReader:
                 out.append(int(p))
         return out
 
-    def _ensure_state_stacks(self) -> None:
-        assert self._h is not None and self._ga is not None
-        now = time.perf_counter()
-        klass = resolve_klass(self._h, self._ga, self._rva.get("UIStateStack") or 0)
-        with self._lock:
-            stacks = list(self._state_stacks)
-            empty = list(self._empty_stacks)
-        alive: list[int] = []
-        empty_alive: list[int] = []
-        upgraded: list[int] = []
-        if klass:
-            for addr in stacks:
-                if read_ptr(self._h, addr) == klass:
-                    alive.append(addr)
-            for addr in empty:
-                if read_ptr(self._h, addr) != klass:
-                    continue
-                if self._plausible_state_stack(self._h, addr, klass):
-                    upgraded.append(addr)
-                else:
-                    empty_alive.append(addr)
-        if upgraded:
-            seen = set(alive)
-            for addr in upgraded:
-                if addr not in seen:
-                    alive.append(addr)
-                    seen.add(addr)
-        with self._lock:
-            self._state_stacks = alive
-            self._empty_stacks = empty_alive[:4]
-            max_sz = 0
-            if klass and alive:
-                max_sz = max(
-                    (self._stack_list_size(self._h, addr) for addr in alive),
-                    default=0,
-                )
-            # 节流期内：有活栈且 size>=1 则跳过；size==0 或无 alive 也按节流，不每拍狂扫 size==1。
-            if now < self._next_stack_scan:
-                if alive and max_sz >= 1:
-                    return
-                return
-            if self._scan_busy:
-                since = float(self._scan_busy_since or 0.0)
-                if since and (now - since) > (_SCAN_WALL_S + 1.0):
-                    self._scan_busy = False
-                    self._scan_busy_since = 0.0
-                else:
-                    return
-            if not klass:
-                self._scan_fail_s = min(_SCAN_FAIL_MAX_S, self._scan_fail_s * 2)
-                self._next_stack_scan = now + self._scan_fail_s
-                return
-            self._scan_busy = True
-            self._scan_busy_since = now
-            h, ga = self._h, self._ga
-        threading.Thread(
-            target=self._scan_state_stacks,
-            args=(h, ga, klass),
-            name="ui-stack-scan",
-            daemon=True,
-        ).start()
-
-    def _plausible_state_stack(self, h, addr: int, klass: int) -> bool:
-        """堆上 klass 指针假阳极多；只计 stateList 像 MMList 的对象。"""
-        if not addr or read_ptr(h, addr) != klass:
-            return False
-        lst = read_ptr(h, addr + self._off["UIStateStack.stateList"]) or 0
-        if lst < 0x10000:
-            return False
-        size = int(read_u32(h, lst + self._off["MMList._size"]) or 0)
-        return 1 <= size <= 24
-
-    def _empty_state_stack(self, h, addr: int, klass: int) -> bool:
-        """size==0 弱候选：klass 匹配 + stateList/_items 有效 + 数组长 1..32。不进正式 names。"""
-        if not addr or read_ptr(h, addr) != klass:
-            return False
-        lst = read_ptr(h, addr + self._off["UIStateStack.stateList"]) or 0
-        if lst < 0x10000:
-            return False
-        items = read_ptr(h, lst + self._off["MMList._items"])
-        if not items or items < 0x10000:
-            return False
-        n_arr = int(read_u32(h, items + self._off["Il2CppArray.max_length"]) or 0)
-        if not (1 <= n_arr <= 32):
-            return False
-        size = int(read_u32(h, lst + self._off["MMList._size"]) or 0)
-        return size == 0
-
-    def _stack_list_size(self, h, addr: int) -> int:
-        lst = read_ptr(h, addr + self._off["UIStateStack.stateList"]) or 0
-        if lst < 0x10000:
-            return 0
-        return int(read_u32(h, lst + self._off["MMList._size"]) or 0)
-
-    def _rank_stack_addrs(self, h, addrs: list[int], klass: int) -> list[int]:
-        sized: list[tuple[Any, int]] = []
-        for addr in addrs:
-            if not self._plausible_state_stack(h, addr, klass):
-                continue
-            names, _cat = self._names_from_one_stack(h, addr)
-            leave = 1 if stack_left_overlay(names) else 0
-            key = (leave, len(names), self._stack_list_size(h, addr))
-            sized.append((key, int(addr)))
-        return pick_stack_addrs(sized, cap=12)
-
-    def _scan_state_stacks(self, h, ga, klass: int) -> None:
-        _ = ga
+    def _ensure_state_stacks(self) -> bool:
+        from mm_assist.memory.process import MemorySnapshot
+        snapshot=MemorySnapshot(self._h,deadline=time.perf_counter()+.18)
         try:
-            hits = scan_klass_objects(
-                h,
-                klass,
-                max_hits=_SCAN_MAX_HITS,
-                max_wall_s=_SCAN_WALL_S,
-                hit_filter=lambda _n, addr: (
-                    self._plausible_state_stack(h, addr, klass)
-                    or self._empty_state_stack(h, addr, klass)
-                ),
-            )
-            good = [int(addr) for addr in hits if self._plausible_state_stack(h, addr, klass)]
-            weak = [
-                int(addr)
-                for addr in hits
-                if self._empty_state_stack(h, addr, klass)
-                and not self._plausible_state_stack(h, addr, klass)
-            ]
-            now = time.perf_counter()
-            ranked = self._rank_stack_addrs(h, good, klass) if good else []
+            stacks,names,category,objects=_read_current_state_stacks(snapshot,self._ga,self._rva['PresentationSingleton'],
+                skip=self._skip,active_only=self._active_only,craft_category_offset=self._off['CraftingHubUIState.CategoryType'])
+            if not snapshot.validate():raise ValueError('stack changed or expired')
             with self._lock:
-                if self._h is not h:
-                    return
-                self._empty_stacks = weak[:4]
-                if good:
-                    self._state_stacks = ranked
-                    self._scan_fail_s = _SCAN_FAIL_MIN_S
-                    self._next_stack_scan = now + _SCAN_OK_S
-                else:
-                    self._scan_fail_s = min(
-                        _SCAN_FAIL_MAX_S, max(_SCAN_FAIL_MIN_S, self._scan_fail_s * 2)
-                    )
-                    self._next_stack_scan = now + self._scan_fail_s
-        except Exception:
-            log.debug("ui stack scan failed", exc_info=True)
-            now = time.perf_counter()
+                self._state_stacks=list(stacks.values());self._state_names=(names,category)
+                self._state_objects=objects
+            self.last_error=None
+            return True
+        except (OSError,ValueError,KeyError,TypeError,struct.error) as exc:
             with self._lock:
-                self._scan_fail_s = min(
-                    _SCAN_FAIL_MAX_S, max(_SCAN_FAIL_MIN_S, self._scan_fail_s * 2)
-                )
-                self._next_stack_scan = now + self._scan_fail_s
-        finally:
-            with self._lock:
-                if self._h is h:
-                    self._scan_done_n += 1
-                self._scan_busy = False
-                self._scan_busy_since = 0.0
-
-    def _names_from_one_stack(self, h, addr: int) -> tuple[list[str], int | None]:
-        name_off = self._off["Il2CppClass.name"]
-        list_off = self._off["UIStateStack.stateList"]
-        cat_off = self._off.get("CraftingHubUIState.CategoryType") or 0
-        local: list[str] = []
-        local_cat: int | None = None
-        lst = read_ptr(h, addr + list_off)
-        ptrs = self._read_ptr_list(lst or 0, h=h)
-        for st in ptrs:
-            nm = klass_simple_name(h, st, name_off)
-            if not nm or nm in self._skip:
-                continue
-            if nm in self._active_only:
-                flag = read_u8(h, st + 0x10)
-                if flag != 1:
-                    continue
-            local.append(nm)
-            if nm == "CraftingHubUIState" and cat_off:
-                cat = _i32(h, st + cat_off)
-                if cat in CRAFT_CAT_VALID:
-                    local_cat = cat
-        return local, local_cat
+                self._state_stacks=[];self._state_names=([],None);self._empty_streak=0
+                self._state_objects={}
+            self.last_error='current_stacks:'+str(exc)
+            return False
 
     def _names_from_state_lists(self) -> tuple[list[str], int | None]:
-        assert self._h is not None
-        with self._lock:
-            stacks = list(self._state_stacks)
-        names: list[str] = []
-        seen: set[str] = set()
-        craft_cat: int | None = None
-        for stack in stacks:
-            local, local_cat = self._names_from_one_stack(self._h, stack)
-            if local_cat is not None:
-                craft_cat = local_cat
-            for nm in local:
-                if nm in seen:
-                    continue
-                seen.add(nm)
-                names.append(nm)
-        return names, craft_cat
+        return self._state_names
 
     def _names_from_players(self) -> tuple[list[str], int]:
         assert self._h is not None and self._ga is not None
@@ -928,63 +818,44 @@ class Il2CppUiStackReader:
                 names.append(nm)
         return names, int(stacking)
 
+    def _stacking_entries(self, stacking, member):
+        from mm_assist.memory.process import MemorySnapshot
+        from mm_assist.memory.readers.living_skill_ui import _Objects
+        h,off=self._h,self._off
+        o=_Objects(MemorySnapshot(h,deadline=float('inf')))
+        def name(p):return klass_simple_name(h,p or 0,off['Il2CppClass.name'])
+        api=resolve_klass(h,self._ga,self._rva['UIAPI'])
+        sf=o.ptr(api+off['Il2CppClass.static_fields'])
+        if o.ptr(sf+off['UIAPI.static.Stacking'])!=stacking or name(stacking)!='UIStackingService':
+            raise ValueError('stacking binding')
+        collection=o.ptr(stacking+off[member]);items=o.ptr(collection+off['MMList._items'])
+        o.integer(collection+off['MMList._size'])
+        size=o.integer(collection+off['MMList.size']);cap=o.integer(items+off['Il2CppArray.max_length'])
+        if not 0<size<=cap<=128:raise ValueError('stacking list bound')
+        entries=[o.ptr(items+off['Il2CppArray.vector']+8*i) for i in range(size)]
+        return o,api,entries,name
+
     def _active_map_listener(self, stacking: int) -> tuple[int, int, int] | None:
-        """Read only the current bounded listener list and its live map scope."""
         if not stacking or not self._h or not self._ga:
             return None
-        h, off = self._h, self._off
+        off=self._off
         try:
-            def name(p):
-                return klass_simple_name(h, p or 0, off["Il2CppClass.name"])
-
-            api = resolve_klass(h, self._ga, self._rva["UIAPI"])
-            sf = read_ptr(h, api + off["Il2CppClass.static_fields"]) if api else 0
-            if (not sf or read_ptr(h, sf + off["UIAPI.static.Stacking"]) != stacking
-                    or name(stacking) != "UIStackingService"):
+            o,api,entries,name=self._stacking_entries(stacking,'UIStackingService.listeners')
+            maps=[p for p in entries if name(p)=='MapUIInstance']
+            if len(maps)!=1:return None
+            inst=maps[0]
+            hud=o.ptr(inst+off['MapUIInstance.hudUIStepState'])
+            scope=o.ptr(inst+off['MapUIInstance.mapShowHideResourceScope'])
+            resource=o.ptr(scope+off['MapResourceScope.ResourceScope'])
+            if (name(hud)!='HudUIStepState' or name(scope)!='MapResourceScope'
+                    or name(resource)!='UIResourceScope'
+                    or not o.flag(inst+off['MapUIInstance.isComponentCreated'])
+                    or not o.flag(inst+off['MapUIInstance.isRegisteredAsStackingListener'])
+                    or o.flag(resource+off['UIResourceScope.isDestroyed'])):
                 return None
-            lst = read_ptr(h, stacking + off["UIStackingService.listeners"]) or 0
-            items = read_ptr(h, lst + off["MMList._items"]) if lst else 0
-            if not items:
+            if resolve_klass(o.snapshot.handle,self._ga,self._rva['UIAPI'])!=api or not o.snapshot.validate():
                 return None
-            version = read_u32(h, lst + off["MMList._size"])
-            size = read_u32(h, lst + off["MMList.size"])
-            cap = read_u32(h, items + off["Il2CppArray.max_length"])
-            if version is None or size is None or cap is None or not 0 < size <= cap <= 128:
-                return None
-            entries = [read_ptr(h, items + off["Il2CppArray.vector"] + 8*i) or 0
-                       for i in range(size)]
-            maps = [p for p in entries if name(p) == "MapUIInstance"]
-            if len(maps) != 1:
-                return None
-            inst = maps[0]
-            hud = read_ptr(h, inst + off["MapUIInstance.hudUIStepState"]) or 0
-            scope = read_ptr(h, inst + off["MapUIInstance.mapShowHideResourceScope"]) or 0
-            resource = read_ptr(h, scope + off["MapResourceScope.ResourceScope"]) if scope else 0
-            if (name(hud) != "HudUIStepState" or name(scope) != "MapResourceScope"
-                    or name(resource) != "UIResourceScope"
-                    or read_u8(h, inst + off["MapUIInstance.isComponentCreated"]) != 1
-                    or read_u8(h, inst + off["MapUIInstance.isRegisteredAsStackingListener"]) != 1
-                    or read_u8(h, resource + off["UIResourceScope.isDestroyed"]) != 0):
-                return None
-            # Closing/reopening and concurrent list mutations invalidate this sample.
-            if (resolve_klass(h, self._ga, self._rva["UIAPI"]) != api
-                    or read_ptr(h, api + off["Il2CppClass.static_fields"]) != sf
-                    or read_ptr(h, sf + off["UIAPI.static.Stacking"]) != stacking
-                    or read_ptr(h, stacking + off["UIStackingService.listeners"]) != lst
-                    or read_ptr(h, lst + off["MMList._items"]) != items
-                    or read_u32(h, lst + off["MMList._size"]) != version
-                    or read_u32(h, lst + off["MMList.size"]) != size
-                    or read_u32(h, items + off["Il2CppArray.max_length"]) != cap
-                    or any(read_ptr(h, items + off["Il2CppArray.vector"] + 8*i) != p
-                           for i, p in enumerate(entries))
-                    or read_ptr(h, inst + off["MapUIInstance.hudUIStepState"]) != hud
-                    or read_ptr(h, inst + off["MapUIInstance.mapShowHideResourceScope"]) != scope
-                    or read_ptr(h, scope + off["MapResourceScope.ResourceScope"]) != resource
-                    or read_u8(h, inst + off["MapUIInstance.isComponentCreated"]) != 1
-                    or read_u8(h, inst + off["MapUIInstance.isRegisteredAsStackingListener"]) != 1
-                    or read_u8(h, resource + off["UIResourceScope.isDestroyed"]) != 0):
-                return None
-            return inst, scope, resource
+            return inst,scope,resource
         except Exception:
             return None
 
@@ -1044,85 +915,43 @@ class Il2CppUiStackReader:
             return None
 
     def _active_profile(self, stacking: int) -> tuple[int, tuple[int, int]] | None:
-        """Bounded active association, never heap candidates or readonly opening TopCategory."""
         if not stacking or not self._h or not self._ga:
             return None
-        h, off = self._h, self._off
+        off=self._off
         try:
-            api = resolve_klass(h, self._ga, self._rva["UIAPI"])
-            sf = read_ptr(h, api + off["Il2CppClass.static_fields"]) if api else 0
-            if not sf or read_ptr(h, sf + off["UIAPI.static.Stacking"]) != stacking:
+            o,_,entries,name=self._stacking_entries(stacking,'UIStackingService.players')
+            instances=[];names=[]
+            for player in entries:
+                if name(player)!='UIStackingPlayer':return None
+                inst=o.ptr(player+off['UIStackingPlayer.instance'])
+                instances.append(inst);names.append(name(inst))
+            profiles=[inst for inst,kind in zip(instances,names) if kind=='NewProfileUIInstance']
+            if len(profiles)!=1:return None
+            inst=profiles[0];vm=o.ptr(inst+off['NewProfileUIInstance.viewModelComponent'])
+            if name(vm)!='ProfileUIViewModelComponent':return None
+            category=o.integer(vm+off['ProfileUIViewModelComponent.currentTopCategory'])
+            if not profile_node_from_category(names,ready=True,category=category) or not o.snapshot.validate():
                 return None
-            def name(p):
-                return klass_simple_name(h, p or 0, off["Il2CppClass.name"])
-            if name(stacking) != "UIStackingService":
-                return None
-            lst = read_ptr(h, stacking + off["UIStackingService.players"]) or 0
-            items = read_ptr(h, lst + off["MMList._items"]) if lst else 0
-            if not items:
-                return None
-            version = read_u32(h, lst + off["MMList._size"])
-            size = read_u32(h, lst + off["MMList.size"])
-            cap = read_u32(h, items + off["Il2CppArray.max_length"])
-            if version is None or size is None or cap is None or not 0 < size <= cap <= 128:
-                return None
-            pairs, names = [], []
-            for i in range(size):
-                player = read_ptr(h, items + off["Il2CppArray.vector"] + 8*i) or 0
-                if name(player) != "UIStackingPlayer":
-                    return None
-                inst = read_ptr(h, player + off["UIStackingPlayer.instance"]) or 0
-                pairs.append((player, inst))
-                names.append(name(inst))
-            profiles = [inst for (_, inst), nm in zip(pairs, names) if nm == "NewProfileUIInstance"]
-            if len(profiles) != 1:
-                return None
-            inst = profiles[0]
-            vm = read_ptr(h, inst + off["NewProfileUIInstance.viewModelComponent"]) or 0
-            if name(vm) != "ProfileUIViewModelComponent":
-                return None
-            category = _i32(h, vm + off["ProfileUIViewModelComponent.currentTopCategory"])
-            if not profile_node_from_category(names, ready=True, category=category):
-                return None
-            # Recheck roots and contents; closing, reopening or switching in this read is unknown.
-            if (read_ptr(h, sf + off["UIAPI.static.Stacking"]) != stacking
-                    or read_ptr(h, stacking + off["UIStackingService.players"]) != lst
-                    or read_ptr(h, lst + off["MMList._items"]) != items
-                    or read_u32(h, lst + off["MMList._size"]) != version
-                    or read_u32(h, lst + off["MMList.size"]) != size
-                    or any(read_ptr(h, p + off["UIStackingPlayer.instance"]) != obj for p, obj in pairs)
-                    or read_ptr(h, inst + off["NewProfileUIInstance.viewModelComponent"]) != vm
-                    or _i32(h, vm + off["ProfileUIViewModelComponent.currentTopCategory"]) != category):
-                return None
-            return category, (inst, vm)
+            return category,(inst,vm)
         except Exception:
             return None
 
     def _active_craft(self, stacking: int) -> tuple[int, tuple[int, ...]] | None:
-        """Current live shell keeper; no opening-state parameter, heap scan or fact cache.
-
-        Field sources: dump.cs CraftingHubPopupUIInstance/UIViewModelComponent,
-        CraftingHubUIComponent/UIKeeper and MMMLUIHandle. Covering facilities,
-        cards and dialogs are deliberately outside this shell-only fact.
+        """Field sources: dump.cs CraftingHubPopupUIInstance/UIViewModelComponent,
+        CraftingHubUIComponent/UIKeeper and MMMLUIHandle.
         """
         if not stacking or not self._h or not self._ga:
             return None
         h, off = self._h, self._off
         deadline = time.perf_counter() + 0.12
-        checked, named = {}, {}
-        def value(fn, addr):
-            if time.perf_counter() > deadline:
-                raise ValueError("craft read budget")
-            result = fn(h, addr)
-            if result is None:
-                raise ValueError("craft unreadable field")
-            old = checked.setdefault((fn, addr), result)
-            if old != result:
-                raise ValueError("craft changed while reading")
-            return result
+        from mm_assist.memory.process import MemorySnapshot
+        snapshot = MemorySnapshot(h, deadline=deadline)
+        named = {}
+        def u32(addr):return struct.unpack('<I', snapshot.read(addr, 4))[0]
+        def u8(addr):return snapshot.read(addr, 1)[0]
         def ptr(addr):
-            p = value(read_ptr, addr)
-            if type(p) is not int or p < 0x10000:
+            p = struct.unpack('<Q', snapshot.read(addr, 8))[0]
+            if p < 0x10000:
                 raise ValueError("craft pointer")
             return p
         def name(p):
@@ -1139,11 +968,10 @@ class Il2CppUiStackReader:
                 return None
             players = ptr(stacking + off["UIStackingService.players"])
             items = ptr(players + off["MMList._items"])
-            version = value(read_u32, players + off["MMList._size"])
-            size = value(read_u32, players + off["MMList.size"])
-            cap = value(read_u32, items + off["Il2CppArray.max_length"])
-            if (version is None or size is None or cap is None
-                    or not 0 < size <= 16 or not size <= cap <= 128):
+            u32(players + off["MMList._size"])
+            size = u32(players + off["MMList.size"])
+            cap = u32(items + off["Il2CppArray.max_length"])
+            if not 0 < size <= 16 or not size <= cap <= 128:
                 return None
             instances = []
             for i in range(size):
@@ -1168,28 +996,28 @@ class Il2CppUiStackReader:
                     or ptr(vmc + off["CraftingHubPopupUIViewModelComponent.handle"]) != handle
                     or ptr(vmc + off["CraftingHubPopupUIViewModelComponent.component"]) != component
                     or ptr(handle + off["MMMLUIHandle.viewModel"]) != vm
-                    or value(read_u8, handle + off["MMMLUIHandle.active"]) != 1):
+                    or u8(handle + off["MMMLUIHandle.active"]) != 1):
                 return None
             hubs = [obj for obj, nm in instances if nm == "CraftingHubUIInstance"]
             if len(hubs) > 1 or any(ptr(obj + off["CraftingHubUIInstance.component"]) != component for obj in hubs):
                 return None
             root = ptr(handle + off["MMMLUIHandle.root"])
-            root_id = value(read_u32, handle + off["MMMLUIHandle.root_id"])
+            root_id = u32(handle + off["MMMLUIHandle.root_id"])
             service = ptr(handle + off["MMMLUIHandle.service"])
             nullable = handle + off["MMMLUIHandle.window_id"]
-            if name(root) != "XForest" or name(service) != "MMMLService" or value(read_u8, nullable) != 1:
+            if name(root) != "XForest" or name(service) != "MMMLService" or u8(nullable) != 1:
                 return None
-            window_id = value(read_u32, nullable + 4)
+            window_id = u32(nullable + 4)
             windows = ptr(service + off["MMMLService.windows"])
-            count = value(read_u32, windows + off["MMMLWindows.count"])
+            count = u32(windows + off["MMMLWindows.count"])
             keys = ptr(windows + off["MMMLWindows.keys"])
             values = ptr(windows + off["MMMLWindows.values"])
-            if (count is None or not 0 < count <= 128 or
-                    any((value(read_u32, arr + off["Il2CppArray.max_length"]) or 0) < count for arr in (keys, values))):
+            if (not 0 < count <= 128 or
+                    any((u32(arr + off["Il2CppArray.max_length"]) or 0) < count for arr in (keys, values))):
                 return None
             matches = []
             for i in range(count):
-                key = value(read_u32, keys + off["Il2CppArray.vector"] + 4*i)
+                key = u32(keys + off["Il2CppArray.vector"] + 4*i)
                 obj = ptr(values + off["Il2CppArray.vector"] + 8*i)
                 if key == window_id:
                     matches.append(obj)
@@ -1198,21 +1026,20 @@ class Il2CppUiStackReader:
             window = matches[0]
             scope = ptr(window + off["UnityMMMLWindow.scope"])
             if (name(window) != "UnityMMMLWindow" or name(scope) != "UIResourceScope"
-                    or value(read_u8, window + off["UnityMMMLWindow.closing"]) != 0
-                    or value(read_u8, scope + off["UIResourceScope.isDestroyed"]) != 0
+                    or u8(window + off["UnityMMMLWindow.closing"]) != 0
+                    or u8(scope + off["UIResourceScope.isDestroyed"]) != 0
                     or ptr(window + off["UnityMMMLWindow.root"]) != root
-                    or value(read_u32, window + off["UnityMMMLWindow.root_id"]) != root_id
-                    or value(read_u32, window + off["UnityMMMLWindow.id"]) != window_id):
+                    or u32(window + off["UnityMMMLWindow.root_id"]) != root_id
+                    or u32(window + off["UnityMMMLWindow.id"]) != window_id):
                 return None
             keeper = ptr(component + off["CraftingHubUIComponent.keeper"])
             if name(keeper) != "CraftingHubUIKeeper":
                 return None
-            category = value(read_u32, keeper + off["CraftingHubUIKeeper.currentTopCategory"])
+            category = u32(keeper + off["CraftingHubUIKeeper.currentTopCategory"])
             if type(category) is not int or category not in CRAFT_CAT_VALID:
                 return None
-            for (fn, addr), observed in checked.items():
-                if time.perf_counter() > deadline or fn(h, addr) != observed:
-                    return None
+            if not snapshot.validate():
+                return None
             if (resolve_klass(h, self._ga, self._rva["UIAPI"]) != api
                     or any(name(addr) != nm for addr, nm in named.items())):
                 return None
@@ -1234,52 +1061,175 @@ class Il2CppUiStackReader:
         return self._cached_players
 
     def read_facility_ui(self, *, diagnostics: dict | None = None) -> dict[str, Any] | None:
-        """Current widgets under the same serial gate; never start a heap scan."""
-        return self._read_mmml_window(diagnostics=diagnostics, craft_render=False)
+        return self._read_mmml_window('facility',diagnostics=diagnostics)
 
     def read_craft_render(self, *, diagnostics: dict | None = None) -> dict[str, Any] | None:
-        """Bounded diagnostic only, with the same shared locks and no heap scan."""
-        return self._read_mmml_window(diagnostics=diagnostics, craft_render=True)
+        return self._read_mmml_window('craft_render',diagnostics=diagnostics)
 
-    def _read_mmml_window(self, *, diagnostics, craft_render):
-        from mm_assist.memory.il2cpp import ui_memory_read_slot
+    def read_mmml_ui(self, profile: str, *, diagnostics: dict | None = None) -> dict[str, Any] | None:
+        return self._read_mmml_window('facility',diagnostics=diagnostics,profile=profile)
+
+    def read_skill_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('skill',diagnostics=diagnostics,size=(width,height))
+
+    def read_item_card_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('item_card',diagnostics=diagnostics,size=(width,height))
+
+    def read_ingredient_guide_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('ingredient_guide',diagnostics=diagnostics,size=(width,height))
+
+    def read_inventory_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('inventory',diagnostics=diagnostics,size=(width,height))
+
+    def read_mmml_windows(self,*,diagnostics=None):
+        return self._read_mmml_window('windows',diagnostics=diagnostics)
+
+    def read_stop_ui(self,*,diagnostics=None):
+        return self._read_mmml_window('stop',diagnostics=diagnostics)
+
+    def read_network_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('network',diagnostics=diagnostics,size=(width,height))
+
+    def read_popup_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('popup',diagnostics=diagnostics,size=(width,height))
+
+    def read_overlay_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('overlay',diagnostics=diagnostics,size=(width,height))
+
+    def read_cash_shop_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('cash_shop',diagnostics=diagnostics,size=(width,height))
+
+    def read_currency_wallet_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('currency_wallet',diagnostics=diagnostics,size=(width,height))
+
+    def read_quick_navigator_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('quick_navigator',diagnostics=diagnostics,size=(width,height))
+
+    def read_dialogue_ui(self,*,diagnostics=None):
+        return self._read_mmml_window('dialogue',diagnostics=diagnostics)
+
+    def read_repair_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height))
+
+    def read_repair_intro_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height),intro=True)
+
+    def read_npc_goodbye_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height),intro=True,goodbye=True)
+
+    def read_attendance_intro_ui(self,width,height,*,diagnostics=None,evidence=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height),intro=True,attendance_intro=True,evidence=evidence)
+
+    def read_attendance_skip_ui(self,width,height,*,diagnostics=None,evidence=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height),attendance_skip=True,evidence=evidence)
+
+    def read_repair_all_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('repair',diagnostics=diagnostics,size=(width,height),all_equipment=True)
+
+    def read_hud_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('hud',diagnostics=diagnostics,size=(width,height))
+
+    def read_map_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('map',diagnostics=diagnostics,size=(width,height))
+
+    def read_map_npc_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('map_npc',diagnostics=diagnostics,size=(width,height))
+
+    def read_map_marker_ui(self,width,height,*,npc,diagnostics=None,pan=False):
+        return self._read_mmml_window('map_marker',diagnostics=diagnostics,size=(width,height),npc=npc,pan=pan)
+
+    def read_map_place_ui(self,width,height,*,place,diagnostics=None,pan=False):
+        return self._read_mmml_window('map_place',diagnostics=diagnostics,size=(width,height),place=place,pan=pan)
+
+    def read_hud_map_ui(self,width,height,*,diagnostics=None):
+        return self._read_mmml_window('hud_map',diagnostics=diagnostics,size=(width,height))
+
+    def _read_mmml_window(self, kind, *, diagnostics, size=None, profile=None, **options):
+        from mm_assist.memory.il2cpp import ui_memory_read_request, ui_memory_read_slot
         deadline = time.perf_counter() + 0.25
-        # Announce before waiting for the stack gate so its active scan can yield.
-        with ui_memory_read_slot(timeout_s=0.25) as acquired:
-            if not acquired:
-                if diagnostics is not None:diagnostics.update(error='heap_read_busy')
-                return None
+
+        with ExitStack() as locks:
+            locks.enter_context(ui_memory_read_request())
             if not self._read_gate.acquire(timeout=max(0.0, deadline-time.perf_counter())):
                 if diagnostics is not None:diagnostics.update(error='reader_busy')
                 return None
+            locks.callback(self._read_gate.release)
+            acquired = locks.enter_context(ui_memory_read_slot(timeout_s=max(0.0, deadline-time.perf_counter())))
+            if not acquired:
+                if diagnostics is not None:diagnostics.update(error='heap_read_busy')
+                return None
             try:
-                if not self._ensure():
+                if not all((self._h,self._pid,self._ga)) and not self._ensure():
                     if diagnostics is not None:diagnostics.update(error=self.last_error or 'attach')
                     return None
-                binding=(self._h,self._pid,self._ga)
+                binding=(self._h,self._pid,self._ga,self._native_epoch)
                 before=read_identity(self._h,self._pid)
-                if find_game_pid()!=self._pid:
+                if binding!=(self._h,self._pid,self._ga,self._native_epoch) or find_game_pid()!=self._pid:
                     if diagnostics is not None:diagnostics.update(error='selected_process_changed')
                     return None
-                from mm_assist.memory.readers.facility_ui import read_active_facility, read_active_craft_render
-                read_window = read_active_craft_render if craft_render else read_active_facility
-                fact = read_window(self._h, self._ga, self._rva['UIAPI'],diagnostics=diagnostics)
+                metadata=None
+                visible={'map_npc','windows','stop','overlay','cash_shop','currency_wallet','quick_navigator','ingredient_guide'}
+                if size is not None or kind in visible:
+                    from mm_assist.memory.readers.button_hits import load_config
+                    if size is not None and before.get('build_id') not in load_config()['world_geometry_builds']:
+                        if diagnostics is not None:diagnostics.update(error='unsupported_geometry_build')
+                        return None
+                    if kind in visible and before.get('build_id') not in load_config()['mmml_visibility_builds']:
+                        if diagnostics is not None:diagnostics.update(error='unsupported_visibility_build')
+                        return None
+                if kind in {'map_marker','map_place'}:
+                    field='npc' if kind=='map_marker' else 'place'
+                    if options[field] is None:kind='map';options={}
+                    elif options.pop('pan',False):options['pan']=True
+                module,function=_UI_READERS[kind]
+                native=getattr(import_module('mm_assist.memory.readers.'+module),function)
+                if kind.startswith('map'):
+                    _,stacking=self._names_from_players()
+                    identity=self._active_map_listener(stacking)
+                    if identity is None:
+                        if diagnostics is not None:diagnostics.update(error='map_listener_unavailable')
+                        return None
+                    fact=native(self._h,self._ga,self._rva['UIAPI'],*size,
+                        stacking=stacking,map_identity=identity,offsets=self._off,diagnostics=diagnostics,**options)
+                    if self._active_map_listener(stacking)!=identity:
+                        if diagnostics is not None:diagnostics.update(error='map_listener_changed')
+                        return None
+                elif kind in {'hud','hud_map'}:
+                    from mm_assist.memory.readers.ui_tree import load_priority,default_priority_path
+                    key=(binding,before)
+                    metadata=dict(self._hud_metadata) if self._hud_owner==key else {}
+                    fact=native(self._h,self._ga,load_priority(default_priority_path())['FrameworkSingleton'],*size,
+                        diagnostics=diagnostics,metadata=metadata)
+                elif kind=='dialogue':
+                    from mm_assist.memory.readers.scene import load_config as scene_config
+                    fact=native(self._h,self._ga,scene_config()['typeinfo_rva']['FrameworkSingleton'],
+                        self._rva['UIAPI'],diagnostics=diagnostics)
+                else:
+                    if kind=='repair':
+                        from mm_assist.memory.readers.scene import load_config as scene_config
+                        options={'framework_rva':scene_config()['typeinfo_rva']['FrameworkSingleton'],
+                                 'presentation_rva':self._rva['PresentationSingleton'],**options}
+                        if options.get('evidence') is None:options.pop('evidence',None)
+                    elif kind in {'overlay','cash_shop','currency_wallet','quick_navigator'}:
+                        options['presentation_rva']=self._rva['PresentationSingleton']
+                    elif profile:options['_profile']=profile
+                    fact=native(self._h,self._ga,self._rva['UIAPI'],*(size or ()),diagnostics=diagnostics,**options)
                 if fact is None:return None
-                if (binding!=(self._h,self._pid,self._ga)
+                if (binding!=(self._h,self._pid,self._ga,self._native_epoch)
                         or read_identity(self._h,self._pid)!=before
                         or find_game_pid()!=self._pid):
                     if diagnostics is not None:diagnostics.update(error='process_binding_changed')
                     return None
-                return {**fact, 'game_pid': self._pid, 'process_identity': before}
+                with self._lock:
+                    if binding!=(self._h,self._pid,self._ga,self._native_epoch):return None
+                    if metadata is not None:self._hud_owner=key;self._hud_metadata=metadata
+                    return {**fact, 'game_pid': self._pid, 'process_identity': before}
             except OSError as exc:
                 self.last_error=str(exc)
                 if diagnostics is not None:diagnostics.update(error=str(exc))
                 return None
-            finally:
-                self._read_gate.release()
-
     def read(self, *, force: bool = False) -> UiStackSnap:
-        # 同一进程的显示与导航不能交错更新读缓存。
+
         gate = getattr(self, "_read_gate", None)
         if gate is None:
             gate = self._read_gate = threading.RLock()
@@ -1289,9 +1239,8 @@ class Il2CppUiStackReader:
         try:
             binding = (self._h, self._pid, self._ga)
             before = read_identity(self._h, self._pid) if self._h and self._pid else None
-            # The serialized read already verified this exact binding. Do not
-            # repeat the same expensive identity I/O inside _ensure; the final
-            # independent verification below still brackets the memory read.
+
+
             snap = self._read_current(force=force,
                 verified_binding=binding if before is not None and all(binding) else None)
             if self._h and self._pid:
@@ -1361,7 +1310,13 @@ class Il2CppUiStackReader:
             return self._last_snap
         sampled_ts = time.time()
         assert self._h is not None and self._ga is not None
-        self._ensure_state_stacks()
+        if not self._ensure_state_stacks():
+            timing['ensure_stacks_ms']=round((time.perf_counter()-t1)*1000,1)
+            timing['inner_ms']=round((time.perf_counter()-t0)*1000,1)
+            self.last_timing=timing
+            self._last_snap=UiStackSnap(error=self.last_error or 'current_stacks_unready',sampled_ts=sampled_ts,cost_ms=timing)
+            self._last_read_ts=now
+            return self._last_snap
         t2 = time.perf_counter()
         timing["ensure_stacks_ms"] = round((t2 - t1) * 1000.0, 1)
         with self._lock:
@@ -1377,29 +1332,12 @@ class Il2CppUiStackReader:
         t4 = time.perf_counter()
         timing["players_ms"] = round((t4 - t3) * 1000.0, 1)
         names = state_names + [n for n in player_names if n not in state_names]
-        # bind=0 时 names 来自 players：禁止每拍把节流清零，否则堆扫(_SCAN_WALL_S=2s)
-        # 与共享句柄 RPM / _read_gate 叠在导航 force 读上，表现为 ~2.3s。
-        if (
-            stack_left_overlay(player_names)
-            and not stack_left_overlay(state_names)
-        ):
-            with self._lock:
-                bound = bool(self._state_stacks)
-            if bound:
-                with self._lock:
-                    self._next_stack_scan = 0.0
-                self._ensure_state_stacks()
-        timing["overlay_rescan_ms"] = round((time.perf_counter() - t4) * 1000.0, 1)
+
+
         map_identity = (self._active_map_listener(stacking)
                         if set(names) <= MAP_LISTENER_COMPANIONS else None)
         if map_identity and "MapUIInstance" not in names:
             names.append("MapUIInstance")
-
-        def _finish(out: UiStackSnap) -> UiStackSnap:
-            timing["inner_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
-            self.last_timing = timing
-            out.cost_ms = timing
-            return out
 
         if names:
             with self._lock:
@@ -1426,93 +1364,22 @@ class Il2CppUiStackReader:
                 sampled_ts=sampled_ts,
                 empty_confirmed=False,
             )
-            self._last_snap = snap
-            self._last_read_ts = now
-            self._emit_stack_log(
-                snap, state_names=state_names, player_names=player_names
-            )
-            return _finish(snap)
-        with self._lock:
-            busy = self._scan_busy
-            done_n = int(self._scan_done_n)
-        overlay = stack_left_overlay(player_names)
-        players_empty = (not player_names) and (not overlay)
-        still_scanning = bool(busy) or done_n < 1
-        can_count = (
-            (not busy)
-            and done_n >= 1
-            and not state_names
-            and players_empty
-        )
-        if still_scanning:
-            prev = self._last_snap
-            if (
-                prev is not None
-                and prev.ready
-                and prev.empty_confirmed
-                and not prev.names
-                and done_n >= 1
-                and not overlay
-            ):
-                return _finish(prev)
-            with self._lock:
-                self._empty_streak = 0
-            snap = UiStackSnap(
-                names=[],
-                line="扫描中…",
-                n=0,
-                error="stack_scan_pending",
-                stacking=stacking,
-                ready=False,
-                sampled_ts=sampled_ts,
-                empty_confirmed=False,
-            )
-        elif can_count:
-            with self._lock:
-                self._empty_streak = int(self._empty_streak) + 1
-                streak = self._empty_streak
-            if streak >= 2:
-                self.last_error = None
-                snap = UiStackSnap(
-                    names=[],
-                    line=format_stack_line([], self._labels),
-                    n=0,
-                    error="",
-                    stacking=stacking,
-                    ready=True,
-                    sampled_ts=sampled_ts,
-                    empty_confirmed=True,
-                )
-            else:
-                snap = UiStackSnap(
-                    names=[],
-                    line="—",
-                    n=0,
-                    error="stack_names_empty",
-                    stacking=stacking,
-                    ready=False,
-                    sampled_ts=sampled_ts,
-                    empty_confirmed=False,
-                )
         else:
             with self._lock:
-                self._empty_streak = 0
-            snap = UiStackSnap(
-                names=[],
-                line="—",
-                n=0,
-                error="stack_names_empty",
-                stacking=stacking,
-                ready=False,
-                sampled_ts=sampled_ts,
-                empty_confirmed=False,
-            )
+                self._empty_streak+=1
+                confirmed=self._empty_streak>=2
+            snap=UiStackSnap(names=[],line=format_stack_line([],self._labels) if confirmed else '—',
+                             error='' if confirmed else 'stack_names_empty',stacking=stacking,ready=confirmed,
+                             sampled_ts=sampled_ts,empty_confirmed=confirmed)
         self._last_snap = snap
         self._last_read_ts = now
         self._emit_stack_log(
             snap, state_names=state_names, player_names=player_names
         )
-        return _finish(snap)
+        timing["inner_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+        self.last_timing = timing
+        snap.cost_ms = timing
+        return snap
 
     def _emit_stack_log(
         self,

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import struct
 import time
 from typing import Any
 
@@ -13,10 +12,11 @@ from mm_assist.memory.il2cpp import (
     module_base,
     parse_int,
     read_il2cpp_string,
+    read_unique_string,
     resolve_klass,
     scan_klass_objects,
 )
-from mm_assist.memory.process import read_mem, read_ptr, read_u32
+from mm_assist.memory.process import read_mem, read_ptr, read_u32, read_signed
 from mm_assist.memory.readers.mm_dict import iter_ptr_values
 from mm_assist.memory.readers.system_containers import read_sc_component
 from mm_assist.memory.component_hints import load_hint, save_hint
@@ -28,10 +28,7 @@ def _cfg() -> dict[str, Any]:
 
 
 def _i32(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 4)
-    if not raw or len(raw) < 4:
-        return None
-    return int(struct.unpack("<i", raw)[0])
+    return read_signed(hproc, addr, 4, read_mem)
 
 
 def _plausible_name(name: str) -> bool:
@@ -41,14 +38,7 @@ def _plausible_name(name: str) -> bool:
 
 
 def _read_unique(hproc, obj: int, field_off: int) -> str:
-    us = read_ptr(hproc, obj + field_off)
-    if not us:
-        return ""
-    direct = read_il2cpp_string(hproc, us, max_chars=64)
-    if direct:
-        return direct
-    inner = read_ptr(hproc, us)
-    return read_il2cpp_string(hproc, inner, max_chars=64) or "" if inner else ""
+    return read_unique_string(hproc,obj,field_off,64,read_ptr,read_il2cpp_string)
 
 
 def _decode_tools(
@@ -124,7 +114,7 @@ def read_equipped_tools(hproc, pid: int) -> tuple[ToolDurability, ...] | None:
 
     cached = decode(_TOOLS_COMP)
     if cached is not None:
-        return cached  # 缓存地址，每次重读耐久；不缓存耐久数值。
+        return cached
     _TOOLS_COMP = 0
     if time.monotonic() < _TOOLS_RETRY_AT:
         return None

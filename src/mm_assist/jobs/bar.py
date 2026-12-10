@@ -1,8 +1,4 @@
-"""状态栏常驻测试 job：热读 logs/state_bar_job.json 派发动作。
-
-协议：docs/TESTING.md — 实机采证/验收经 watch（内部进程名 state-watch），禁止独立验收主进程。
-逃生阀：MM_ALLOW_STANDALONE_LIVE=1（仅本机调试，非验收）。
-"""
+"""状态栏常驻测试任务与运行心跳。"""
 
 from __future__ import annotations
 
@@ -20,11 +16,8 @@ from typing import Any, Callable, Literal
 
 log = logging.getLogger(__name__)
 
-# 空转熔断：协议层（docs/TESTING.md），本模块不实现失败计数器。
-# 成对模板 → jobs.pairs。
 
-# B：await_start →（开始采集）queued；await_capture 仅兼容旧 job
-# A：本仓禁止；open_test_job 不得直接 queued
+
 JOB_STATUSES = frozenset(
     {
         "idle",
@@ -39,110 +32,29 @@ JOB_STATUSES = frozenset(
 KNOWN_ACTIONS = frozenset(
     {
         "mem_warm_retry",
-        "readonly_snap_ocr",
         "readonly_ui_fine",
         "benchmark_memory",
     }
 )
-# 本仓只读 profile：不注册任何含键鼠 LIVE action
+
 LIVE_ACTIONS = frozenset()
-# B 闸门无自动倒计时（须手点「开始采集」）；字段保留兼容
+
 DEFAULT_AUTO_START_S = 0.0
 
-# 开测前必须写清「需要界面」；缺省时用本表，Agent 仍应显式传入 need_ui
+
 DEFAULT_NEED_UI: dict[str, str] = {
     "mem_warm_retry": "游戏进程在跑即可（只读内存预热，不要求特定 UI）",
-    "readonly_snap_ocr": "按本次 title 所指画面摆好（只读截屏/OCR）",
     "readonly_ui_fine": (
         "按本次 title 所指画面摆好（只读：粗四位+MainHud icon→细界面；零键鼠）"
     ),
     "benchmark_memory": "游戏在主界面静止（只读内存基准，零键鼠）",
 }
 
-_STANDALONE_MSG = (
-    "FAIL-CLOSED: 实机验收须经常驻 state-watch + logs/state_bar_job.json；"
-    "勿另起本进程。调试可设 MM_ALLOW_STANDALONE_LIVE=1（非验收）。"
-)
 
-# 修理对话菜单旁证（不含奈麗絲名牌：名牌只说明人在附近，不等于已开对话）
-REPAIR_DIALOG_HINTS = (
-    "跳過",
-    "跳过",
-    "修理",
-    "修復",
-    "對話",
-    "对话",
-    "結束",
-    "结束",
-    "配戴",
-    "佩戴",
-)
-NERYS_NAMEPLATE_NEEDLES = ("奈麗絲", "奈麗斯", "奈丽丝", "奈麗", "奈丽")
-REPAIR_PRE_NAMEPLATE_MISS = "nameplate_miss:need_approach_or_map"
-REPAIR_PRE_NAMEPLATE_DEBT = "需先走近/开地图"
-
-
-def nerys_nameplate_in_text(text: str) -> bool:
-    t = str(text or "")
-    return any(n in t for n in NERYS_NAMEPLATE_NEEDLES)
-
-
-def plan_repair_pre_dialog(
-    *,
-    blob: str = "",
-    has_repair_icon: bool = False,
-    has_equipped_icon: bool = False,
-    nameplate_found: bool = False,
-) -> dict[str, Any]:
-    """纯函数：修理对话前置。缺名牌且无对话 → fail-closed，禁盲点。"""
-    blob_s = str(blob or "")
-    dialogish = (
-        bool(has_repair_icon)
-        or bool(has_equipped_icon)
-        or any(k in blob_s for k in REPAIR_DIALOG_HINTS)
-    )
-    if dialogish:
-        return {
-            "ok": True,
-            "op": "run_chain",
-            "allow_click": False,
-            "reason": "dialog_visible",
-            "fail_tag": "",
-            "debt": "",
-            "stage": "pre_dialog",
-            "error": "",
-        }
-    if nameplate_found or nerys_nameplate_in_text(blob_s):
-        return {
-            "ok": True,
-            "op": "click_nameplate",
-            "allow_click": True,
-            "reason": "nameplate_visible",
-            "fail_tag": "",
-            "debt": "",
-            "stage": "pre_dialog",
-            "error": "",
-        }
-    return {
-        "ok": False,
-        "op": "reject",
-        "allow_click": False,
-        "reason": "nameplate_miss",
-        "fail_tag": REPAIR_PRE_NAMEPLATE_MISS,
-        "debt": REPAIR_PRE_NAMEPLATE_DEBT,
-        "stage": "pre_dialog",
-        "error": (
-            "前置证据不足：主界面未见奈麗絲名牌；需先走近或开地图"
-        ),
-    }
-
-# state-watch 心跳：主循环刷新；开测前 require_state_watch_running()
-# 菜单/生活技能等重 tick 可超过 5s；过严会导致 transition-accept 误报「心跳过期」
 HEARTBEAT_MAX_AGE_S = 12.0
 _HEARTBEAT_NAME = "state_watch.heartbeat.json"
 _heartbeat_write_lock = threading.Lock()
-# 进程级单例（Windows named mutex）；与 scripts/state_watch_kill.ps1 配合：先杀旧再开新
-# 测试可设 MM_STATE_WATCH_MUTEX 隔离
+
 _STATE_WATCH_MUTEX_NAME = os.environ.get(
     "MM_STATE_WATCH_MUTEX", "Local\\mm_assist_state_watch_singleton"
 )
@@ -160,7 +72,7 @@ def try_acquire_state_watch_singleton() -> bool:
     name = os.environ.get("MM_STATE_WATCH_MUTEX", _STATE_WATCH_MUTEX_NAME)
     if sys.platform == "win32":
         kernel32 = ctypes.windll.kernel32
-        # bInitialOwner=True：创建即持有
+
         handle = kernel32.CreateMutexW(None, True, name)
         if not handle:
             return False
@@ -170,7 +82,7 @@ def try_acquire_state_watch_singleton() -> bool:
             return False
         _state_watch_mutex_handle = handle
         return True
-    # 非 Windows：心跳 pid 仍存活则视为已有实例
+
     try:
         raw = heartbeat_path().read_text(encoding="utf-8")
         data = json.loads(raw)
@@ -181,18 +93,6 @@ def try_acquire_state_watch_singleton() -> bool:
         pass
     _state_watch_mutex_handle = True  # type: ignore[assignment]
     return True
-
-
-def release_state_watch_singleton_for_tests() -> None:
-    """仅测试用：释放单例互斥，避免污染后续用例。"""
-    global _state_watch_mutex_handle
-    h = _state_watch_mutex_handle
-    _state_watch_mutex_handle = None
-    if sys.platform == "win32" and h not in (None, True):
-        try:
-            ctypes.windll.kernel32.CloseHandle(h)
-        except Exception:
-            pass
 
 
 def _repo_root() -> Path:
@@ -215,23 +115,6 @@ def heartbeat_path(root: Path | None = None) -> Path:
     return base / "logs" / _HEARTBEAT_NAME
 
 
-def standalone_live_allowed() -> bool:
-    return os.environ.get("MM_ALLOW_STANDALONE_LIVE", "").strip() in (
-        "1",
-        "true",
-        "TRUE",
-        "yes",
-        "YES",
-    )
-
-
-def assert_standalone_live_allowed() -> None:
-    """独立验收主入口门控；未开逃生阀则 SystemExit。"""
-    if standalone_live_allowed():
-        return
-    raise SystemExit(_STANDALONE_MSG)
-
-
 def write_state_watch_heartbeat(
     *,
     pid: int | None = None,
@@ -246,7 +129,7 @@ def write_state_watch_heartbeat(
         "updated_at_unix": time.time(),
     }
     tmp = p.with_suffix(".tmp")
-    # 主循环和独立心跳线程共用文件，必须把写临时文件和替换作为一个操作。
+
     with _heartbeat_write_lock:
         tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         tmp.replace(p)
@@ -262,11 +145,10 @@ def clear_state_watch_heartbeat(root: Path | None = None) -> None:
 
 
 def _pid_alive(pid: int) -> bool:
-    """心跳 pid 是否仍存活（防僵死文件误放行）。"""
     if pid <= 0:
         return False
     if sys.platform == "win32":
-        # PROCESS_QUERY_LIMITED_INFORMATION
+
         handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))
         if handle:
             ctypes.windll.kernel32.CloseHandle(handle)
@@ -433,20 +315,13 @@ def ui_fine_sample_confidence(
     need_icon_corroboration: bool = True,
     panel_probe: dict[str, Any] | None = None,
 ) -> Literal["high", "low"]:
-    """只读采证置信度（B3）：低置信勿当有效 / 勿过称够用。
-
-    low 任一：params 空；icon errors 含 ``wall_timeout``；icons 空且需要
-    icon 旁证；有 pair_role 时与预期冲突。
-
-    地图/人物：主栏已撤 map=/prf=（REQ_UI_PARAMS），成对看 ``panel_probe``。
-    """
     params = str(ui_params or "").strip()
     if not params or params == "—":
         return "low"
     errs = list(icon_errors or [])
 
     role = str(pair_role or "").strip().lower()
-    # 地图/人物/制作/对话成对：主判在 panel_probe，不强制 MainHud icons
+
     panel_roles = (
         "map_open",
         "map_on",
@@ -469,20 +344,12 @@ def ui_fine_sample_confidence(
 
     probe = panel_probe or {}
 
-    # 有预期 role：与 stop / 战斗·地图·人物探针冲突 → low
-    if role == "moving":
-        if stop_visible is not True:
+
+    if role in ("moving", "stopped"):
+        if stop_visible is not (role == "moving"):
             return "low"
-    elif role == "stopped":
-        if stop_visible is not False:
-            return "low"
-    elif role == "combat":
-        if "cbt=1" not in params:
-            return "low"
-    elif role == "noncombat":
-        if "cbt=1" in params:
-            return "low"
-        if "cbt=0" not in params:
+    elif role in ("combat", "noncombat"):
+        if ("cbt=1" in params) != (role == "combat") or (role == "noncombat" and "cbt=0" not in params):
             return "low"
     elif role in ("map_open", "map_on"):
         if probe:
@@ -518,44 +385,12 @@ def ui_fine_sample_confidence(
                 return "low"
             if "map=1" in params:
                 return "low"
-    elif role == "craft_open":
-        hub = probe.get("craft_hub_category")
-        mem_ok = False
-        try:
-            mem_ok = hub is not None and int(hub) in (1, 2, 3)
-        except (TypeError, ValueError):
-            mem_ok = False
-        if not mem_ok:
-            # 内存空：可信图像 fail-open（模板/六页签）；OCR 旁证仍 low
-            sig = (
-                probe.get("craft_open_signal")
-                if isinstance(probe.get("craft_open_signal"), dict)
-                else {}
-            )
-            if not (sig.get("open") is True and sig.get("trusted") is True):
-                return "low"
-    elif role == "craft_closed":
-        hub = probe.get("craft_hub_category")
-        if hub is not None:
-            try:
-                if int(hub) in (1, 2, 3):
-                    return "low"
-            except (TypeError, ValueError):
-                pass
-        sig = (
-            probe.get("craft_open_signal")
-            if isinstance(probe.get("craft_open_signal"), dict)
-            else {}
-        )
-        if sig.get("open") is True and sig.get("trusted") is True:
+    elif role in ("craft_open", "craft_closed"):
+        if probe.get('craft_open') is not (role=='craft_open'):
             return "low"
-    elif role == "dlg_open":
+    elif role in ("dlg_open", "dlg_closed"):
         names = [str(x) for x in (probe.get("ui_stack_names") or [])]
-        if probe.get("dialog_active") is not True and "DialogueInteractionUIState" not in names:
-            return "low"
-    elif role == "dlg_closed":
-        names = [str(x) for x in (probe.get("ui_stack_names") or [])]
-        if probe.get("dialog_active") is True or "DialogueInteractionUIState" in names:
+        if (probe.get("dialog_active") is True or "DialogueInteractionUIState" in names) != (role == "dlg_open"):
             return "low"
     return "high"
 
@@ -617,7 +452,7 @@ def load_job(path: Path | None = None) -> dict[str, Any]:
         return empty_job()
     job = empty_job()
     job.update({k: raw.get(k, job.get(k)) for k in job})
-    # 兼容旧文件多出来的字段
+
     for extra in (
         "result",
         "error",
@@ -657,7 +492,7 @@ def save_job(job: dict[str, Any], path: Path | None = None) -> Path:
             tmp.replace(p)
             return p
         except OSError as exc:
-            # WinError 5：另一端正读 json（JobWatcher/轮询）时 replace 可能拒写
+
             last_exc = exc
             time.sleep(0.02 * (attempt + 1))
     try:
@@ -766,50 +601,14 @@ def _action_benchmark_memory(ctx: JobContext, args: dict[str, Any]) -> dict[str,
     return {"ok": True, "detail": out}
 
 
-def _action_readonly_snap_ocr(ctx: JobContext, args: dict[str, Any]) -> dict[str, Any]:
-    del args
-    from mm_assist.perception.scene import skip_fullframe_ocr_on_main_hud
-
-    ms = getattr(getattr(ctx, "mon", None), "last_ms", None)
-    if skip_fullframe_ocr_on_main_hud(ms):
-        return {
-            "ok": False,
-            "error": "主界面(menu=0)禁止全屏 OCR；用 tick_lean/内存四参或单入口 ROI（hud_entry vision）",
-        }
-    from mm_assist.platform.capture import configure_grabber
-    from mm_assist.perception.list_ocr import normalize_text
-    from mm_assist.perception.map_classify import _blob, snap
-    from mm_assist.platform.grab import prepare_grabber
-
-    prepare_grabber(ctx.cfg)
-    configure_grabber(ctx.cfg.window.capture_method)
-    win, _img, lines, _ = snap(ctx.cfg, ctx.win)
-    blob = _blob(lines)
-    sample = normalize_text(blob)[:200]
-    return {
-        "ok": True,
-        "detail": {
-            "w": win.width,
-            "h": win.height,
-            "n_lines": len(lines),
-            "blob_sample": sample,
-        },
-    }
 
 
 def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str, Any]:
-    """只读：粗四位 + MainHud icon → 细界面判态（零键鼠）。
-
-    必须复用 state-watch 的 SceneMonitor：冷 Il2CppSceneReader + allow_scan=False
-    会永远 ms=None（ui_params=— / 未知）；另起 icon reader 还会与 lean 后台叠扫。
-
-    result 含 confidence（B3）与可选 pair_id/pair_role（B2）；证据包字段见 detail（B5）。
-    icon wall_timeout → confidence=low，不阻塞粗四位+stp 落盘。
-    """
-    if str(args.get("sense") or "") == "vision" and str(args.get("entry_id") or "").strip():
-        from mm_assist.jobs.hud_entries import run_hud_entry_vision
-
-        return run_hud_entry_vision(ctx, args)
+    """复用状态栏的只读界面采样。"""
+    if str(args.get("entry_id") or "").strip():
+        return {"ok": False, "error": "hud_entry_calibration_retired"}
+    if args.get("probe_menu"):
+        return {"ok": False, "error": "menu_image_probe_retired"}
 
     pair_id = args.get("pair_id")
     pair_role = args.get("pair_role")
@@ -820,8 +619,6 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
         HudIconSummary,
         classify_fine_ui,
         format_fine_ui,
-        merge_stop_visible,
-        pixel_stop_visible,
         summarize_hud_action,
         summarize_hud_icons,
         verdict_to_dict,
@@ -837,8 +634,8 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
     role_early = str(args.get("pair_role") or "").strip().lower()
     node_early = str(args.get("node_id") or "").strip()
     scene = ctx.mon._scene_mem
-    # 地图/人物成对：开图会新建 MapUIVisible；lean 禁扫会永远 map_open=False。
-    # 仅这些 role 同步补扫少量类型（墙钟可控），再 lean 读。
+
+
     if role_early in (
         "map_open",
         "map_on",
@@ -860,7 +657,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
                 _PAIR_UI_SYNC_WALL_S,
             )
 
-            # 先只扫 MapUIVisible（开图新建实例常要 20–40s；勿全堆 allow_scan，易超租约）
+
             if role_early.startswith("map") or node_early == "map_dunbarton" or role_early in (
                 "profile_open",
                 "map_on",
@@ -883,7 +680,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
         ms = scene.read(
             hwnd=hwnd, allow_scan=False, refresh_ui=False, lean_ui_refresh=True
         )
-        # 仍空：再单扫 MapUIVisible 一轮（仍禁全堆）
+
         if role_early.startswith("map") and (
             ms is None or getattr(ms, "map_open", None) is None
         ):
@@ -897,7 +694,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
             except Exception:
                 pass
     else:
-        # 与 lean tick 同路：已 warm 的 _scene_mem，禁止同步堆扫
+
         ms = scene.read(
             hwnd=hwnd, allow_scan=False, refresh_ui=False, lean_ui_refresh=False
         )
@@ -906,14 +703,14 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
     icon_src = "none"
     icon_cache_age_s: float | None = None
     icon_lock = getattr(ctx.mon, "_icon_lock", None)
-    # 采证要求近鲜：墙钟 >3s 或单次扫描 >5s 的缓存不可信
+
     max_cache_age_s = 3.0
     max_scan_ms = 5000.0
 
     def _cache_usable(s: HudIconSummary | None, last_ts: float) -> bool:
         if s is None or not s.has_any():
             return False
-        # 至少一枚 Show/Hide/Combat；Invalid 不算
+
         usable_btn = False
         for v in (s.menu_esc, s.inventory):
             if v is not None and v.state in ("Show", "Hide", "Combat"):
@@ -928,7 +725,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
             return False
         return True
 
-    # 与 lean 后台串行：busy 时等；缓存过期则强制 capture
+
     wait_deadline = time.time() + 30.0
     while time.time() < wait_deadline:
         busy = False
@@ -981,15 +778,11 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
                     ctx.mon._icon_busy = False
 
     assert summary is not None
-    verdict = classify_fine_ui(ms, summary)
-    ui, detail, lv, geo, mem_ui, mem_geo, ui_src = classify_ui_mode(ms, img=None)
-
-    # 动作中采证：扩大堆扫 + 扫满（不早停）；独立 reader，不占 _icon_busy。
     action = None
     action_src = "none"
     action_age_ms: float | None = None
 
-    # 等 icon 后台让路（最多 ~2s）；不等 action_busy 死等
+
     wait_act = time.time() + 2.0
     while time.time() < wait_act:
         busy = False
@@ -1034,49 +827,21 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
         if icon_lock is not None:
             with icon_lock:
                 action = getattr(ctx.mon, "_action_summary", None)
+                action_ts = float(getattr(ctx.mon, '_action_last_ts', 0) or 0)
         else:
             action = getattr(ctx.mon, "_action_summary", None)
+            action_ts = float(getattr(ctx.mon, '_action_last_ts', 0) or 0)
+        if not 0 <= time.time()-action_ts <= 3:action = None
         if action is not None:
             action_src = "mon_cache"
 
+    stack = ctx.mon._bind_stack(ms)
+    verdict = classify_fine_ui(ms, summary)
+    ui, detail, lv, geo, mem_ui, mem_geo, ui_src = classify_ui_mode(ms)
     mem_stop = getattr(action, "stop_visible", None) if action else None
-    # 内存无读数再降级：绿圆+白方停 / stop.png 模板 / ROI OCR
-    travel_px: str | None = None
-    stop_src = "none"
-    if mem_stop is not True and mem_stop is not False:
-        img = None
-        try:
-            from mm_assist.perception.hud_sense import detect_stop_icon
 
-            if ctx.mon is not None and getattr(ctx.mon, "frame", None) is not None:
-                try:
-                    img = ctx.mon.frame.grab(ctx.cfg) if ctx.cfg is not None else None
-                except Exception:
-                    img = None
-            if img is None and ctx.win is not None and ctx.cfg is not None:
-                try:
-                    from mm_assist.perception.game_frame import ensure_game_frame
-
-                    fr = ensure_game_frame(ctx.cfg, ctx.win, persist=False)
-                    img = fr.grab(ctx.cfg)
-                except Exception:
-                    img = None
-            icon_hit = detect_stop_icon(img, ocr_space=True) if img is not None else None
-            if icon_hit is True:
-                travel_px = "stop_icon"
-            elif icon_hit is False:
-                travel_px = "no_stop_icon"
-        except Exception:
-            travel_px = None
-    pix_stop = pixel_stop_visible(travel_px)
-    merged_stop, stop_src = merge_stop_visible(mem_stop, pix_stop)
-    if action is not None:
-        action.stop_visible = merged_stop
-    elif merged_stop is not None:
-        from mm_assist.perception.ui_fine import HudActionSummary
-
-        action = HudActionSummary(stop_visible=merged_stop)
-        action_src = action_src if action_src != "none" else "pixel_only"
+    merged_stop = mem_stop if type(mem_stop) is bool else None
+    stop_src = 'memory' if merged_stop is not None else 'none'
 
     icon_rows: list[dict[str, Any]] = []
     for key, view in (
@@ -1100,7 +865,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
     ui_params = format_ui_params(ms, icons=summary, action=action)
     icon_errors = list(summary.errors)
     role_s = str(pair_role) if pair_role is not None else None
-    # 成对重找落盘（≠上栏、≠可用）：战斗 + 地图/人物候选 + 扩扫抽样
+
     panel_probe: dict[str, Any] = {
         "combat_mode_ui": getattr(ms, "combat_mode_ui", None) if ms else None,
         "combat_state": getattr(ms, "combat_state", None) if ms else None,
@@ -1140,86 +905,15 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
     except Exception:
         pass
 
-    # 製作成对 / hub 空：内存优先后 fail-open 图像模板（OCR 仅旁证）
-    need_craft_visual = role_s in ("craft_open", "craft_closed", "craft_tabs") or (
-        panel_probe.get("menu_open") is True
-        and panel_probe.get("craft_hub_category") is None
-    )
-    if need_craft_visual:
-        try:
-            from mm_assist.safety.autofarm_gates import (
-                probe_craft_visual_open,
-                resolve_craft_open_signal,
-            )
-            from mm_assist.perception.ui_fine import FineUiVerdict, FINE_LABELS
 
-            grab = img
-            if grab is None and ctx.mon is not None and getattr(ctx.mon, "frame", None) is not None:
-                try:
-                    grab = ctx.mon.frame.grab(ctx.cfg) if ctx.cfg is not None else None
-                except Exception:
-                    grab = None
-            if grab is None and ctx.win is not None and ctx.cfg is not None:
-                try:
-                    from mm_assist.perception.game_frame import ensure_game_frame
-
-                    grab = ensure_game_frame(ctx.cfg, ctx.win, persist=False).grab(ctx.cfg)
-                except Exception:
-                    grab = None
-            vis = probe_craft_visual_open(
-                grab, menu_open=panel_probe.get("menu_open"), ocr_blob=""
-            )
-            panel_probe["craft_icon_hits"] = vis.get("craft_icon_hits")
-            panel_probe["craft_panel"] = vis.get("craft_panel")
-            panel_probe["panel_has_image_cue"] = vis.get("panel_has_image_cue")
-            diag = (
-                panel_probe.get("craft_hub_diag")
-                if isinstance(panel_probe.get("craft_hub_diag"), dict)
-                else {}
-            )
-            sig = resolve_craft_open_signal(
-                craft_hub_category=panel_probe.get("craft_hub_category")
-                if isinstance(panel_probe.get("craft_hub_category"), int)
-                else None,
-                craft_hub_diag_tag=str(diag.get("tag") or "") or None,
-                craft_icon_hits=vis.get("craft_icon_hits") or {},
-                craft_panel_open=(vis.get("craft_panel") or {}).get("open"),
-                ocr_craft=bool(vis.get("ocr_craft")),
-                panel_has_image_cue=bool(vis.get("panel_has_image_cue")),
-            )
-            panel_probe["craft_open_signal"] = sig
-            # 细判：mem 落到 menu_other 但图像可信开态 → 抬到 craft（mid；≠够用）
-            if (
-                isinstance(verdict, FineUiVerdict)
-                and verdict.kind == "menu_other"
-                and sig.get("open") is True
-                and sig.get("trusted") is True
-            ):
-                src = str(sig.get("source") or "visual")
-                verdict = FineUiVerdict(
-                    "craft",
-                    FINE_LABELS["craft"],
-                    "mid",
-                    f"menu=1 hub=- visual={src}",
-                )
-        except Exception:
-            pass
-
-    craft_open = False
-    try:
-        craft_open = int(panel_probe.get("craft_hub_category")) in (1, 2, 3)
-    except (TypeError, ValueError):
-        craft_open = False
-    if not craft_open:
-        craft_signal = (
-            panel_probe.get("craft_open_signal")
-            if isinstance(panel_probe.get("craft_open_signal"), dict)
-            else {}
-        )
-        craft_open = bool(
-            craft_signal.get("open") is True and craft_signal.get("trusted") is True
-        )
-    panel_probe["craft_open"] = craft_open
+    stack_fresh = bool(stack.ready and not stack.error and -.05 <= time.time()-stack.sampled_ts <= 1.5)
+    category = stack.craft_current_category if stack.craft_current_category is not None else stack.craft_category
+    craft_present = any(name.startswith(('Crafting','Altering')) for name in stack.names)
+    craft_open = None
+    if stack_fresh:
+        if type(category) is int and category in (1,2,3) and craft_present:craft_open = True
+        elif not craft_present:craft_open = False
+    panel_probe['craft_open'] = craft_open
     panel_probe["stop_visible"] = stop_vis
 
     conf = ui_fine_sample_confidence(
@@ -1251,109 +945,22 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
         "action_scan_ms": action_age_ms,
         "stop_visible": stop_vis,
         "stop_src": stop_src,
-        "travel_pixel": travel_px,
+        "travel_pixel": None,
         "confidence": conf,
         "client": {"w": cw, "h": ch},
         "combat_probe": panel_probe,
         "panel_probe": panel_probe,
     }
-    # 菜单图标候选对拍：args.probe_menu=1 时对当前帧 matchTemplate（零键鼠、无 OCR）
-    if bool(args.get("probe_menu")):
-        menu_probe: dict[str, Any] = {"ok": False}
-        try:
-            from mm_assist.perception.menu_icons import probe_menu_icons
 
-            grab = img
-            if grab is None and ctx.mon is not None and getattr(ctx.mon, "frame", None) is not None:
-                try:
-                    grab = ctx.mon.frame.grab(ctx.cfg) if ctx.cfg is not None else None
-                except Exception:
-                    grab = None
-            if grab is None and ctx.win is not None and ctx.cfg is not None:
-                try:
-                    from mm_assist.perception.game_frame import ensure_game_frame
-
-                    grab = ensure_game_frame(ctx.cfg, ctx.win, persist=False).grab(ctx.cfg)
-                except Exception:
-                    grab = None
-            if grab is None:
-                menu_probe = {"ok": False, "error": "no_frame"}
-            else:
-                hits = probe_menu_icons(grab)
-                hit_nodes = {
-                    nid: (row.get("hit") or {}).get("score")
-                    for nid, row in hits.items()
-                    if row.get("hit")
-                }
-                missing = [nid for nid, row in hits.items() if row.get("missing_template")]
-                frame_rel = None
-                try:
-                    import cv2
-
-                    from mm_assist.config import ROOT
-
-                    role_safe = str(pair_role or "frame").strip() or "frame"
-                    pid_safe = str(pair_id or "menu_icons").strip() or "menu_icons"
-                    dest_dir = ROOT / "knowledge" / "captures" / "menu_icons" / pid_safe
-                    dest_dir.mkdir(parents=True, exist_ok=True)
-                    dest = dest_dir / f"{role_safe}.png"
-                    cv2.imwrite(str(dest), grab)
-                    frame_rel = str(dest.relative_to(ROOT)).replace("\\", "/")
-                except Exception as save_exc:
-                    frame_rel = f"save_fail:{save_exc}"
-                menu_probe = {
-                    "ok": True,
-                    "hits": hits,
-                    "hit_scores": hit_nodes,
-                    "missing_template": missing,
-                    "frame_png": frame_rel,
-                }
-        except Exception as exc:
-            menu_probe = {"ok": False, "error": str(exc)}
-        out_detail["menu_probe"] = menu_probe
     if pair_id is not None:
         out_detail["pair_id"] = str(pair_id)
     if pair_role is not None:
         out_detail["pair_role"] = str(pair_role)
-    entry_id = str(args.get("entry_id") or "").strip()
-    if entry_id:
-        if img is None:
-            return {"ok": False, "error": "hud-entry 证据归档缺原始游戏帧"}
-        try:
-            from mm_assist.jobs.hud_entries import (
-                archive_hud_entry_frame,
-                entry_by_id,
-                load_main_hud_catalog,
-            )
-
-            catalog = load_main_hud_catalog()
-            entry = entry_by_id(catalog, entry_id)
-            capture_id = str(args.get("capture_id") or pair_id or "").strip()
-            role = str(pair_role or "").strip().lower()
-            evidence = archive_hud_entry_frame(
-                entry,
-                img,
-                capture_id=capture_id,
-                role=role,  # type: ignore[arg-type]
-                detail=out_detail,
-                screen_origin=(
-                    int(getattr(ctx.win, "left", 0) or 0),
-                    int(getattr(ctx.win, "top", 0) or 0),
-                ),
-            )
-            out_detail["hud_entry_evidence"] = evidence
-            out_detail["locator"] = evidence["locator"]
-        except Exception as exc:
-            return {
-                "ok": False,
-                "error": f"hud-entry 证据归档失败:{type(exc).__name__}:{exc}",
-            }
     return {"ok": True, "detail": out_detail}
 
 
 _DISPATCH: dict[str, Callable[[JobContext, dict[str, Any]], dict[str, Any]]] = {
     "mem_warm_retry": _action_mem_warm_retry,
-    "readonly_snap_ocr": _action_readonly_snap_ocr,
     "readonly_ui_fine": _action_readonly_ui_fine,
     "benchmark_memory": _action_benchmark_memory,
 }
@@ -1383,7 +990,7 @@ def run_action(
     try:
         return fn(ctx, args or {})
     except SystemExit as exc:
-        # 动作内部不应退出进程；记 fail
+
         return {"ok": False, "error": f"SystemExit:{exc}"}
     except Exception as exc:
         log.exception("state_bar_job action=%s", action)

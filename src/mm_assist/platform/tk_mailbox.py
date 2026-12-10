@@ -20,7 +20,6 @@ class TkMailbox:
     def post(self, key, callback, *args) -> None:
         with self._lock:
             if not self._stop.is_set():
-                # 界面阻塞时每种更新只留最新一份，不堆积旧画面。
                 self._pending.pop(key, None)
                 self._pending[key] = (callback, args)
 

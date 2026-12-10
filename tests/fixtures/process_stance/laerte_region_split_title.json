@@ -1,0 +1,14 @@
+{
+  "source": "logs/life_fail_shots/continent_atlas_miss_20261004T042844Z.png",
+  "run_started_at": 1791080578.3346426,
+  "watch_pid": 50092,
+  "source_digest": "8ac4559c72693b43",
+  "sha256": "cd9312cd3fe9b533eef448b52682c46e26f82fe4db91d8715c7934e377c88d4f",
+  "source_size": [
+    1912,
+    1442
+  ],
+  "transform": "original frame; no crop or registration",
+  "breadcrumb": "歐拉大陸 / 萊爾特丘陵",
+  "purpose": "split breadcrumb must not alone authorize continent atlas"
+}

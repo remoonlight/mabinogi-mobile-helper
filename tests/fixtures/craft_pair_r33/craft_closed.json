@@ -1,0 +1,44 @@
+{
+  "id": "20260812T044250Z",
+  "status": "idle",
+  "result": {
+    "ui_params": "inv=0 menu=0 dlg=0 stp=0",
+    "icons": [],
+    "icon_errors": [
+      "wall_timeout"
+    ],
+    "verdict": {
+      "kind": "clear_hud_weak",
+      "label": "清HUD弱",
+      "confidence": "low",
+      "evidence": "menu=0 无icon",
+      "line": "清HUD弱? menu=0 无icon"
+    },
+    "confidence": "high",
+    "panel_probe": {
+      "combat_mode_ui": null,
+      "combat_state": null,
+      "in_combat": null,
+      "menu_open": false,
+      "inventory_open": false,
+      "dialog_active": false,
+      "map_open": false,
+      "map_type": null,
+      "map_type_name": "",
+      "minimap_visible": false,
+      "profile_open": false,
+      "profile_live_n": 0,
+      "craft_hub_category": null,
+      "side_nav_open": true,
+      "map_vis_raw": false,
+      "np_live_tops": [],
+      "obj_n": {
+        "MapUIVisibleComponent": 1,
+        "NewProfileUIState": 2,
+        "SideNavigationUIState": 1,
+        "CraftingHubUIState": 3
+      }
+    }
+  },
+  "_archived_note": "slim fixture from craft_20260812T044250Z for offline pair assess"
+}

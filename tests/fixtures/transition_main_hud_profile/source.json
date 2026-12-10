@@ -1,0 +1,17 @@
+{
+  "id": "unit_src",
+  "status": "idle",
+  "args": { "pair_role": "source", "edge_id": "main_hud_avatar_profile" },
+  "result": {
+    "ui_params": "inv=0 menu=0 dlg=0",
+    "icons": [{ "name": "Avatar", "x": 40, "y": 40 }],
+    "icon_errors": [],
+    "panel_probe": {
+      "menu_open": false,
+      "inventory_open": false,
+      "dialog_active": false,
+      "map_open": false,
+      "profile_open": false
+    }
+  }
+}

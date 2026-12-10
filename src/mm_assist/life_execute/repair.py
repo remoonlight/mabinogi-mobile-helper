@@ -70,7 +70,7 @@ def execute_repair(
         if 'dialog_fn' not in extra:
             from mm_assist.life_execute.repair_dialog import run_repair_dialog_chain
             extra['dialog_fn'] = lambda cfg, win: run_repair_dialog_chain(
-                cfg, win, on_action_issued=issued)
+                cfg, win, on_action_issued=issued, on_progress=on_progress)
         _win, out = one_click_repair(
             cfg, win, force=force, on_progress=on_progress, **extra
         )

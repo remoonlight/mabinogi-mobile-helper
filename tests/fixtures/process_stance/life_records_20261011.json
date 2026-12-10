@@ -1,0 +1,51 @@
+{
+  "watch_pid": 41344,
+  "run_started_at": 1791712040.511027,
+  "frames": [
+    {
+      "source_original": "logs/life_fail_shots/wrong_gather_detail_20261011T114303Z.png",
+      "source_frame": "tests/fixtures/process_stance/copper_detail_20261011.png",
+      "source_sha256": "420ec93d0fb4d48d22178873350b55c954737a12a745998683735d44558c93b7",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ]
+    },
+    {
+      "source_original": "logs/life_fail_shots/insect_refresh_unknown_20261011T100046Z.png",
+      "source_frame": "tests/fixtures/process_stance/insect_items_20261011.png",
+      "source_sha256": "a1231232c3bfb80b35c425deeb4d5092c62c5b264a15b5e07cc8f6c46d753129",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ]
+    },
+    {
+      "source_original": "logs/life_fail_shots/鐐瑰捇鍜昏槕鑿囨眮娑瞋20261011T095305Z.png",
+      "source_frame": "tests/fixtures/process_stance/medicine_list_20261011.png",
+      "source_sha256": "65fe707bb3ef9147920e05fb022afbc55d71b0697eb8bff52b779acfb03882f3",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ]
+    }
+  ]
+}

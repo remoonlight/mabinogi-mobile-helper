@@ -1,0 +1,247 @@
+{
+  "native": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1807918828544,
+    "view_root": [
+      1810854500512,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810768120320,
+        "control": 1808240502336,
+        "labels": [
+          "1025m",
+          "冰霜峽谷任務戰利品",
+          "非常困難"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810768121280,
+        "control": 1808240502976,
+        "labels": [
+          "1025m",
+          "冰霜峽谷任務戰利品",
+          "困難"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855407616,
+        "control": 1808240503616,
+        "labels": [
+          "1025m",
+          "一般",
+          "冰霜峽谷任務戰利品"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855407936,
+        "control": 1808240418976,
+        "labels": [
+          "4220m",
+          "冰冷的光群"
+        ]
+      }
+    ],
+    "positions": {
+      "冰冷的光群": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "4220m": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "一般": [
+        887.9990234375,
+        342.0,
+        640.0,
+        86.0
+      ],
+      "困難": [
+        887.9990234375,
+        440.0,
+        640.0,
+        86.0
+      ],
+      "非常困難": [
+        887.9990234375,
+        538.0,
+        640.0,
+        86.0
+      ]
+    },
+    "buttons": {
+      "冰冷的光群": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855407936,
+        "control": 1808240418976
+      },
+      "4220m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855407936,
+        "control": 1808240418976
+      },
+      "一般": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855407616,
+        "control": 1808240503616
+      },
+      "困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810768121280,
+        "control": 1808240502976
+      },
+      "非常困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810768120320,
+        "control": 1808240502336
+      }
+    },
+    "profile": "obtain",
+    "texts": [
+      "獲得方法",
+      "請選擇獲得方法",
+      "冰冷的光群",
+      "4220m",
+      "冰霜峽谷任務戰利品",
+      "一般",
+      "1025m",
+      "冰霜峽谷任務戰利品",
+      "困難",
+      "1025m",
+      "冰霜峽谷任務戰利品",
+      "非常困難",
+      "1025m"
+    ],
+    "item_name": "白霜金龜子",
+    "item_identity": [
+      1810768508416,
+      1811177573904
+    ],
+    "identity": [
+      1811121235840,
+      1808926328800,
+      1810854500512,
+      1,
+      1807918828544
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "diag": {
+    "stage": "recheck",
+    "checked": 827,
+    "elapsed_ms": 4.1,
+    "error": ""
+  },
+  "names": [
+    "UILayerHideState",
+    "HudUIStepState",
+    "EquipmentInventoryUIState",
+    "DetailCardUIState",
+    "HowToGetSelectUIState",
+    "TutorialTooltipUIState",
+    "EquipmentInventoryUIInstance",
+    "SizeAdjustmentSender",
+    "DetailCardUIInstance",
+    "HowToGetSelectUIInstance"
+  ]
+}

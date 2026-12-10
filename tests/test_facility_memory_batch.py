@@ -1,4 +1,3 @@
-"""Keep all sampled-field guards while fitting the existing 180 ms budget."""
 import pytest
 from test_facility_memory import arena, sample
 
@@ -13,7 +12,7 @@ def test_native_facility_read_fits_budget_with_cost_per_rpm(monkeypatch,scene,rp
         return read(h,address,size)
     monkeypatch.setattr(mod,'read_mem',timed)
     monkeypatch.setattr(mod.time,'perf_counter',lambda:clock[0])
-    result=mod.read_active_facility(1,1,1)  # Original 180 ms wall budget.
+    result=mod.read_active_facility(1,1,1)
     assert result is not None and result['facility']=='metal'
     assert len(calls)<2500 and clock[0]<=0.18
 
@@ -59,7 +58,9 @@ def test_recheck_does_not_cross_unread_address_gaps(monkeypatch):
         calls.append((a,n));return checked[(a,n)]
     monkeypatch.setattr(mod,'read_mem',read)
     monkeypatch.setattr(mod.time,'perf_counter',lambda:0.)
-    assert mod._recheck_fields(1,checked,[],1.)
+    view=mod.MemorySnapshot(1,deadline=1.,reader=read)
+    view.checked=checked
+    assert view.validate()
     assert calls==[(100,4),(112,4)]
 
 
@@ -70,7 +71,9 @@ def test_recheck_keeps_original_chunk_cap(monkeypatch):
         calls.append((a,n));return checked[(a,n)]
     monkeypatch.setattr(mod,'read_mem',read)
     monkeypatch.setattr(mod.time,'perf_counter',lambda:0.)
-    assert mod._recheck_fields(1,checked,[],1.)
+    view=mod.MemorySnapshot(1,deadline=1.,reader=read)
+    view.checked=checked
+    assert view.validate()
     assert calls==[(100,20000),(20100,20000)]
 
 
@@ -78,7 +81,9 @@ def test_recheck_deadline_rejects_without_another_read(monkeypatch):
     from mm_assist.memory.readers import facility_ui as mod
     monkeypatch.setattr(mod,'read_mem',lambda *a:pytest.fail('expired read'))
     monkeypatch.setattr(mod.time,'perf_counter',lambda:2.)
-    assert not mod._recheck_fields(1,{(100,4):b'abcd'},[],1.)
+    view=mod.MemorySnapshot(1,deadline=1.,reader=mod.read_mem)
+    view.checked={(100,4):b'abcd'}
+    assert not view.validate()
 
 
 @pytest.mark.parametrize('role',['unrelated','claim'])
@@ -90,8 +95,8 @@ def test_valid_empty_ui_string_does_not_invalidate_other_buttons(monkeypatch,rol
     string=int.from_bytes(read(1,element['ptr']+off['Text.text'],8),'little')
     assert string
     write(string,'String.length',0,'I')
-    # Native read_mem(size=0) returns None; a byte-arena slice returns b'' and
-    # would hide the production bug unless this boundary is represented.
+
+
     monkeypatch.setattr(mod,'read_mem',lambda h,a,n:None if n==0 else read(h,a,n))
     fact=mod.read_active_facility(1,1,1,budget_s=2)
     if role=='claim':assert fact is None
@@ -105,7 +110,7 @@ def test_typed_object_prefetch_keeps_runtime_class_checks(monkeypatch,role):
     element=next(e for e in row['render']['elements'] if e['class']==cls)
     field='Text.raw' if role=='text' else 'Button.control'
     obj=int.from_bytes(read(1,element['ptr']+off[field],8),'little')
-    put(obj,read(1,roots['ui'],8))  # MMMLUIHandle cannot stand in for either type.
+    put(obj,read(1,roots['ui'],8))
     assert mod.read_active_facility(1,1,1,budget_s=2) is None
 
 
@@ -126,5 +131,7 @@ def test_recheck_diagnostic_reports_exact_changed_field(monkeypatch):
     monkeypatch.setattr(mod,'read_mem',lambda *a:b'abce')
     monkeypatch.setattr(mod.time,'perf_counter',lambda:0.)
     diag={}
-    assert not mod._recheck_fields(1,{(100,4):b'abcd'},[],1.,diag)
+    view=mod.MemorySnapshot(1,deadline=1.,reader=mod.read_mem)
+    view.checked={(100,4):b'abcd'}
+    assert not view.validate(diag)
     assert diag['error']=='changed:0x64/4'

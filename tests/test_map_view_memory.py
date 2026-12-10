@@ -38,7 +38,6 @@ def test_generic_map_enum_never_identifies_a_specific_region():
 @pytest.fixture
 def mapped(memory,monkeypatch):
     reader,ptrs,values,names = memory
-    # Retained 2026-10-13 layout; current configuration follows the newer client.
     reader._off.update({'GameStageEntityComponents.CurrentViewingMapUIComponent':0x6a8,
         'MapImageUI.MapModel.Meta':0x70,'MapButtonUI.UISlot':0x40,
         'MapButtonUISlot.TitleWorldText':0x58,'MapButtonUISlot.TitleTownText':0x60,
@@ -117,7 +116,7 @@ def test_real_reader_scene_payload_and_navigation_use_active_map_view(mapped,mon
     reader,*_ = mapped
     monkeypatch.setattr(reader,'_ensure',lambda:True)
     reader._state_stacks = [0x12000]
-    monkeypatch.setattr(reader,'_ensure_state_stacks',lambda:None)
+    monkeypatch.setattr(reader,'_ensure_state_stacks',lambda: True)
     monkeypatch.setattr(reader,'_names_from_state_lists',lambda:(['TutorialTooltipUIState'],None))
     monkeypatch.setattr(reader,'_players_for_read',lambda *a,**kw:([],0x10000))
     snap = reader.read(force=True)

@@ -1,0 +1,87 @@
+{
+  "source": "logs\\life_verify_20261001\\profile_memory_20261013_pair_replay.json",
+  "source_sha256": "18e8d3c9caf2d873dd03c1ab391db9859f78b2a28fb62582a537f48d674ae2dd",
+  "scope": "Historical 2026-10-12 visually paired metadata replay, not current game memory or live acceptance. Tests supply a replay timestamp.",
+  "rows": {
+    "career": {
+      "report": "logs/life_verify_20261001/profile_memory_20261012_career_1791819779080840700.json",
+      "screenshot": "D:/code/mabinogi-mobile-helper/logs/life_verify_20261001/profile_memory_20261012_career_1791819779080840700.png",
+      "sha256": "ce1116bf82b56cf6f3b24d8b9c53bc7e82f52d9d776427fee5ddf4b9560fd58b",
+      "label": "career",
+      "category": 3,
+      "instance": "0x1c0841740a0",
+      "viewmodel": "0x1c08c276280",
+      "stack_names": [
+        "NewProfileUIInstance"
+      ],
+      "production_mapping": "profile:career",
+      "expected": "profile:career",
+      "read_ms": [
+        0.1963,
+        0.1186,
+        0.1017
+      ],
+      "report_sha256": "96cde62cd971fb3b6d1164e2d9e0c3b35b8edef44e94f02d580805622eacf661"
+    },
+    "combat": {
+      "report": "logs/life_verify_20261001/profile_memory_20261012_combat_1791819645850453700.json",
+      "screenshot": "D:/code/mabinogi-mobile-helper/logs/life_verify_20261001/profile_memory_20261012_combat_1791819645850453700.png",
+      "sha256": "d2ddc799aa966ab7ecae272e89c1529d4ae30c214a13cf2e9d673fa36dda7ab2",
+      "label": "combat",
+      "category": 1,
+      "instance": "0x1c0841740a0",
+      "viewmodel": "0x1c08c276280",
+      "stack_names": [
+        "NewProfileUIInstance"
+      ],
+      "production_mapping": "profile:combat",
+      "expected": "profile:combat",
+      "read_ms": [
+        0.2,
+        0.1145,
+        0.1114
+      ],
+      "report_sha256": "d4e2c6c0a269ebc414e5556380085a573fefb67b4d90ce6e26a33bb2f8e86c91"
+    },
+    "info": {
+      "report": "logs/life_verify_20261001/profile_memory_20261012_info_1791819576110251600.json",
+      "screenshot": "D:/code/mabinogi-mobile-helper/logs/life_verify_20261001/profile_memory_20261012_info_1791819576110251600.png",
+      "sha256": "fb6d52d714ea223794e2da554caf841ac0315c02a4d78197055e83f89650b497",
+      "label": "info",
+      "category": 0,
+      "instance": "0x1c0841740a0",
+      "viewmodel": "0x1c08c276280",
+      "stack_names": [
+        "NewProfileUIInstance"
+      ],
+      "production_mapping": "profile:info",
+      "expected": "profile:info",
+      "read_ms": [
+        0.3221,
+        0.1675,
+        0.1061
+      ],
+      "report_sha256": "037cafb1e3a565cc6783843092fd6de24d7ff43ad72ae71cc40103def3159494"
+    },
+    "life": {
+      "report": "logs/life_verify_20261001/profile_memory_20261012_life_1791819720428856500.json",
+      "screenshot": "D:/code/mabinogi-mobile-helper/logs/life_verify_20261001/profile_memory_20261012_life_1791819720428856500.png",
+      "sha256": "575d27c15f9fa59a01afa13ed0f615ec247a8682e51a8b8f35507519c422ecdd",
+      "label": "life",
+      "category": 2,
+      "instance": "0x1c0841740a0",
+      "viewmodel": "0x1c08c276280",
+      "stack_names": [
+        "NewProfileUIInstance"
+      ],
+      "production_mapping": "life_grid",
+      "expected": "life_grid",
+      "read_ms": [
+        0.192,
+        0.1136,
+        0.1016
+      ],
+      "report_sha256": "75c33d09a9c42103acc18eda906d5d320f4ffecaf82ea1c683a6911daed44232"
+    }
+  }
+}

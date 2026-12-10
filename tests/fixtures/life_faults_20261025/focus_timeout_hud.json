@@ -1,0 +1,7 @@
+{
+  "source": "logs/life_fail_shots/error_20261024T164855Z.png",
+  "sha256": "697a5134a5a60ceb16673b1f14601988c40d5b98309af048befc8d48dca41c51",
+  "watch_pid": 93056,
+  "run_started_at": 1792860525.051363,
+  "transform": "byte-for-byte raw frame; no crop or repaint"
+}

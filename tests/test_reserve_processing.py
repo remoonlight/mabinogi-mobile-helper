@@ -1,4 +1,3 @@
-"""Reserve processing follows both branches with real spendable inputs."""
 import pytest
 
 from mm_assist.life_plan import planner
@@ -7,7 +6,7 @@ from mm_assist.life_plan.types import LifeSnapshot, QueueSlot
 
 
 def stock(**changes):
-    # 10 finished, 30 remaining: original branch quantities stay meaningful.
+
     have = {'高級混合強化秘藥(山崩)': 10}
     return {**planner.necessary_desired(have), **have, **changes}
 

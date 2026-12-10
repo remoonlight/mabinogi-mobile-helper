@@ -1,6 +1,4 @@
 """Explicit field checks against a dump or a supplied read-only runtime reader.
-
-Reports are diagnostic evidence only; they never edit offsets or approve builds.
 """
 from __future__ import annotations
 

@@ -1,0 +1,876 @@
+{
+  "source_frame": "logs/life_fail_shots/facility_memory_pending_20261024T181503Z.png",
+  "source_sha256": "f51008589508f946319bcc7efc64aae550ecd1750fe3277c82bf77cc17f3ca8b",
+  "fixture_sha256": "f51008589508f946319bcc7efc64aae550ecd1750fe3277c82bf77cc17f3ca8b",
+  "transform": "none; byte-for-byte original",
+  "watch_pid": 95984,
+  "run_started_at": 1792865587.6941395,
+  "plan_id": "p1",
+  "stage": "facility_memory_pending",
+  "observed_stack": [
+    "TutorialTooltipUIState"
+  ],
+  "recognized_node": "unknown",
+  "stack_ready": true,
+  "major_action_issued": false,
+  "input_requests": 7,
+  "actual_result": "班克爾载入标题期间误转失败；稍后已到木材加工，领取未发",
+  "current_scene": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\memory_efficiency\\debug_20261024_continuous_repair02_p1_arrival_failure_20261024T181615Z.png",
+  "plan": {
+    "pid": 95984,
+    "run_started_at": 1792865587.6941395,
+    "plan_id": "p1",
+    "plan": "领取 木材",
+    "kind": "claim",
+    "started_at": 1792865587.7030325,
+    "updated_at": 1792865777.6334636,
+    "ended_at": null,
+    "status": "paused",
+    "result": "",
+    "elapsed_s": 189.93042739998782,
+    "active_s": 116.0128948999918,
+    "paused_s": 73.91753249999601,
+    "stp_wait_s": 0.0,
+    "navigation_s": 5.130465699825436,
+    "segments": [
+      {
+        "started_at": 1792865587.7030368,
+        "ended_at": 1792865589.5395098,
+        "duration_s": 1.8364735000068322,
+        "phase": "准备执行",
+        "kind": "execute",
+        "node": "unknown"
+      },
+      {
+        "started_at": 1792865589.5395157,
+        "ended_at": 1792865589.5529368,
+        "duration_s": 0.013427299971226603,
+        "phase": "准备执行",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865589.5529392,
+        "ended_at": 1792865596.8179305,
+        "duration_s": 7.264992900018115,
+        "phase": "领取 木材",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865596.8179376,
+        "ended_at": 1792865600.9428067,
+        "duration_s": 4.12487699999474,
+        "phase": "等待網路恢復：每2秒檢查「網路不穩定。」",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865600.9428108,
+        "ended_at": 1792865602.9113774,
+        "duration_s": 1.9685705000301823,
+        "phase": "领取 木材",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865602.911379,
+        "ended_at": 1792865604.763714,
+        "duration_s": 1.8523368999594823,
+        "phase": "领取 木材 点关闭列表",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865604.7637174,
+        "ended_at": 1792865607.737371,
+        "duration_s": 2.9736569999950007,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792865607.737375,
+        "ended_at": 1792865607.8855705,
+        "duration_s": 0.14819950005039573,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792865607.8855724,
+        "ended_at": 1792865608.4109256,
+        "duration_s": 0.525355199992191,
+        "phase": "领取 木材 点X",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792865608.410928,
+        "ended_at": 1792865610.823182,
+        "duration_s": 2.4122559999814257,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792865610.823186,
+        "ended_at": 1792865611.1624107,
+        "duration_s": 0.3392290999763645,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792865611.1624126,
+        "ended_at": 1792865612.449242,
+        "duration_s": 1.2868314000079408,
+        "phase": "领取 木材 点菜单",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792865612.449245,
+        "ended_at": 1792865615.138195,
+        "duration_s": 2.688952700002119,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792865615.1381974,
+        "ended_at": 1792865615.3293815,
+        "duration_s": 0.19118650001473725,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792865615.3293836,
+        "ended_at": 1792865615.80083,
+        "duration_s": 0.47144870000192896,
+        "phase": "领取 木材 点製作",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792865615.800833,
+        "ended_at": 1792865618.4696906,
+        "duration_s": 2.6688602999784052,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792865618.4696956,
+        "ended_at": 1792865618.6936338,
+        "duration_s": 0.2239434000221081,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "craft_hub"
+      },
+      {
+        "started_at": 1792865618.6936362,
+        "ended_at": 1792865621.0182717,
+        "duration_s": 2.324637999990955,
+        "phase": "领取 木材 点加工卡",
+        "kind": "execute",
+        "node": "craft_hub"
+      },
+      {
+        "started_at": 1792865621.0182748,
+        "ended_at": 1792865625.2078605,
+        "duration_s": 4.1895884000114165,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "craft_hub"
+      },
+      {
+        "started_at": 1792865625.2078648,
+        "ended_at": 1792865625.8304029,
+        "duration_s": 0.6225424999720417,
+        "phase": "领取 木材 等新页",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865625.8304067,
+        "ended_at": 1792865627.087968,
+        "duration_s": 1.2575650000362657,
+        "phase": "领取 木材 点前往設備",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865627.087972,
+        "ended_at": 1792865628.738999,
+        "duration_s": 1.6510308999568224,
+        "phase": "领取 木材 等界面刷新",
+        "kind": "page_wait",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865628.7390018,
+        "ended_at": 1792865632.8751442,
+        "duration_s": 4.136145199998282,
+        "phase": "等待網路恢復：每2秒檢查「網路不穩定。」",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865632.875148,
+        "ended_at": 1792865635.0111442,
+        "duration_s": 2.1359999000560492,
+        "phase": "领取 木材 等界面刷新",
+        "kind": "page_wait",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865635.0111492,
+        "ended_at": 1792865636.621936,
+        "duration_s": 1.610792399966158,
+        "phase": "领取 木材 点確認",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865636.6219409,
+        "ended_at": 1792865651.2086635,
+        "duration_s": 14.586727000016253,
+        "phase": "领取 木材 等界面刷新",
+        "kind": "page_wait",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865651.2086666,
+        "ended_at": 1792865653.3126225,
+        "duration_s": 2.1039590999716893,
+        "phase": "等待網路恢復：每2秒檢查「網路不穩定。」",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865653.312626,
+        "ended_at": 1792865667.1355739,
+        "duration_s": 13.822951400012244,
+        "phase": "领取 木材 等界面刷新",
+        "kind": "page_wait",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865667.1355772,
+        "ended_at": 1792865671.2289176,
+        "duration_s": 4.0933434999897145,
+        "phase": "等待網路恢復：每2秒檢查「網路不穩定。」",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865671.2289214,
+        "ended_at": 1792865701.2212374,
+        "duration_s": 29.99232000001939,
+        "phase": "领取 木材 等界面刷新",
+        "kind": "page_wait",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865701.2212408,
+        "ended_at": 1792865703.4476497,
+        "duration_s": 2.2264124000212178,
+        "phase": "领取 木材 等待设施内存稳定",
+        "kind": "execute",
+        "node": "facility:wood"
+      },
+      {
+        "started_at": 1792865703.4476535,
+        "ended_at": 1792865703.715931,
+        "duration_s": 0.26828129997011274,
+        "phase": "领取 木材 等待设施内存稳定",
+        "kind": "execute",
+        "node": "unknown"
+      },
+      {
+        "started_at": 1792865703.7159348,
+        "ended_at": 1792865777.6334636,
+        "duration_s": 73.91753249999601,
+        "phase": "人工暂停",
+        "kind": "paused",
+        "node": "unknown"
+      }
+    ],
+    "events": [
+      {
+        "ts": 1792865587.7718873,
+        "event": "stp",
+        "value": 0,
+        "fresh": false,
+        "source_pid": 95984
+      },
+      {
+        "ts": 1792865589.5395253,
+        "event": "page",
+        "node": "gather_skill:herb",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "NewProfileUIState",
+          "LivingSkillUIState",
+          "TutorialTooltipUIState",
+          "NewProfileUIInstance",
+          "LivingSkillUIInstance",
+          "SizeAdjustmentSender"
+        ]
+      },
+      {
+        "ts": 1792865603.2984731,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1860,
+          56
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865604.748069,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1860,
+            56
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1860,
+              56
+            ],
+            "actual_client": [
+              1860,
+              56
+            ],
+            "elapsed_s": 0.09924660000251606,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1860,
+              56
+            ],
+            "actual_client": [
+              1860,
+              56
+            ],
+            "elapsed_s": 0.8272347999736667,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.827242599974852,
+        "error": ""
+      },
+      {
+        "ts": 1792865607.7373815,
+        "event": "page",
+        "node": "life_grid",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "NewProfileUIState",
+          "TutorialTooltipUIState",
+          "NewProfileUIInstance"
+        ]
+      },
+      {
+        "ts": 1792865607.887228,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1860,
+          58
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865608.3988006,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1860,
+            58
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1860,
+              58
+            ],
+            "actual_client": [
+              1860,
+              58
+            ],
+            "elapsed_s": 0.08092260005651042,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1860,
+              58
+            ],
+            "actual_client": [
+              1860,
+              58
+            ],
+            "elapsed_s": 0.452737600018736,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.4527449000161141,
+        "error": ""
+      },
+      {
+        "ts": 1792865610.8231933,
+        "event": "page",
+        "node": "main_hud",
+        "ready": true,
+        "stack": [
+          "TutorialTooltipUIState"
+        ]
+      },
+      {
+        "ts": 1792865611.4168847,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1619,
+          54
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865612.422284,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1619,
+            54
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1619,
+              54
+            ],
+            "actual_client": [
+              1619,
+              54
+            ],
+            "elapsed_s": 0.08767249999800697,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1619,
+              54
+            ],
+            "actual_client": [
+              1619,
+              54
+            ],
+            "elapsed_s": 0.6074626999907196,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.6074675999698229,
+        "error": ""
+      },
+      {
+        "ts": 1792865615.1382136,
+        "event": "page",
+        "node": "system_menu",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "SideNavigationUIState",
+          "TutorialTooltipUIState",
+          "SideNavigationUIInstance"
+        ]
+      },
+      {
+        "ts": 1792865615.3324435,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1573,
+          469
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865615.7922432,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1573,
+            469
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1573,
+              469
+            ],
+            "actual_client": [
+              1573,
+              469
+            ],
+            "elapsed_s": 0.08082560001639649,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1573,
+              469
+            ],
+            "actual_client": [
+              1573,
+              469
+            ],
+            "elapsed_s": 0.39645920001203194,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.39646540000103414,
+        "error": ""
+      },
+      {
+        "ts": 1792865618.4697063,
+        "event": "page",
+        "node": "craft_hub",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "CraftingHubUIState",
+          "TutorialTooltipUIState",
+          "CraftingHubPopupUIInstance"
+        ]
+      },
+      {
+        "ts": 1792865619.8134565,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          829,
+          404
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865621.0160377,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            829,
+            404
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              829,
+              404
+            ],
+            "actual_client": [
+              829,
+              404
+            ],
+            "elapsed_s": 0.08491989999311045,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              829,
+              404
+            ],
+            "actual_client": [
+              829,
+              404
+            ],
+            "elapsed_s": 0.1772305999766104,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.1772359000169672,
+        "error": ""
+      },
+      {
+        "ts": 1792865625.2078755,
+        "event": "page",
+        "node": "facility:wood",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "CraftingHubUIState",
+          "TutorialTooltipUIState",
+          "CraftingHubPopupUIInstance",
+          "AlteringFacilityPopupUIInstance"
+        ]
+      },
+      {
+        "ts": 1792865625.830781,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          223,
+          305
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865627.063721,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            223,
+            305
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              223,
+              305
+            ],
+            "actual_client": [
+              223,
+              305
+            ],
+            "elapsed_s": 0.09155159996589646,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              223,
+              305
+            ],
+            "actual_client": [
+              223,
+              305
+            ],
+            "elapsed_s": 0.7240136999753304,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.7240189999574795,
+        "error": ""
+      },
+      {
+        "ts": 1792865635.0115738,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1129,
+          1296
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792865636.606486,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1129,
+            1296
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1129,
+              1296
+            ],
+            "actual_client": [
+              1129,
+              1296
+            ],
+            "elapsed_s": 0.0959963999921456,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1129,
+              1296
+            ],
+            "actual_client": [
+              1129,
+              1296
+            ],
+            "elapsed_s": 1.0964660000172444,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 1.096472300007008,
+        "error": ""
+      },
+      {
+        "ts": 1792865703.4476638,
+        "event": "page",
+        "node": "unknown",
+        "ready": true,
+        "stack": [
+          "TutorialTooltipUIState"
+        ]
+      },
+      {
+        "ts": 1792865703.4506593,
+        "event": "stp",
+        "value": 0,
+        "fresh": true,
+        "source_pid": 95984
+      }
+    ]
+  }
+}

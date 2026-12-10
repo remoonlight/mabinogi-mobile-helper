@@ -1,4 +1,3 @@
-"""Insect navigation must account for the same menu input as ordinary plans."""
 import time
 
 import pytest
@@ -25,19 +24,19 @@ def isolated(monkeypatch):
 
 
 def test_insect_menu_arrival_does_not_exhaust_other_plans_menu_budget(monkeypatch):
-    from mm_assist.perception import insect_obtain_sense, ocr
+    from mm_assist.perception import insect_obtain_sense
 
     page = ["main_hud"]
     clicks = []
     real_time, elapsed = time.time, [0.0]
     monkeypatch.setattr(time, "time", lambda: real_time() + elapsed[0])
     monkeypatch.setattr(insect_obtain_sense, "phase", lambda *a, **k: "")
-    monkeypatch.setattr(ocr, "ocr_roi", lambda *a, **k: [])
     monkeypatch.setattr(ui_act, "inspect_is_menu", lambda: page[0] == "system_menu")
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (10, 20))
 
     def resolve(_):
         return UiWhere(page[0], int(page[0] != "main_hud"), 0, 0, "fixture",
+                       mmml_view={'profile':'hub','buttons':{}} if page[0]=='craft_make' else None,
                        stack_ready=True, stack_sampled_ts=time.time())
 
     def click(*xy):
@@ -46,13 +45,13 @@ def test_insect_menu_arrival_does_not_exhaust_other_plans_menu_budget(monkeypatc
         return True
 
     for _ in range(3):
-        elapsed[0] += 10.0  # Separate plans, beyond the short duplicate-input memo.
+        elapsed[0] += 10.0
         page[0] = "main_hud"
         result = insect_obtain.execute_insect_obtain(mat="滴答螢火蟲",
             grab=lambda: object(), resolve=resolve, do_click=click,
             read_stp=lambda: 0, sleep_fn=lambda _: None)
-        # Stop at a separate, deliberately unrecognized category. The earlier
-        # independently observed menu arrival must still be verified.
+
+
         assert result.status == "道具"
         assert gates._stage_counts["main_hud_menu_system_menu"] == 0
     assert len(clicks) == 6
@@ -63,7 +62,7 @@ def test_alignment_display_alone_cannot_verify_menu_input(monkeypatch, case):
     stage = "main_hud_menu_system_menu"
     page = ["main_hud"]
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (10, 20))
-    # The display can claim arrival before a fresh independent stack exists.
+
     monkeypatch.setattr(ui_act, "inspect_is_menu", lambda: page[0] == "system_menu")
 
     def click(*_):

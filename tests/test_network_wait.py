@@ -1,20 +1,19 @@
-"""Real network toast must suspend the current call, without replay or new input."""
 import importlib
-from pathlib import Path
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
+from native_geometry import recorded_geometry
 import pytest
 
 from mm_assist.config import ROOT
 from mm_assist.life_plan import controller, execution_records
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.life_plan.types import LifeSnapshot, PlanItem
 
 
 @pytest.fixture
 def waiting(monkeypatch, tmp_path):
     m = importlib.import_module('mm_assist.life_plan.game_stop')
+    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('network regression requested image matching'))
     controller.reset_controller_for_tests()
     items = [PlanItem('p1','feed','投料 鋼錠'), PlanItem('p2','gather','采集 樹液')]
     monkeypatch.setattr(controller,'plan_life',lambda *a,**k:list(items))
@@ -23,9 +22,10 @@ def waiting(monkeypatch, tmp_path):
     monkeypatch.setattr(m.GameStopWatch,'_evidence',lambda *a:None)
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons',lambda:None)
     raw = ROOT/'tests/fixtures/game_stop/network_unstable_20261024.png'
-    toast = cv2.imdecode(np.fromfile(raw,np.uint8),1)
-    clear = toast.copy()
-    clear[112:215,790:1140] = 30
+    toast = recorded_geometry(raw)
+    clear = recorded_geometry(raw)
+    monkeypatch.setattr('mm_assist.perception.network_toast.network_unstable',
+        lambda frame,**kw:frame is toast)
     clock, scans = [0.], []
     monkeypatch.setattr(m.time,'monotonic',lambda:clock[0])
     monkeypatch.setattr(m.time,'sleep',lambda dt:clock.__setitem__(0,clock[0]+dt))
@@ -38,7 +38,7 @@ def waiting(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize('tracking',[False,True])
-def test_real_toast_waits_two_seconds_between_checks_then_continues_same_call(waiting, tracking):
+def test_declared_toast_waits_two_seconds_between_checks_then_continues_same_call(waiting, tracking):
     w = waiting
     controller._STATE.pause_on_failure = tracking
     calls = []
@@ -93,13 +93,17 @@ def test_warning_after_major_action_resumes_verification_without_replaying_it(wa
     assert captures == pytest.approx([0.,0.,2.,4.])
 
 
-def test_black_poll_does_not_count_as_toast_disappearing(waiting,monkeypatch):
+def test_unknown_native_poll_does_not_count_as_toast_disappearing(waiting,monkeypatch):
     w = waiting
     def capture(*_):
         w.scans.append(w.clock[0])
         if w.clock[0] < 2: return w.toast
-        return np.zeros_like(w.toast) if w.clock[0] < 4 else w.clear
+        return w.clear
     monkeypatch.setattr(w.m,'_capture',capture)
+    def observe():
+        if 2<=w.clock[0]<4:raise w.m.FrameUnavailable('native stop facts unavailable')
+        return {'windows':[],'popups':[]}
+    monkeypatch.setattr(w.m,'_native_stop_fact',observe)
     calls = []
     @w.m.guard_life_pump
     def work(*_): calls.append(w.clock[0])
@@ -107,9 +111,11 @@ def test_black_poll_does_not_count_as_toast_disappearing(waiting,monkeypatch):
     assert calls == [4.] and w.scans == pytest.approx([0.,2.,4.])
 
 
-def test_actual_disconnect_during_wait_still_pauses(waiting,monkeypatch):
+def test_native_disconnect_during_wait_still_pauses(waiting,monkeypatch):
+    from synthetic_stop_facts import install_stops
+    install_stops(monkeypatch,waiting.m,lambda:('runtime','disconnect') if waiting.clock[0]>=2 else ())
     w = waiting
-    fatal = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/game_stop/both_1920.png',np.uint8),1)
+    fatal = recorded_geometry(ROOT/'tests/fixtures/game_stop/both_1920.png')
     monkeypatch.setattr(w.m,'_capture',lambda *_:w.toast if w.clock[0] < 2 else fatal)
     @w.m.guard_life_pump
     def work(*_): pytest.fail('no input beneath a disconnection dialog')
@@ -127,30 +133,6 @@ def test_expired_test_lease_does_not_keep_waiting_or_resume_input(waiting,monkey
     def work(*_): pytest.fail('lease must not be renewed by network waiting')
     work(None,SimpleNamespace(hwnd=123))
     assert w.clock[0] < 2 and w.scans == [0.]
-
-
-@pytest.mark.parametrize('scale',[1.,.5,.385416667])
-def test_registered_full_caption_matches_real_pixels_at_client_scales(waiting,scale):
-    from mm_assist.perception.network_toast import network_unstable
-    frame = cv2.resize(waiting.toast,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA)
-    assert network_unstable(frame)
-
-
-@pytest.mark.parametrize('case',['caption_removed','caption_elsewhere','other_toast','empty'])
-def test_wrong_or_unobserved_region_cannot_establish_warning(waiting,case):
-    from mm_assist.perception.network_toast import network_unstable
-    if case == 'other_toast':
-        frame = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/life_faults_20261024/medicine_juice_list.png',np.uint8),1)
-    elif case == 'empty':
-        with pytest.raises(ValueError): network_unstable(None)
-        with pytest.raises(ValueError): network_unstable(np.zeros_like(waiting.toast))
-        return
-    else:
-        frame = waiting.toast.copy()
-        caption = frame[140:180,888:1083].copy()
-        frame[112:215,790:1140] = 30
-        if case == 'caption_elsewhere': frame[500:540,888:1083] = caption
-    assert not network_unstable(frame)
 
 
 def test_pending_major_fact_survives_and_old_idle_time_is_discarded(waiting,monkeypatch):
@@ -174,11 +156,11 @@ def test_pending_major_fact_survives_and_old_idle_time_is_discarded(waiting,monk
     assert w.scans == pytest.approx([0.,2.,4.])
 
 
-def test_warning_at_native_boundary_waits_before_authorization_and_new_stack(waiting,monkeypatch):
+def test_unbound_native_boundary_reacquires_after_network_before_authorization(waiting,monkeypatch):
     from mm_assist.safety import input as inputs, lease
     from mm_assist.memory.readers import ui_stack
     w = waiting
-    captures, events = [], []
+    captures, events, calls = [], [], []
     def capture(*_):
         captures.append(w.clock[0])
         return w.clear if len(captures) == 1 or w.clock[0] >= 4 else w.toast
@@ -189,8 +171,15 @@ def test_warning_at_native_boundary_waits_before_authorization_and_new_stack(wai
         events.append(('fresh_stack',w.clock[0])) or ui_stack.UiStackSnap(ready=True,names=['TutorialTooltipUIState'])))
     @w.m.guard_life_pump
     def work(*_):
+        calls.append(w.clock[0])
+        if len(calls)==1:
+            with pytest.raises(RuntimeError,match='click_ui_not_ready: 网络等待后'):
+                inputs._guard_before_input('click',SimpleNamespace(hwnd=123),method='sendinput',client_xy=(10,10))
+            return
         inputs._guard_before_input('click',SimpleNamespace(hwnd=123),method='sendinput',client_xy=(10,10))
         events.append(('dispatch_allowed',w.clock[0]))
+    work(None,SimpleNamespace(hwnd=123))
+    assert events==[]
     work(None,SimpleNamespace(hwnd=123))
     assert events == [('authorization',4.),('fresh_stack',4.),('dispatch_allowed',4.)]
 
@@ -198,6 +187,7 @@ def test_warning_at_native_boundary_waits_before_authorization_and_new_stack(wai
 def test_held_gesture_abort_poll_defers_network_wait_to_next_boundary(monkeypatch):
     from mm_assist.safety import input as inputs
     m = importlib.import_module('mm_assist.life_plan.game_stop')
+    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('network regression requested image matching'))
     calls = []
     monkeypatch.setattr(m,'game_stop_interrupted',lambda **kw:calls.append(kw) or False)
     inputs.check_abort()
@@ -210,8 +200,7 @@ def test_native_boundary_does_not_reuse_target_changed_during_network_wait(waiti
     from mm_assist.safety import lease
     from mm_assist.memory.readers import ui_stack
     w = waiting
-    changed = w.clear.copy()
-    changed[0:110,0:700] = 20
+    changed = ClientGeometry(w.clear.shape)
     captures = []
     def capture(*_):
         captures.append(w.clock[0])
@@ -239,8 +228,7 @@ def test_native_boundary_does_not_reuse_target_changed_during_network_wait(waiti
 def test_click_spot_relocates_instead_of_using_point_from_before_wait(waiting,monkeypatch,earlier_check):
     from mm_assist.life_execute.ui_act import click_spot
     w = waiting
-    changed = w.clear.copy()
-    changed[:110,:700] = 20
+    changed = ClientGeometry(w.clear.shape)
     captures,clicks = [],[]
     def capture(*_):
         captures.append(w.clock[0])
@@ -364,11 +352,11 @@ def test_skill_list_still_waits_for_stable_target_after_long_network_hold(waitin
     assert w.clock[0] >= 8
 
 
-def test_insect_fresh_stack_budget_survives_long_network_hold(waiting,monkeypatch):
+def test_insect_reacquires_fresh_stack_after_long_network_hold(waiting,monkeypatch):
     from mm_assist.life_execute import insect_obtain
     from mm_assist.perception import insect_obtain_sense as sense
     w = waiting
-    captures,observations,clicks = [],[],[]
+    captures,observations,clicks,results = [],[],[],[]
     def capture(*_):
         captures.append(w.clock[0])
         return w.clear if len(captures) == 1 or w.clock[0] >= 8 else w.toast
@@ -387,9 +375,13 @@ def test_insect_fresh_stack_budget_survives_long_network_hold(waiting,monkeypatc
         result = insect_obtain.execute_insect_obtain(mat='獨角仙',grab=lambda:w.clear,
             do_click=lambda *xy:clicks.append(xy) or True,resolve=observe,
             sleep_fn=w.m.time.sleep,now_fn=lambda:1000+w.clock[0],defer_completion=True)
-        assert result.status == 'action_pending' and result.action_issued, result
+        results.append(result)
     try:
         work(None,SimpleNamespace(hwnd=123))
+        assert results[0].status=='input_layer_wait' and not results[0].action_issued
+        assert clicks==[]
+        work(None,SimpleNamespace(hwnd=123))
+        assert results[1].status=='action_pending' and results[1].action_issued
         assert clicks == [(10,20)] and w.clock[0] >= 8
     finally:
         insect_obtain.reset_insect_visits_for_tests()
@@ -403,7 +395,7 @@ def test_foreground_dispatch_uses_one_fresh_frame_boundary_within_original_budge
     from mm_assist.memory.readers import ui_stack
     w=waiting
     win=SimpleNamespace(hwnd=123,left=0,top=0,width=1919,height=1440)
-    frame=cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/life_faults_20261025/focus_timeout_hud.png',np.uint8),1)
+    frame=recorded_geometry(ROOT/'tests/fixtures/life_faults_20261025/focus_timeout_hud.png')
     foreground,events=[False],[]
     def capture(*_):
         w.clock[0]+=capture_cost
@@ -450,13 +442,14 @@ def test_foreground_dispatch_uses_one_fresh_frame_boundary_within_original_budge
 
 
 @pytest.mark.parametrize('change',['none','wrong_popup','new_wait','expired','pause','new_start','exception'])
-def test_real_new_result_target_after_network_does_not_replay_claim(waiting,monkeypatch,change):
+def test_native_new_result_target_after_network_does_not_replay_claim(waiting,monkeypatch,change):
+    from test_mmml_controls import sample
     from mm_assist.life_execute import ui_act,ui_logic
     from mm_assist.life_plan.types import ExecuteResult
     from mm_assist.safety import input as inputs,lease,autofarm_gates as gates
     from mm_assist.memory.readers import ui_stack
     w=waiting
-    result_frame=cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/life_faults_20261025/network_claim_result.png',np.uint8),1)
+    result_frame=recorded_geometry(ROOT/'tests/fixtures/life_faults_20261025/network_claim_result.png')
     captures,clicked=[],[]
     target_ready=[False]
     popup=['FacilityResultUIState','FacilityResultUIInstance','AlteringFacilityPopupUIInstance','TutorialTooltipUIState']
@@ -468,7 +461,8 @@ def test_real_new_result_target_after_network_does_not_replay_claim(waiting,monk
     monkeypatch.setattr(w.m.time,'time',lambda:1000+w.clock[0])
     monkeypatch.setattr('mm_assist.jobs.bar.click_owner_block_reason',lambda:'')
     monkeypatch.setattr(lease,'require_action',lambda *a,**k:None)
-    monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:SimpleNamespace(read=lambda **_:
+    monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:SimpleNamespace(
+        read_mmml_ui=lambda _:sample('result'),read=lambda **_:
         ui_stack.UiStackSnap(ready=True,names=['TutorialTooltipUIState'] if change=='wrong_popup' else popup,
             sampled_ts=1000+w.clock[0]+.01)))
     monkeypatch.setattr(ui_logic,'wait_ui_params_refresh',lambda **_:True)

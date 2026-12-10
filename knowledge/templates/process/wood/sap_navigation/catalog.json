@@ -89,6 +89,17 @@
   },
   "obtain_link": {
     "file": "obtain_link.png",
+    "variants": [
+      {
+        "file": "obtain_link_1920x1440.png",
+        "source": "tests/fixtures/process_stance/sap_softwood_20261126/card_1920x1440_20261129.png",
+        "source_sha256": "3aa29fda1a41bcfb3b5341ba78d2d218fd7324205ca90616be6ad0808d7c3c3e",
+        "png_sha256": "a01404aea0ae06fe284121410387258c8d2c619cb710b566165faecd41a26404",
+        "source_client_size": [1920, 1440],
+        "crop_px": [680, 881, 132, 38],
+        "evidence": "watch32892 / run1795886710.0916584 / p5; original logs/life_fail_shots/*20261128T173003Z.png copied byte-for-byte"
+      }
+    ],
     "roi": [
       0.31,
       0.57,

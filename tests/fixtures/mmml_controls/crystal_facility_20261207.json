@@ -1,0 +1,497 @@
+{
+  "ts": 1796641958.610814,
+  "watch_pid": 20160,
+  "run": 1796640891.256613,
+  "fact": {
+    "facility": "medicine",
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "buttons": {
+      "go_equip": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          96.0,
+          229.90625,
+          180.0,
+          48.0
+        ],
+        "element": 1810858156672,
+        "control": 1810856671424
+      },
+      "claim_all": {
+        "present": true,
+        "usable": false,
+        "rect": [
+          96.0,
+          883.0,
+          120.0,
+          46.0
+        ],
+        "element": 1810858156352,
+        "control": 1810856670784
+      }
+    },
+    "named_buttons": {
+      "返回": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          16.0,
+          16.0,
+          64.0,
+          64.0
+        ],
+        "element": 1810858158592,
+        "control": 1810853144768
+      },
+      "147,218": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1304.2021484375,
+          32.0,
+          122.5,
+          32.0
+        ],
+        "element": 1810858157952,
+        "control": 1810853143488
+      },
+      "53,820": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1438.7021484375,
+          32.0,
+          117.296875,
+          32.0
+        ],
+        "element": 1810858157632,
+        "control": 1810853142848
+      },
+      "全部": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          720.0,
+          104.0,
+          80.0,
+          46.0
+        ],
+        "element": 1810858156992,
+        "control": 1810856672064
+      },
+      "前往設備": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          96.0,
+          229.90625,
+          180.0,
+          48.0
+        ],
+        "element": 1810858156672,
+        "control": 1810856671424
+      },
+      "全部領取": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          96.0,
+          883.0,
+          120.0,
+          46.0
+        ],
+        "element": 1810858156352,
+        "control": 1810856670784
+      },
+      "封印的野性碎片": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          936.0,
+          164.0,
+          232.0
+        ],
+        "element": 1810846556160,
+        "control": 1810768142816
+      },
+      "22": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808896261248,
+        "control": 1808895305440
+      },
+      "封印結晶(黃昏蜻蜓)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808896260608,
+        "control": 1808895303840
+      },
+      "電氣結晶(落葉蛾)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808896261248,
+        "control": 1808895305440
+      },
+      "13": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914792448,
+        "control": 1808895307040
+      },
+      "封印的遺忘碎片": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          936.0,
+          164.0,
+          232.0
+        ],
+        "element": 1810754116736,
+        "control": 1810759560000
+      },
+      "封印的憤怒碎片": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808896259968,
+        "control": 1808891091456
+      },
+      "44": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808896260608,
+        "control": 1808895303840
+      },
+      "淨淨蘑菇汁液": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935492736,
+        "control": 1808932459776
+      },
+      "魔力起爆劑": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935492096,
+        "control": 1808928341600
+      },
+      "40": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935492096,
+        "control": 1808928341600
+      },
+      "傷痕花粉末": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935491456,
+        "control": 1808928340000
+      },
+      "123": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935491456,
+        "control": 1808928340000
+      },
+      "增幅蘑菇孢子": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935490816,
+        "control": 1808928338240
+      },
+      "增幅蘑菇汁液": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935490176,
+        "control": 1808926091936
+      },
+      "11": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          204.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935490176,
+        "control": 1808926091936
+      },
+      "鎮靜草粉末": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935489536,
+        "control": 1808926090336
+      },
+      "16": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808935489536,
+        "control": 1808926090336
+      },
+      "柔柔蘑菇孢子": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914795648,
+        "control": 1808914824640
+      },
+      "25": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914795648,
+        "control": 1808914824640
+      },
+      "柔柔蘑菇汁液": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914795008,
+        "control": 1808914823040
+      },
+      "277": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914795008,
+        "control": 1808914823040
+      },
+      "幻影粉末": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914794368,
+        "control": 1808914821280
+      },
+      "光輝結晶(幽靈螢火蟲)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914793728,
+        "control": 1808905345536
+      },
+      "17": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          448.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914793728,
+        "control": 1808905345536
+      },
+      "火苗結晶(夕陽蝴蝶)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914793088,
+        "control": 1808905343936
+      },
+      "33": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914793088,
+        "control": 1808905343936
+      },
+      "冰霜結晶(白霜金龜子)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          692.0,
+          164.0,
+          232.0
+        ],
+        "element": 1808914792448,
+        "control": 1808895307040
+      }
+    },
+    "window": 1811103032320,
+    "view_root": [
+      1807905371744,
+      1
+    ],
+    "identity": [
+      1807972955136,
+      1810857934992,
+      1807905371744,
+      1,
+      1811103032320
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "diagnostics": {
+    "stage": "recheck",
+    "checked": 4066,
+    "elapsed_ms": 14.1,
+    "error": ""
+  },
+  "origin": {
+    "path": "logs\\life_verify_20261001\\goal_watch_20261207\\ghost_facility_native.json",
+    "sha256": "f299db83718ea2bdb5d2c95a54f33e113106e03a28311a896a545d1e5a6d764d",
+    "kind": "current_readonly_capture",
+    "game_inputs": 0
+  }
+}

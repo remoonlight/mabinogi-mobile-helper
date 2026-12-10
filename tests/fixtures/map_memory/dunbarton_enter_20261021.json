@@ -1,0 +1,39 @@
+{
+  "original": "logs\\life_fail_shots\\continent_enter_20261021T071534Z.png",
+  "fixture": "tests\\fixtures\\map_memory\\dunbarton_enter_20261021.png",
+  "sha256": "073ecdf0b7ee5fd6e68c4135ce6f3d1ca586db8578cd496a4cd380604509cda6",
+  "watch_pid": 29936,
+  "run_started_at": 1792564281.8191586,
+  "source": "06d4855550cc79b8",
+  "ui_observed_at": 1792566964.4216566,
+  "ui": {
+    "ui_stack_names": [
+      "TutorialTooltipUIState",
+      "MapUIInstance"
+    ],
+    "ui_stack_ready": true,
+    "ui_stack_ts": 1792566964.1301332,
+    "map_identity": [
+      2399760747168,
+      2398882027552,
+      2401613335232
+    ],
+    "map_view": {
+      "map_type": 2,
+      "geo_key": 54317,
+      "world_key": 54317,
+      "viewing_channel": 975984897,
+      "game_space": 975984897,
+      "additional_channel": 1472084982,
+      "moon_gate": 0,
+      "current_channel": 115779594,
+      "resource_name": "Dunbarton",
+      "titles": {
+        "world": "<noheight><size=24><y=1><custom=0/>歐拉大陸</y></size></noheight>",
+        "town": "<custom=0/>杜巴頓",
+        "dungeon": "<noheight><size=24><y=1><custom=0/></y></size></noheight>"
+      }
+    }
+  },
+  "limit": "Failure frame and post-failure read-only map state; tests refresh only simulated observation timestamps; no game input"
+}

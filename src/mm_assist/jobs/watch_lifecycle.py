@@ -1,8 +1,4 @@
-"""重启本仓 state-watch：只关自己的状态栏进程，不杀其它 Python。
-
-不用 taskkill /IM python.exe，也不用隐藏的 EncodedCommand。
-先给本仓状态栏发 WM_CLOSE，超时才 TerminateProcess，且映像必须是 python/pythonw。
-"""
+"""本仓状态栏进程的启动与重开。"""
 
 from __future__ import annotations
 
@@ -110,7 +106,7 @@ def _terminate_python_pid(pid: int) -> bool:
     if sys.platform != "win32" or pid <= 0 or pid == os.getpid():
         return False
     if not _python_image(pid):
-        log.warning("heartbeat pid=%s 映像非 python，仍结束以免双点", pid)
+        return False
     import ctypes
 
     handle = ctypes.windll.kernel32.OpenProcess(_PROCESS_TERMINATE, False, int(pid))

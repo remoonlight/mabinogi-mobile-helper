@@ -1,9 +1,3 @@
-"""生活短链认页。
-
-resolve_navigation 用当前帧和即时只读栈，并做前后一致性核对。
-resolve_ui_node / observe 是兼容与显示态观测。
-模板可见性辅助函数只认图，不输入。
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from mm_assist.config import ROOT
 from mm_assist.life_plan.execution_records import trace_navigation
 from mm_assist.memory.readers.ui_stack import (
     left_main_hud,
@@ -29,6 +22,7 @@ from mm_assist.perception.state_ui import parse_ui_param_bit, read_state_ui, sta
 KNOWN_NODES = (
     "main_hud",
     "system_menu",
+    "cash_shop",
     "inventory",
     "map",
     "map_dunbarton",
@@ -47,71 +41,12 @@ KNOWN_NODES = (
     "dialog",
     "dialog_skip",
     "item_info",
+    "ingredient_guide",
     "obtain_method",
     "craft_shell",
     "craft_items",
+    "craft_item_recipe",
 )
-
-GATHER_NODES = frozenset(
-    {
-        "main_hud",
-        "system_menu",
-        "profile",
-        "life_grid",
-        "gather_skill",
-        "gather_detail",
-        "unknown",
-    }
-)
-FEED_NODES = frozenset(
-    {
-        "main_hud",
-        "system_menu",
-        "craft_hub",
-        "craft_quick",
-        "craft_make",
-        "craft_items",
-        "craft_alchemy",
-        "facility",
-        "facility_recipe",
-        "currency_wallet",
-        "unknown",
-    }
-)
-
-CLOSE_TEMPLATES: tuple[Path, ...] = (
-    Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    Path("knowledge") / "templates" / "inventory" / "close.png",
-    Path("knowledge") / "templates" / "profile" / "close.png",
-    Path("knowledge") / "templates" / "life_grid" / "close.png",
-    Path("knowledge") / "templates" / "gather_detail" / "close.png",
-    Path("knowledge") / "templates" / "craft_hub" / "close_x.png",
-    Path("knowledge") / "templates" / "facility" / "back.png",
-    Path("knowledge") / "templates" / "map" / "close_x.png",
-)
-
-_ID_TEMPLATES: tuple[tuple[str, Path], ...] = (
-    ("life_grid", Path("knowledge") / "templates" / "life_grid" / "daily.png"),
-    ("life_grid", Path("knowledge") / "templates" / "life_grid" / "herb.png"),
-    ("life_grid", Path("knowledge") / "templates" / "life_grid" / "woodcut.png"),
-    ("profile", Path("knowledge") / "templates" / "profile" / "life_tab.png"),
-    ("facility", Path("knowledge") / "templates" / "facility" / "back.png"),
-)
-
-_MENU_TRIPLE: tuple[Path, ...] = (
-    Path("knowledge") / "templates" / "menu" / "icon_character.png",
-    Path("knowledge") / "templates" / "menu" / "icon_inventory.png",
-    Path("knowledge") / "templates" / "menu" / "icon_crafting.png",
-)
-
-PROFILE_TAB_NEEDLES = ("我的資訊", "我的信息", "戰鬥技能", "战斗技能", "生活技能", "職業", "职业")
-LIFE_TITLE_NEEDLES = ("生活技能",)
-CRAFT_TITLE_ROI = (0.02, 0.00, 0.45, 0.12)
-LIFE_TITLE_ROI = (0.16, 0.00, 0.52, 0.12)
-PROFILE_TAB_ROI = (0.00, 0.08, 0.20, 0.55)
-
-CLOSE_OCR_ROI = (0.78, 0.00, 0.22, 0.16)
-CLOSE_OCR_NEEDLES = ("關閉", "关闭", "閉じる")
 
 
 @dataclass(frozen=True)
@@ -131,6 +66,8 @@ class UiWhere:
     cost_ms: dict[str, float] = field(default_factory=dict)
     stack_sampled_ts: float = 0.0
     map_resource: str = ""
+    mmml_view: dict | None = None
+    map_view: dict | None = None
 
     @property
     def known(self) -> bool:
@@ -148,7 +85,7 @@ class UiWhere:
 @dataclass(frozen=True)
 class Observation:
     where: UiWhere
-    stamps: tuple[float, float]  # from ui_param_stamps
+    stamps: tuple[float, float]
     frame: Any = None
 
 
@@ -434,6 +371,7 @@ CRAFT_SHELL_NODES = frozenset(
 def graph_node(node: str) -> str:
     """界面参数细名 → 切页图节点。例 facility:metal → facility；facility:metal:鋼錠 → facility_recipe。"""
     n = str(node or "").strip()
+    if n == "stack:CashShopUIState":return "cash_shop"
     if n.startswith("profile:"):
         return "profile"
     if n.startswith("map"):
@@ -493,12 +431,18 @@ def _empty_hud_ok(view: Any) -> bool:
 
 
 def node_from_mem(view: Any) -> tuple[str, str]:
-    """当前有效内存关联优先；缺失时只认栈，开窗参数不证明当前分页。"""
+    """当前有效内存关联优先；缺失时只认栈。"""
     tab = detect_craft_tab(None, view, root=None)
     names, ready = _stack_from_view(view)
     if not ready:
         return "unknown", tab
-    from mm_assist.life_plan.node_inspect import _profile_node_from_view, _map_node_from_view, _craft_node_from_view, map_node_from_type, _view_field
+    from mm_assist.life_plan.node_inspect import _profile_node_from_view, _map_node_from_view, _craft_node_from_view, _item_node_from_view, _popup_node_from_view, _skill_node_from_view, _native_shell_pending, map_node_from_type, _view_field
+    popup=_popup_node_from_view(view)
+    if popup:return popup,tab
+    item = _item_node_from_view(view)
+    if item:return item, tab
+    skill = _skill_node_from_view(view)
+    if skill:return skill,tab
     profile = _profile_node_from_view(view)
     if profile:
         return profile, tab
@@ -519,7 +463,7 @@ def node_from_mem(view: Any) -> tuple[str, str]:
         craft_category=cat_i,
         empty_ok=_empty_hud_ok(view),
     )
-    if not sn:
+    if not sn or _native_shell_pending(names,sn,profile,skill):
         return "unknown", tab
     return sn, tab
 
@@ -564,371 +508,52 @@ def recognized_click_xy(hit: Any, *, min_score: float = 0.72) -> tuple[int, int]
     return xy
 
 
-def _hit_xy(hit: Any) -> tuple[int, int] | None:
-    return recognized_click_xy(hit)
-
-
-def _match(
-    frame: Any,
-    rel: Path,
-    *,
-    root: Path | None,
-    threshold: float = 0.72,
-    roi: tuple[float, float, float, float] | None = None,
-) -> Any:
-    from mm_assist.platform.match import match_template
-
-    path = (root or ROOT) / rel
-    if frame is None or not path.is_file():
-        return None
-    return match_template(frame, path, threshold=threshold, roi=roi)
-
-
-def _close_rels_for(node: str) -> tuple[Path, ...]:
-    """这一层该点哪张关闭/返回图。製作壳禁扫设施 back，避免点进木材卡。"""
-    n = str(node or "").strip()
-    if n == "overlay":
-        return (Path("knowledge") / "templates" / "menu" / "icon_close_x.png",)
-    g = graph_node(n)
-    if is_craft_shell(n):
-        return (Path("knowledge") / "templates" / "craft_hub" / "close_x.png",)
-    if g in ("facility", "facility_recipe"):
-        return (Path("knowledge") / "templates" / "facility" / "back.png",)
-    if g == "inventory":
-        return (Path("knowledge") / "templates" / "inventory" / "close.png",)
-    if g == "profile":
-        return (Path("knowledge") / "templates" / "profile" / "close.png",)
-    if g == "life_grid":
-        return (
-            Path("knowledge") / "templates" / "life_grid" / "close.png",
-            Path("knowledge") / "templates" / "profile" / "close.png",
-        )
-    if g in ("gather_detail", "gather_skill"):
-        return (Path("knowledge") / "templates" / "gather_detail" / "close.png",)
-    if g == "map_dunbarton":
-        return (Path("knowledge") / "templates" / "map" / "close_x.png",)
-    if g == "system_menu":
-        return (Path("knowledge") / "templates" / "menu" / "icon_close_x.png",)
-    return tuple(p for p in CLOSE_TEMPLATES if "facility" not in p.as_posix())
-
-
-def locate_close(
-    frame: Any,
-    *,
-    root: Path | None = None,
-    allow_ocr: bool = True,
-    node: str = "",
-) -> tuple[int, int] | None:
-    """先关闭/返回模板，再右上角 OCR「關閉」。"""
-    for rel in _close_rels_for(node):
-        xy = _hit_xy(_match(frame, rel, root=root))
-        if xy is not None:
-            return xy
-    if not allow_ocr or frame is None:
-        return None
-    try:
-        from mm_assist.perception.ocr import ocr_roi
-    except Exception:
-        return None
-    try:
-        lines = ocr_roi(frame, CLOSE_OCR_ROI, min_confidence=0.45)
-    except Exception:
-        return None
-    for line in lines:
-        text = str(getattr(line, "text", "") or "")
-        if not any(n in text for n in CLOSE_OCR_NEEDLES):
-            continue
-        box = getattr(line, "box", None) or []
-        xs = [float(p[0]) for p in box if isinstance(p, (list, tuple)) and len(p) >= 2]
-        ys = [float(p[1]) for p in box if isinstance(p, (list, tuple)) and len(p) >= 2]
-        if xs and ys:
-            return int(sum(xs) / len(xs)), int(sum(ys) / len(ys))
-        return None
-    return None
-
-
-def facility_page_visible(
-    frame: Any, *, expected: str | None = None, root: Path | None = None
-) -> bool:
-    if frame is None:
-        return False
-    try:
-        from mm_assist.perception.process_sense import detect_facility_page
-    except Exception:
-        return False
-    try:
-        return bool(detect_facility_page(frame, expected=expected, root=root).get("ok"))
-    except Exception:
-        return False
-
-
-def currency_wallet_visible(frame: Any, *, root: Path | None = None) -> bool:
-    if frame is None:
-        return False
-    try:
-        from mm_assist.perception.item_sense import compact_zh
-        from mm_assist.perception.ocr import ocr_roi
-    except Exception:
-        return False
-    try:
-        lines = ocr_roi(frame, (0.00, 0.00, 0.55, 0.16), min_confidence=0.32)
-    except Exception:
-        return False
-    blob = compact_zh("".join(getattr(ln, "text", "") or "" for ln in lines))
-    return "持有的貨幣" in blob or "持有的货币" in blob
-
-
-def craft_hub_visible(frame: Any, *, root: Path | None = None) -> bool:
-    if frame is None:
-        return False
-    try:
-        from mm_assist.perception.process_sense import _any_hub_card
-    except Exception:
-        return False
-    try:
-        return bool(_any_hub_card(frame, root=root))
-    except Exception:
-        return False
-
-
-def gather_detail_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """详情页只认「尋找附近」图标。OCR 会在菜单/加工页空转几十秒。"""
-    if frame is None:
-        return False
-    try:
-        hit = _match(
-            frame,
-            Path("knowledge") / "templates" / "gather_detail" / "find_nearby.png",
-            root=root,
-            threshold=0.70,
-            roi=(0.0, 0.38, 1.0, 0.60),
-        )
-        return _hit_xy(hit) is not None
-    except Exception:
-        return False
-
-
-def skill_overview_visible(
-    frame: Any, *, skill_id: str = "", root: Path | None = None
-) -> bool:
-    """点了技能格、尚未点详情物：tiers 列表已出。"""
-    if frame is None or gather_detail_visible(frame, root=root):
-        return False
-    sid = str(skill_id or "").strip()
-    if not sid:
-        return False
-    try:
-        from mm_assist.perception.item_sense import items_for_skill, locate_skill_item
-    except Exception:
-        return False
-    for name in items_for_skill(sid, root=root)[:5]:
-        try:
-            if locate_skill_item(frame, skill_id=sid, name=name, root=root).get("ok"):
-                return True
-        except Exception:
-            continue
-    return False
-
-
-def _ocr_blob(frame: Any, roi: tuple[float, float, float, float]) -> str:
-    if frame is None:
-        return ""
-    try:
-        from mm_assist.perception.item_sense import compact_zh
-        from mm_assist.perception.ocr import ocr_roi
-    except Exception:
-        return ""
-    try:
-        lines = ocr_roi(frame, roi, min_confidence=0.35)
-    except Exception:
-        return ""
-    return compact_zh("".join(str(getattr(ln, "text", "") or "") for ln in lines))
-
-
-def system_menu_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """三角标认菜单。三张不全时两张也算（製作图常漏，否则会当成加工页不点）。"""
-    if frame is None:
-        return False
-    try:
-        hits = sum(
-            1
-            for rel in _MENU_TRIPLE
-            if _hit_xy(_match(frame, rel, root=root, threshold=0.70)) is not None
-        )
-        return hits >= 2
-    except Exception:
-        return False
-
-
-def profile_shell_visible(frame: Any, *, root: Path | None = None) -> bool:
-    if frame is None:
-        return False
-    try:
-        blob = _ocr_blob(frame, PROFILE_TAB_ROI)
-        hits = sum(1 for n in PROFILE_TAB_NEEDLES if n and n in blob)
-        if hits >= 2:
-            return True
-        return (
-            _hit_xy(
-                _match(
-                    frame,
-                    Path("knowledge") / "templates" / "profile" / "life_tab.png",
-                    root=root,
-                    threshold=0.55,
-                )
-            )
-            is not None
-        )
-    except Exception:
-        return False
-
-
-def life_grid_visible(frame: Any, *, root: Path | None = None) -> bool:
-    if frame is None:
-        return False
-    try:
-        title = _ocr_blob(frame, LIFE_TITLE_ROI)
-        if any(n in title for n in LIFE_TITLE_NEEDLES):
-            return True
-        for node, rel in _ID_TEMPLATES:
-            if node != "life_grid":
-                continue
-            if _hit_xy(_match(frame, rel, root=root, threshold=0.70)) is not None:
-                return True
-    except Exception:
-        return False
-    return False
-
-
-def detect_gather_skill_id(frame: Any, *, root: Path | None = None) -> str:
-    if frame is None or gather_detail_visible(frame, root=root):
-        return ""
-    try:
-        from mm_assist.perception.item_sense import iter_tier_items
-    except Exception:
-        return ""
-    seen: set[str] = set()
-    try:
-        rows = iter_tier_items(root=root)
-    except Exception:
-        return ""
-    for row in rows:
-        sid = str(row.get("skill_id") or "").strip()
-        if not sid or sid in seen:
-            continue
-        seen.add(sid)
-        if skill_overview_visible(frame, skill_id=sid, root=root):
-            return sid
-    return ""
-
-
-def recipe_action_state(frame: Any, *, root: Path | None = None) -> dict[str, Any] | None:
-    if frame is None:
-        return None
-    try:
-        from mm_assist.perception.process_sense import locate_process_button
-    except Exception:
-        return None
-    try:
-        hit = locate_process_button(frame, root=root)
-    except Exception:
-        return None
-    if not isinstance(hit, dict) or hit.get("ok") is not True:
-        return None
-    label = str(hit.get("label") or "")
-    if label not in ("前往加工", "加工"):
-        return None
-    if hit.get("at_facility") is False or label == "前往加工":
-        stance = "away"
-    elif hit.get("at_facility") is True or label == "加工":
-        stance = "here"
-    else:
-        stance = ""
-    return {"label": label, "stance": stance}
-
-
 _CRAFT_NODE_TO_TAB = {
     "craft_quick": "quick",
     "craft_hub": "process",
     "craft_make": "make",
     "craft_alchemy": "alchemy",
 }
-_CRAFT_TAB_TO_NODE = {v: k for k, v in _CRAFT_NODE_TO_TAB.items()}
 
 
 def detect_craft_tab(frame: Any, view: Any = None, *, root: Path | None = None) -> str:
     from mm_assist.life_plan.node_inspect import _craft_node_from_view
-    current = _craft_node_from_view(view)
-    if current:
-        return _CRAFT_NODE_TO_TAB[current]
-    if frame is not None:
-        from mm_assist.life_plan.node_inspect import _selected_craft_tab
-
-        node = _selected_craft_tab(frame)
-        tab = _CRAFT_NODE_TO_TAB.get(node, "")
-        if tab:
-            return tab
-    return ""
-
-
-def _refine_menu1(frame: Any, *, root: Path | None) -> str:
-    if gather_detail_visible(frame, root=root):
-        return "gather_detail"
-    if recipe_action_state(frame, root=root) is not None:
-        return "facility_recipe"
-    if facility_page_visible(frame, root=root):
-        return "facility"
-    if detect_gather_skill_id(frame, root=root):
-        return "gather_skill"
-    if system_menu_visible(frame, root=root):
-        return "system_menu"
-    tab = detect_craft_tab(frame, root=root)
-    if tab:
-        return _CRAFT_TAB_TO_NODE.get(tab, "craft_hub")
-    if craft_hub_visible(frame, root=root):
-        return "craft_hub"
-    if life_grid_visible(frame, root=root):
-        return "life_grid"
-    if currency_wallet_visible(frame, root=root):
-        return "currency_wallet"
-    for node, rel in _ID_TEMPLATES:
-        if _hit_xy(_match(frame, rel, root=root, threshold=0.70)) is not None:
-            return node
-    return "unknown"
-
-
-def _hud_entry_ok(frame: Any, entry_id: str, *, root: Path | None) -> bool:
-    if frame is None:
-        return False
-    try:
-        from mm_assist.perception.hud_entry_locator import locate_hud_entry
-    except Exception:
-        return False
-    try:
-        cap = json.loads(
-            ((root or ROOT) / "knowledge" / "ui" / "contracts" / "main_hud_entry_capture.json").read_text(
-                encoding="utf-8"
-            )
-        )
-    except (OSError, json.JSONDecodeError):
-        return False
-    entry = next((e for e in cap.get("entries") or [] if e.get("id") == entry_id), None)
-    if not isinstance(entry, dict):
-        return False
-    loc = locate_hud_entry(entry, frame, root=root)
-    return loc.get("feature_ok") is True
+    return _CRAFT_NODE_TO_TAB.get(_craft_node_from_view(view), "")
 
 
 def _main_hud_confirmed(frame: Any, *, root: Path | None) -> bool:
-    return any(
-        _hud_entry_ok(frame, eid, root=root) for eid in ("menu", "bag", "craft", "stop")
-    )
+    if not hasattr(frame,'shape'):return False
+    return resolve_navigation(frame,native_only=True).node=='main_hud'
 
 
 @trace_navigation
-def resolve_navigation(frame: Any = None, *, reader: Any = None) -> UiWhere:
-    """导航即时观测；不等待状态栏显示或 inspect 文件刷新。"""
+def resolve_navigation(frame: Any = None, *, reader: Any = None, native_only: bool = False, hud_entry: str = '', client_size=None) -> UiWhere:
+    from mm_assist.memory.client_build import identity_observation, BuildRejected
+    try:
+        with identity_observation():
+            return _resolve_navigation(frame, reader=reader, native_only=native_only,
+                hud_entry=hud_entry, client_size=client_size)
+    except BuildRejected as exc:
+        return UiWhere('unknown', None, None, None, 'direct_'+exc.reason)
+
+
+def _stack_view(snap,native):
     from types import SimpleNamespace
+    return SimpleNamespace(ui_stack_names=snap.names, ui_stack_ready=snap.ready,
+                           ui_stack_empty_ok=snap.empty_confirmed,
+                           craft_hub_category=snap.craft_category,
+                           ui_stack_ts=getattr(snap, "sampled_ts", 0.0),
+                           ui_stack_error=getattr(snap, "error", ""),
+                           profile_category=getattr(snap, "profile_category", None),
+                           profile_identity=getattr(snap, "profile_identity", None),
+                           craft_current_category=getattr(snap, "craft_current_category", None),
+                           craft_identity=getattr(snap, "craft_identity", None),
+                           map_identity=getattr(snap, "map_identity", None),
+                           map_view=getattr(snap, "map_view", None),mmml_view=native)
+
+
+def _resolve_navigation(frame: Any = None, *, reader: Any = None, native_only: bool = False, hud_entry: str = '', client_size=None) -> UiWhere:
+    """导航即时观测；不等待状态栏显示或 inspect 文件刷新。"""
     from time import monotonic
     from mm_assist.memory.readers.ui_stack import shared_ui_stack_reader
     from mm_assist.life_plan.node_inspect import compute_inspect
@@ -938,91 +563,88 @@ def resolve_navigation(frame: Any = None, *, reader: Any = None) -> UiWhere:
     t0 = monotonic()
     before = reader.read(force=True)
     t1 = monotonic()
-    if not before.ready or frame is None:
+    size=tuple(reversed(frame.shape[:2])) if hasattr(frame,'shape') else None
+    if client_size is not None:
+        try:
+            width,height=client_size
+            if (not native_only or any(type(v) is not int or not 100<=v<=16384 for v in (width,height))
+                    or size is not None and size!=(width,height)):
+                return UiWhere('unknown',None,None,None,'direct_client_mismatch')
+            size=(width,height)
+        except (TypeError,ValueError):return UiWhere('unknown',None,None,None,'direct_client_mismatch')
+    if not before.ready or frame is None and size is None:
         return UiWhere("unknown", None, None, None, "direct_pending")
     if input_blocking_layers(before.names):
         return UiWhere("unknown", None, None, None, "direct_input_blocked",
                        stack_names=tuple(before.names), stack_ready=True)
-    view = SimpleNamespace(ui_stack_names=before.names, ui_stack_ready=before.ready,
-                           ui_stack_empty_ok=before.empty_confirmed,
-                           craft_hub_category=before.craft_category,
-                           ui_stack_ts=getattr(before, "sampled_ts", 0.0),
-                           ui_stack_error=getattr(before, "error", ""),
-                           profile_category=getattr(before, "profile_category", None),
-                           profile_identity=getattr(before, "profile_identity", None),
-                           craft_current_category=getattr(before, "craft_current_category", None),
-                           craft_identity=getattr(before, "craft_identity", None),
-                           map_identity=getattr(before, "map_identity", None),
-                           map_view=getattr(before, "map_view", None))
-    # The inventory instance and its known shell companions already identify
-    # the page. Avoid OCR of every item-card/obtain-method region on each poll.
-    # Additional instances still take the full overlay recognition path.
+    from mm_assist.memory.readers.ui_stack import native_ui_reader
+    read_native,route=native_ui_reader(reader,before,size,hud_entry=hud_entry)
+    native=read_native()
+    view = _stack_view(before,native)
     from mm_assist.memory.readers.ui_stack import INVENTORY_NAMES
     simple_inventory = (stack_node(list(before.names), ready=True) == "inventory"
         and set(before.names) <= (INVENTORY_NAMES | {
             "SizeAdjustmentSender", "SideNavigationUIInstance", "SideNavigationUIState",
             "UILayerHideState", "HudUIStepState"}))
-    rec = {"node": "inventory"} if simple_inventory else compute_inspect(frame, view=view)
+    rec = {"node": "inventory"} if simple_inventory else compute_inspect(None if native_only else frame,
+        view=view, client_size=size)
+    if native_only and not native and not (rec.get('map_mem') and rec.get('map_view')):
+        return UiWhere('unknown', None, None, None, 'direct_native_pending')
     t2 = monotonic()
     after = reader.read(force=True)
     t3 = monotonic()
     if not after.ready or stack_compare_key(before.names) != stack_compare_key(after.names):
         return UiWhere("unknown", None, None, None, "direct_transition")
-    if rec.get("map_mem"):
-        from mm_assist.life_plan.node_inspect import _map_node_from_view
-        after_view = SimpleNamespace(ui_stack_names=after.names, ui_stack_ready=after.ready,
-            ui_stack_ts=getattr(after, "sampled_ts", 0.0),
-            ui_stack_error=getattr(after, "error", ""),
-            map_identity=getattr(after, "map_identity", None),
-            map_view=getattr(after, "map_view", None))
-        if (not _map_node_from_view(after_view)
-                or after_view.map_identity != view.map_identity
-                or after_view.map_view != view.map_view):
-            return UiWhere("unknown", None, None, None, "direct_transition")
-    if rec.get("profile_mem"):
-        # All four tabs share class names: compare current association and value too.
-        from mm_assist.life_plan.node_inspect import _profile_node_from_view
-        after_view = SimpleNamespace(ui_stack_names=after.names, ui_stack_ready=after.ready,
-            ui_stack_ts=getattr(after, "sampled_ts", 0.0),
-            profile_category=getattr(after, "profile_category", None),
-            profile_identity=getattr(after, "profile_identity", None))
-        if (not _profile_node_from_view(after_view)
-                or after_view.profile_category != view.profile_category
-                or after_view.profile_identity != view.profile_identity):
-            return UiWhere("unknown", None, None, None, "direct_transition")
-    if rec.get("craft_mem"):
-        from mm_assist.life_plan.node_inspect import _craft_node_from_view
-        after_view = SimpleNamespace(ui_stack_names=after.names, ui_stack_ready=after.ready,
-            ui_stack_ts=getattr(after, "sampled_ts", 0.0), ui_stack_error=getattr(after, "error", ""),
-            craft_current_category=getattr(after, "craft_current_category", None),
-            craft_identity=getattr(after, "craft_identity", None))
-        if (not _craft_node_from_view(after_view)
-                or after_view.craft_current_category != view.craft_current_category
-                or after_view.craft_identity != view.craft_identity):
-            return UiWhere("unknown", None, None, None, "direct_transition")
+    if native!=read_native():
+        return UiWhere('unknown',None,None,None,'direct_mmml_transition')
+    if (route=='hud' or native_only or route=='map' and native is not None) and (native is not None or rec.get('map_mem')) and (before.error or after.error
+            or before.names!=after.names or not before.process_identity
+            or before.process_identity!=after.process_identity
+            or native is not None and before.process_identity!=native.get('process_identity')):
+        return UiWhere('unknown',None,None,None,'direct_transition')
+    if (route=='hud' or native_only or route=='map' and native is not None) and (native is not None or rec.get('map_mem')):
+        from time import time
+        if any(not -.05<=time()-snap.sampled_ts<=1.5 for snap in (before,after)):
+            return UiWhere('unknown',None,None,None,'direct_transition')
+    from mm_assist.life_plan import node_inspect as ni
+    after_view = _stack_view(after,native)
+    for flag,valid,fields in (
+        ('popup_mem',lambda:ni._popup_node_from_view(after_view)==rec.get('node'),()),
+        ('map_mem',lambda:bool(ni._map_node_from_view(after_view)),('map_identity','map_view')),
+        ('profile_mem',lambda:bool(ni._profile_node_from_view(after_view)),('profile_category','profile_identity')),
+        ('process_mem',lambda:ni._native_process_node(frame,after_view,client_size=size)==rec.get('node'),()),
+        ('craft_recipe_mem',lambda:ni._craft_insect_overlay_from_view(None,after_view)==rec.get('node'),()),
+        ('craft_mem',lambda:bool(ni._craft_node_from_view(after_view) or ni._hub_node_from_view(after_view)),
+            ('craft_current_category','craft_identity')),
+    ):
+        if rec.get(flag) and (not valid() or any(getattr(after_view,key)!=getattr(view,key) for key in fields)):
+            return UiWhere('unknown',None,None,None,'direct_transition')
     names = list(after.names)
     node = str(rec.get("node") or "unknown")
     if node == "profile" and rec.get("source") == "stack":
-        node = "unknown"  # The profile instance can precede its visible contents.
+        node = "unknown"
     hud_stack = bool(
         after.ready
         and after.empty_confirmed
         and not names
         and not stack_left_overlay(names)
     )
-    if hud_stack and (not node or node == "unknown"):
+    if native_only and node == 'main_hud' and not rec.get('hud_mem'):
+        node = 'unknown'
+    elif hud_stack and (not node or node == "unknown") and not native_only:
         node = "main_hud"
-    elif node == "main_hud" and not hud_stack and not _main_hud_confirmed(frame, root=None):
+    elif node == "main_hud" and not rec.get('hud_mem') and not hud_stack and not _main_hud_confirmed(frame, root=None):
         node = "unknown"
     return UiWhere(node, int(left_main_hud(names)), int(stack_dlg(names) or node == "dialog"), None,
-                   "direct+mem" if rec.get("craft_mem") else "direct",
+                   "direct+mem" if any(rec.get(k) for k in ('hud_mem','map_mem','craft_mem','craft_recipe_mem','obtain_mem','skill_mem','process_mem','item_mem','network_mem','popup_mem')) else "direct",
                    skill_id=node.split(":", 1)[1] if node.startswith("gather_skill:") else "",
                    facility_id=facility_id_of(node), stack_names=tuple(names), stack_ready=True,
                    cost_ms={"stack_before": round((t1-t0)*1000, 1), "recognize": round((t2-t1)*1000, 1),
                             "stack_after": round((t3-t2)*1000, 1)},
                    stack_sampled_ts=min(float(getattr(before, "sampled_ts", 0.0)),
                                         float(getattr(after, "sampled_ts", 0.0))),
-                   map_resource=(rec.get("map_view") or {}).get("resource_name", ""))
+                   map_resource=(rec.get("map_view") or {}).get("resource_name", ""),mmml_view=native,
+                   map_view=rec.get('map_view'))
 
 
 def resolve_ui_node(
@@ -1070,9 +692,14 @@ def resolve_ui_node(
 
     menu, dlg, stp = _bits_from_view(v)
     names, ready = _stack_from_view(v)
-    from mm_assist.life_plan.node_inspect import _profile_node_from_view, _map_node_from_view, _craft_node_from_view
-    memory_node = _profile_node_from_view(v) or _map_node_from_view(v) or _craft_node_from_view(v)
+    from mm_assist.life_plan.node_inspect import _profile_node_from_view, _map_node_from_view, _craft_node_from_view, _item_node_from_view, _skill_node_from_view, _popup_node_from_view, _native_shell_pending
+    profile,skill=_profile_node_from_view(v),_skill_node_from_view(v)
+    popup=_popup_node_from_view(v)
+    memory_node = popup or _item_node_from_view(v) or profile or skill or _map_node_from_view(v) or _craft_node_from_view(v)
     sn = memory_node or stack_node(list(names or []), ready=bool(ready))
+    if _native_shell_pending(names,sn,profile,skill,bool(popup)):
+        return pack('unknown','mem_pending',menu=menu,dlg=dlg,stp=stp,
+                    stack_names=tuple(str(x) for x in (names or [])),stack_ready=bool(ready))
     node, tab = node_from_mem(v)
     insp = read_inspect_page(root=root)
     rec = read_inspect_record(root=root)
@@ -1088,7 +715,7 @@ def resolve_ui_node(
                 sn.startswith("fine:")
                 or sn == "overlay"
                 or sn in ("craft_shell", "craft_hub", "life_grid")
-                # NewProfileUIInstance is shared by all life-skill subpages.
+
                 or (sn == "profile" and gi in ("profile", "life_grid", "gather_skill", "gather_detail"))
             )
             same = stack_compare_key(list(rec.get("stack_names") or [])) == stack_compare_key(
@@ -1187,11 +814,3 @@ def skip_click(node: str, action: str, *, menu: int | None = None) -> bool:
     if a.startswith("点") and a.endswith("卡"):
         return graph_node(n) in {"facility", "facility_recipe"} or n.startswith("facility")
     return False
-
-
-def gather_node_ok(node: str) -> bool:
-    return str(node or "unknown") in GATHER_NODES
-
-
-def feed_node_ok(node: str) -> bool:
-    return str(node or "unknown") in FEED_NODES

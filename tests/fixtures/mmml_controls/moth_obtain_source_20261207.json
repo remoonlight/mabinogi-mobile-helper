@@ -1,0 +1,298 @@
+{
+  "at": 1796646378.352502,
+  "watch_pid": 40440,
+  "run": 1796646248.1260765,
+  "diagnostic": {
+    "stage": "recheck",
+    "checked": 938,
+    "elapsed_ms": 5.8,
+    "error": ""
+  },
+  "native": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1808934505472,
+    "view_root": [
+      1808199315744,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1797010203584,
+        "control": 1808923705088,
+        "labels": [
+          "1471m",
+          "荒蕪的昆蟲群"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          636.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924547584,
+        "control": 1808923702528,
+        "labels": [
+          "531m",
+          "雲海曠野任務戰利品",
+          "非常困難"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924547904,
+        "control": 1808923703168,
+        "labels": [
+          "531m",
+          "困難",
+          "雲海曠野任務戰利品"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924548224,
+        "control": 1808923703808,
+        "labels": [
+          "531m",
+          "一般",
+          "雲海曠野任務戰利品"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924548544,
+        "control": 1808923704448,
+        "labels": [
+          "1022m",
+          "伊比的僻靜山丘(以物易物)"
+        ]
+      }
+    ],
+    "positions": {
+      "荒蕪的昆蟲群": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "1471m": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "伊比的僻靜山丘(以物易物)": [
+        887.9990234375,
+        342.0,
+        640.0,
+        86.0
+      ],
+      "1022m": [
+        887.9990234375,
+        342.0,
+        640.0,
+        86.0
+      ],
+      "一般": [
+        887.9990234375,
+        440.0,
+        640.0,
+        86.0
+      ],
+      "困難": [
+        887.9990234375,
+        538.0,
+        640.0,
+        86.0
+      ],
+      "非常困難": [
+        887.9990234375,
+        636.0,
+        640.0,
+        86.0
+      ]
+    },
+    "buttons": {
+      "荒蕪的昆蟲群": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1797010203584,
+        "control": 1808923705088
+      },
+      "1471m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1797010203584,
+        "control": 1808923705088
+      },
+      "伊比的僻靜山丘(以物易物)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924548544,
+        "control": 1808923704448
+      },
+      "1022m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924548544,
+        "control": 1808923704448
+      },
+      "一般": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924548224,
+        "control": 1808923703808
+      },
+      "困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924547904,
+        "control": 1808923703168
+      },
+      "非常困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          636.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808924547584,
+        "control": 1808923702528
+      }
+    },
+    "profile": "obtain",
+    "texts": [
+      "獲得方法",
+      "請選擇獲得方法",
+      "荒蕪的昆蟲群",
+      "1471m",
+      "伊比的僻靜山丘(以物易物)",
+      "1022m",
+      "雲海曠野任務戰利品",
+      "一般",
+      "531m",
+      "雲海曠野任務戰利品",
+      "困難",
+      "531m",
+      "雲海曠野任務戰利品",
+      "非常困難",
+      "531m"
+    ],
+    "item_name": "落葉蛾",
+    "item_identity": [
+      1807937334976,
+      1808244179424
+    ],
+    "identity": [
+      1808281561472,
+      1808932541136,
+      1808199315744,
+      1,
+      1808934505472
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "origin": {
+    "path": "logs\\life_verify_20261001\\goal_watch_20261207\\moth_obtain_native.json",
+    "sha256": "edd5315771222dafb0a5d573ffedd9312564605d1588eae81ce74fecbd8942c5",
+    "kind": "current_readonly_capture",
+    "game_inputs": 0
+  }
+}

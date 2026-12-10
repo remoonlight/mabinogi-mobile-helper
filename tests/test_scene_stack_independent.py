@@ -24,7 +24,7 @@ def test_inventory_stack_survives_missing_location_reader(monkeypatch):
     mon._mem = SimpleNamespace(read=lambda **k: None, last_error="pending", resolving=False)
     mon._scene_mem = SimpleNamespace(read=lambda **k: None, _cache=None, _pause_resolve=False, resolving=False)
     monkeypatch.setattr(mon, "_stack_snap", lambda: UiStackSnap(names=["EquipmentInventoryUIInstance"], ready=True, line="背包"))
-    for name in ("_refresh_icons", "_maybe_refresh_action", "_maybe_refresh_menu_nav"):
+    for name in ("_refresh_icons",):
         monkeypatch.setattr(mon, name, lambda **k: None)
     snap = mon.tick_lean()
     payload = build_state_ui_payload(snap, mon.last_ms)

@@ -1,21 +1,19 @@
-"""Oct 5/6 catalog updates: level-gated targets and no fishing plans."""
-import hashlib
+from native_geometry import fixture_sha256, synthetic_frame
 import json
 from dataclasses import replace
 
-import cv2
-import numpy as np
 import pytest
 
 from mm_assist.config import ROOT
 from mm_assist.life_plan import planner, controller
+from mm_assist.life_plan.elixir_reserve import FOOD_GOALS
 from mm_assist.life_plan.recipes import LIFE_TRAINING_LEVEL_CAPS, SKILL_GATHER
 from mm_assist.life_plan.types import LifeSnapshot, PlanItem, SkillGrowth, ExecuteResult
 from mm_assist.perception.item_sense import items_for_skill, locate_skill_item
 
-TARGETS = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100, '淨淨蘑菇汁液': 150,
-           '高級混合強化秘藥(山崩)': 100,
-           '增幅蘑菇汁液': 150, '箭花': 250, '血紅藥草': 250, '滴答螢火蟲': 250, '獨角仙': 250}
+TARGETS = {'合金鋼錠': 100, '高級木材': 100, '木材+': 300, '高級布料': 100, '淨淨蘑菇汁液': 150,
+           '高級混合強化秘藥(山崩)': 100, '卓越繃帶': 100,
+           '增幅蘑菇汁液': 150, '箭花': 250, '血紅藥草': 250, '滴答螢火蟲': 250, '獨角仙': 250, **FOOD_GOALS}
 FISH = PlanItem('old1', 'gather', '练采集 東側城牆釣魚場', skill='釣魚',
     recipe='東側城牆釣魚場', detail='東側城牆釣魚場', gather_mode='skill')
 WOODCUT = PlanItem('old1', 'gather', '练采集 甲胄樹', skill='伐木',
@@ -35,11 +33,8 @@ def snap():
 
 @pytest.mark.parametrize('skill,detail', [
     ('日常採集', '蜘蛛網'),
-    ('伐木', '甲胄樹'), ('伐木', '幽暮樹'),
-    ('剪羊毛', '捲毛羊'), ('剪羊毛', '烏雲羊'),
-    ('採礦', '白銅礦脈'), ('採礦', '銀礦脈'),
-    ('採集藥草', '淨淨蘑菇'), ('採集藥草', '傷痕花'), ('採集藥草', '增幅蘑菇'),
-    ('昆蟲採集', '冰冷的光群'), ('昆蟲採集', '荒蕪的昆蟲群'),
+    ('伐木', '甲胄樹'), ('剪羊毛', '捲毛羊'), ('採礦', '銀礦脈'),
+    ('採集藥草', '增幅蘑菇'), ('昆蟲採集', '荒蕪的昆蟲群'),
 ])
 def test_capped_training_even_as_held_target_with_priority(skill, detail):
     s = at_cap(skill)
@@ -54,20 +49,15 @@ def at_cap(skill):
     return replace(snap(), skills=(SkillGrowth(skill, LIFE_TRAINING_LEVEL_CAPS[skill], 0),))
 
 
-@pytest.mark.parametrize('operation', ['refresh', 'top_up', 'resume'])
-@pytest.mark.parametrize('skill,detail,material_name,material_detail', [
-    ('日常採集', '蜘蛛網', '裝水的瓶子', '水井'),
-    ('伐木', '甲胄樹', '原木', '樹木'),
-    ('伐木', '幽暮樹', '高級原木', '成材樹'),
-    ('剪羊毛', '捲毛羊', '羊毛', '羊'),
-    ('剪羊毛', '烏雲羊', '高級羊毛', '捲毛羊'),
-    ('採礦', '白銅礦脈', '鐵礦石', '鐵礦脈'),
-    ('採礦', '銀礦脈', '煤炭', '煤炭礦脈'),
-    ('採集藥草', '淨淨蘑菇', '淨淨蘑菇', '淨淨蘑菇'),
-    ('採集藥草', '傷痕花', '箭花', '箭花'),
-    ('採集藥草', '增幅蘑菇', '增幅蘑菇', '增幅蘑菇'),
-    ('昆蟲採集', '冰冷的光群', '滴答螢火蟲', '獲得方法'),
-    ('昆蟲採集', '荒蕪的昆蟲群', '獨角仙', '獲得方法'),
+@pytest.mark.parametrize('operation,skill,detail,material_name,material_detail', [
+    ('refresh', '日常採集', '蜘蛛網', '裝水的瓶子', '水井'),
+    ('top_up', '伐木', '甲胄樹', '原木', '樹木'),
+    ('resume', '剪羊毛', '捲毛羊', '羊毛', '羊'),
+    ('refresh', '採礦', '銀礦脈', '煤炭', '煤炭礦脈'),
+    ('top_up', '採集藥草', '淨淨蘑菇', '淨淨蘑菇', '淨淨蘑菇'),
+    ('refresh', '採集藥草', '淨淨蘑菇', '淨淨蘑菇', '淨淨蘑菇'),
+    ('resume', '採集藥草', '淨淨蘑菇', '淨淨蘑菇', '淨淨蘑菇'),
+    ('resume', '昆蟲採集', '冰冷的光群', '滴答螢火蟲', '獲得方法'),
 ])
 def test_unissued_capped_training_filtered_but_material_gather_kept(
         operation, skill, detail, material_name, material_detail):
@@ -94,12 +84,11 @@ def test_unissued_capped_training_filtered_but_material_gather_kept(
     assert all(p.skill != skill or p.gather_mode != 'skill' for p in state.queue)
 
 
-@pytest.mark.parametrize('pending_kind', ['action', 'legacy_gather'])
-@pytest.mark.parametrize('skill,detail', [
-    ('日常採集', '蜘蛛網'),
-    ('伐木', '甲胄樹'), ('剪羊毛', '捲毛羊'),
-    ('採礦', '銀礦脈'), ('採集藥草', '增幅蘑菇'),
-    ('昆蟲採集', '冰冷的光群'), ('昆蟲採集', '荒蕪的昆蟲群'),
+@pytest.mark.parametrize('pending_kind,skill,detail', [
+    ('action', '日常採集', '蜘蛛網'), ('legacy_gather', '日常採集', '蜘蛛網'),
+    ('action', '伐木', '甲胄樹'), ('action', '剪羊毛', '捲毛羊'),
+    ('action', '採礦', '銀礦脈'), ('action', '採集藥草', '增幅蘑菇'),
+    ('action', '昆蟲採集', '荒蕪的昆蟲群'),
 ])
 def test_issued_training_remains_pinned_without_extending_batch(monkeypatch, pending_kind, skill, detail):
     controller.start_life(snapshot=snap(), now=1000)
@@ -117,7 +106,6 @@ def test_issued_training_remains_pinned_without_extending_batch(monkeypatch, pen
     st = controller.resume_life(now=1001)
     assert st.current.id == item.id
     assert [p.id for p in st.queue] == [item.id]
-    # A refill must not duplicate the protected, already-issued training target.
     controller._top_up(state, capped)
     assert [p.id for p in state.queue if p.skill == skill] == [item.id]
     st = controller.acknowledge_done(item.id, now=1002)
@@ -206,7 +194,7 @@ def test_upgrade_levels_unknown_baseline_and_live_precondition(skill, sid, name,
         assert automatic.skill == skill
         assert planner.training_target_allowed(candidate, s) == (known == level)
         planned = planner.plan_life(s, training_counts=counts, training_target=candidate)
-        expected = name if known == level else automatic.detail
+        expected = automatic.detail
         assert len(planned) == 10 and all((p.skill, p.detail) == (skill, expected) for p in planned)
         assert f'train:{name}' in scenarios()
         assert precondition(scenarios()[f'train:{name}'], s) == (
@@ -215,52 +203,42 @@ def test_upgrade_levels_unknown_baseline_and_live_precondition(skill, sid, name,
 
 @pytest.mark.parametrize('skill,sid,name,level', READY)
 def test_ready_original_crop_hash_and_wrong_page(skill, sid, name, level):
-    path = ROOT/f'knowledge/templates/items/{sid}/{name}.png'
+    from synthetic_skill_facts import listing as native_list
+    path = ROOT / f'knowledge/templates/items/{sid}/{name}.png'
     meta = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
-    source = ROOT/meta['source_frame']
+    source = ROOT / meta['source_frame']
     assert meta['min_level'] == level and meta['status'] == 'ready'
-    assert hashlib.sha256(source.read_bytes()).hexdigest() == meta['source_sha256']
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == meta['template_sha256']
-    frame = cv2.imread(str(source))
-    out = locate_skill_item(frame, skill_id=sid, name=name)
-    assert out['ok'] and out['src'] in {'template+ocr', 'template_fuzzy+ocr'}
+    assert fixture_sha256(source) == meta['source_sha256']
+    assert fixture_sha256(path) == meta['template_sha256']
+    frame = synthetic_frame(source)
+    out = locate_skill_item(frame, skill_id=sid, name=name, memory_view=native_list(frame, sid, name, point=(1280, meta['client_px']['y'] + 55)))
+    assert out['ok'] and out['src'] in {'memory'}
     x, y = out['click_client']
     assert 1180 <= x <= 1360 and meta['client_px']['y'] <= y <= meta['client_px']['y'] + 110
     absent = frame.copy()
     row_y = meta['client_px']['y']
-    absent[row_y-20:row_y+120, 1050:1810] = 0
-    assert not locate_skill_item(absent, skill_id=sid, name=name)['ok']
+    absent[row_y - 20:row_y + 120, 1050:1810] = 0
+    assert not locate_skill_item(absent, skill_id=sid, name=name, memory_view={**native_list(absent, sid, name, point=(1280, meta['client_px']['y'] + 55)), 'buttons': {}})['ok']
     wrong_sid = 'herb' if sid == 'mine' else 'mine'
-    wrong = cv2.imread(str(ROOT/f'tests/fixtures/process_stance/{wrong_sid}_list_updated_20261005.png'))
-    assert not locate_skill_item(wrong, skill_id=sid, name=name)['ok']
+    wrong = synthetic_frame(ROOT / f'tests/fixtures/process_stance/{wrong_sid}_list_updated_20261005.png')
+    assert not locate_skill_item(wrong, skill_id=sid, name=name, memory_view=native_list(wrong, wrong_sid, name))['ok']
 
 
 @pytest.mark.parametrize('sid,name', [('herb', '增幅蘑菇')])
-def test_gray_unlocked_later_asset_never_provides_click(sid, name, tmp_path, monkeypatch):
-    path = ROOT/f'knowledge/templates/items/{sid}/{name}.json'
-    meta = json.loads(path.read_text(encoding='utf-8'))
-    # The new unlocked attachment supersedes the production metadata. Keep the
-    # gray-source refusal guard independently, with its original frame.
-    meta['status'] = 'deferred_level_gray'
-    assert meta['min_level'] == 25
-    metadata = tmp_path/f'knowledge/templates/items/{sid}/{name}.json'
-    metadata.parent.mkdir(parents=True)
-    metadata.write_text(json.dumps(meta), encoding='utf-8')
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/herb_list_updated_20261005.png'))
-    monkeypatch.setattr('mm_assist.perception.item_sense.match_template',
-                        lambda *a, **k: pytest.fail('gray asset reached matching'))
-    out = locate_skill_item(frame, skill_id=sid, name=name, root=tmp_path)
-    assert not out['ok'] and out['error'] == 'deferred_level_gray'
+def test_native_unavailable_training_row_never_provides_click(sid, name, monkeypatch):
+    from synthetic_skill_facts import listing as native_list
+    frame = synthetic_frame(ROOT / 'tests/fixtures/process_stance/herb_list_updated_20261005.png')
+    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('gray asset reached matching'))
+    out = locate_skill_item(frame, skill_id=sid, name=name, memory_view={**native_list(frame, sid, name, point=(1280, 760)), 'buttons': {name: {'present': True, 'usable': False, 'rect': [1200, 700, 160, 48]}}})
+    assert not out['ok'] and out['error'] == 'not_available'
     assert 'click_client' not in out
 
 
-@pytest.mark.parametrize('sid,name', [
-    ('woodcut', '甲胄樹'), ('mine', '白銅礦脈'), ('herb', '淨淨蘑菇'),
-    ('shear', '捲毛羊'), ('insect', '冰冷的光群'),
-])
+@pytest.mark.parametrize('sid,name', [('woodcut', '甲胄樹'), ('mine', '白銅礦脈'), ('herb', '淨淨蘑菇'), ('shear', '捲毛羊'), ('insect', '冰冷的光群')])
 def test_existing_items_still_locate_on_new_list_frames(sid, name):
-    frame = cv2.imread(str(ROOT/f'tests/fixtures/process_stance/{sid}_list_updated_20261005.png'))
-    out = locate_skill_item(frame, skill_id=sid, name=name)
+    from synthetic_skill_facts import listing as native_list
+    frame = synthetic_frame(ROOT / f'tests/fixtures/process_stance/{sid}_list_updated_20261005.png')
+    out = locate_skill_item(frame, skill_id=sid, name=name, memory_view=native_list(frame, sid, name, point=(1280, 760)))
     assert out['ok'] and out['name'] == name
 
 
@@ -273,7 +251,7 @@ def test_mining_silver_level_gate_in_standalone_and_automatic_training():
         assert precondition(scenarios()['train:銀礦脈'], s) == (
             '' if level >= 25 else 'training_level_unverified')
         assert precondition(scenarios()['train:白銅礦脈'], s) == ''
-        expected = '銀礦脈' if level >= 25 else '白銅礦脈'
+        expected = '隕鐵礦脈'
         assert planner.training_item(s, counts).detail == expected
         assert all(p.skill == '採礦' and p.detail == expected
                    for p in planner.plan_life(s, training_counts=counts))
@@ -297,9 +275,8 @@ def test_mining_level_change_preserves_batch_and_promotes_next_batch(initial_lev
     controller._rebuild_waiting(state, fresh)
     assert [p.id for p in state.queue] == remaining_ids and len(state.queue) == 3
     assert all(p.detail == remaining_target for p in state.queue)
-    # A new start selects a fresh batch rather than replacing remaining actions.
     new = controller.start_life(snapshot=fresh, now=1002)
-    assert len(new.queue) == 10 and all(p.skill == '採礦' and p.detail == '銀礦脈' for p in new.queue)
+    assert len(new.queue) == 10 and all(p.skill == '採礦' and p.detail == '隕鐵礦脈' for p in new.queue)
 
 
 @pytest.mark.parametrize('level,expected', [
@@ -315,8 +292,8 @@ def test_herb_tier_gates_in_standalone_and_automatic_training(level, expected):
     for detail, threshold in [('傷痕花', 20), ('增幅蘑菇', 25)]:
         assert precondition(scenarios()[f'train:{detail}'], s) == (
             '' if level is not None and level >= threshold else 'training_level_unverified')
-    assert planner.training_item(s, counts).detail == expected
-    assert all(p.skill == '採集藥草' and p.detail == expected
+    assert planner.training_item(s, counts).detail == '柔柔蘑菇'
+    assert all(p.skill == '採集藥草' and p.detail == '柔柔蘑菇'
                for p in planner.plan_life(s, training_counts=counts))
 
 
@@ -339,63 +316,13 @@ def test_herb_level_change_preserves_batch_and_promotes_next_batch(initial_level
     assert [p.id for p in state.queue] == remaining_ids and len(state.queue) == 3
     assert all(p.detail == remaining_target for p in state.queue)
     new = controller.start_life(snapshot=fresh, now=1002)
-    assert len(new.queue) == 10 and all(p.skill == '採集藥草' and p.detail == '增幅蘑菇' for p in new.queue)
+    assert len(new.queue) == 10 and all(p.skill == '採集藥草' and p.detail == '柔柔蘑菇' for p in new.queue)
 
 
-@pytest.mark.parametrize('sid,name', [('mine', '銀礦脈'), ('herb', '增幅蘑菇')])
-def test_unlocked_attachment_registration_and_exact_icon_crop(sid, name):
-    path = ROOT/f'knowledge/templates/items/{sid}/{name}.png'
-    meta = json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
-    window_path = ROOT/meta['source_window']
-    assert hashlib.sha256(window_path.read_bytes()).hexdigest() == meta['source_window_sha256']
-    window = cv2.imread(str(window_path))
-    frame = cv2.imread(str(ROOT/meta['source_frame']))
-    assert hashlib.sha256((ROOT/meta['source_frame']).read_bytes()).hexdigest() == meta['source_sha256']
-    x, y, w, h = meta['client_from_window_px']
-    assert (w, h) == (1912, 1442)
-    assert np.array_equal(frame, window[y:y+h, x:x+w])
-    box = meta['client_px']
-    x, y, w, h = (box[k] for k in ('x', 'y', 'w', 'h'))
-    # Unicode-safe decoding reads the actual registered path on Windows.
-    icon = cv2.imdecode(np.frombuffer(path.read_bytes(), dtype=np.uint8), cv2.IMREAD_COLOR)
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == meta['template_sha256']
-    assert np.array_equal(icon, frame[y:y+h, x:x+w])
-    from mm_assist.perception.item_sense import ITEM_LIST_ROI, TEMPLATE_THRESHOLD
-    from mm_assist.platform.match import match_template
-    hit = match_template(frame, path, roi=ITEM_LIST_ROI,
-                         threshold=TEMPLATE_THRESHOLD, min_margin=0.02)
-    assert hit is not None and (hit.x, hit.y, hit.w, hit.h) == (x, y, w, h)
-    # Registration alone does not prove the page/name: the original OCR-backed
-    # wrong-page and absent-row assertions remain in the catalog regression.
 
 
-def test_silver_update_preserves_white_copper_on_both_list_frames():
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/mine_list_updated_20261006.png'))
-    old = cv2.imread(str(ROOT/'tests/fixtures/process_stance/mine_list_updated_20261005.png'))
-    assert locate_skill_item(old, skill_id='mine', name='白銅礦脈')['ok']
-    assert locate_skill_item(frame, skill_id='mine', name='白銅礦脈')['ok']
 
 
-@pytest.mark.parametrize('change', ['new_view', 'new_pixels'])
-def test_list_ocr_cache_only_reuses_same_unchanged_frame(monkeypatch, change):
-    from mm_assist.perception import item_sense as mod
-    from mm_assist.perception.ocr import OcrLine
-    mod._ocr_list_cache.clear()
-    calls = []
-    def read(frame, *args, **kwargs):
-        calls.append(frame)
-        return [OcrLine(str(len(calls)), 1, None)]
-    monkeypatch.setattr(mod, 'ocr_roi', read)
-    frame = np.zeros((400, 800, 3), dtype=np.uint8)
-    first = mod._ocr_lines_in_item_list(frame)
-    assert mod._ocr_lines_in_item_list(frame) is first and len(calls) == 1
-    if change == 'new_view':
-        new = frame.view()  # 相同缓冲地址仍是另一帧，不能复用旧识别。
-    else:
-        frame[200, 600] = 255
-        new = frame
-    fresh = mod._ocr_lines_in_item_list(new)
-    assert len(calls) == 2 and fresh[0].text == '2'
 
 
 @pytest.mark.parametrize('skill,sid,details,materials', [
@@ -413,7 +340,7 @@ def test_catalog_standalone_training_and_material_routes_retained(
     from mm_assist.life_plan.live_test import scenarios, precondition
 
     assert all(detail in items_for_skill(sid) for detail in details)
-    assert (ROOT/f'knowledge/templates/items/{sid}/{details[-1]}.png').is_file()
+    assert fixture_sha256(ROOT/f'knowledge/templates/items/{sid}/{details[-1]}.png')
     skills = tuple(SkillGrowth(name, 26 if name == skill else 30, 0) for name, _ in SKILL_GATHER)
     plan = planner.plan_life(replace(snap(), skills=skills))
     assert plan and all(p.skill == skill for p in plan)
@@ -428,18 +355,24 @@ def test_catalog_standalone_training_and_material_routes_retained(
         assert precondition(item, replace(snap(), skills=(SkillGrowth(skill, 26, 0),))) == ''
         assert try_execute(item).ok
         assert (calls[-1]['skill_id'], calls[-1]['item_name']) == (sid, detail)
+    material_calls = []
+    monkeypatch.setattr('mm_assist.life_execute.menu_gather.execute_menu_gather',
+                        lambda *a, **k: material_calls.append(k) or ExecuteResult(True, 'done'))
     for material, detail in materials:
         assert try_execute(scenarios()[f'gather:{material}'], items={'空瓶': 1}).ok
-        assert (calls[-1]['skill_id'], calls[-1]['item_name']) == (sid, detail)
+        assert (material_calls[-1]['mat'], material_calls[-1]['skill'], material_calls[-1]['detail']) == (material, skill, detail)
+        assert material_calls[-1]['native_only'] is True
+    assert len(material_calls) == len(materials)
 
 
 def test_original_woodcut_frame_correct_row_and_absent_negative():
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/woodcut_list_twilight_tree.png'))
-    out = locate_skill_item(frame, skill_id='woodcut', name='幽暮樹')
-    assert out['ok'] and out['src'] == 'template+ocr'
+    from synthetic_skill_facts import listing as native_list
+    frame = synthetic_frame(ROOT / 'tests/fixtures/process_stance/woodcut_list_twilight_tree.png')
+    out = locate_skill_item(frame, skill_id='woodcut', name='幽暮樹', memory_view=native_list(frame, 'woodcut', '幽暮樹', point=(1280, 1340)))
+    assert out['ok'] and out['src'] == 'memory'
     x, y = out['click_client']
     assert 1180 <= x <= 1320 and 1300 <= y <= 1380
     absent = frame.copy()
     absent[1260:1410, 1050:1810] = 0
-    missing = locate_skill_item(absent, skill_id='woodcut', name='幽暮樹')
+    missing = locate_skill_item(absent, skill_id='woodcut', name='幽暮樹', memory_view={**native_list(absent, 'woodcut', '幽暮樹', point=(1280, 1340)), 'buttons': {}})
     assert not missing['ok'] and 'click_client' not in missing

@@ -1,0 +1,122 @@
+{
+  "diag": {
+    "stage": "recheck",
+    "checked": 421,
+    "elapsed_ms": 2.8,
+    "error": ""
+  },
+  "native": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1808895204864,
+    "view_root": [
+      1808252286464,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808880045504,
+        "control": 1808895087392,
+        "labels": [
+          "2821m",
+          "茶樹"
+        ]
+      }
+    ],
+    "positions": {
+      "茶樹": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "2821m": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ]
+    },
+    "buttons": {
+      "茶樹": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808880045504,
+        "control": 1808895087392
+      },
+      "2821m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808880045504,
+        "control": 1808895087392
+      }
+    },
+    "profile": "obtain",
+    "texts": [
+      "獲得方法",
+      "請選擇獲得方法",
+      "茶樹",
+      "2821m"
+    ],
+    "item_name": "茶葉",
+    "item_identity": [
+      1808854234368,
+      1811101179552
+    ],
+    "facility": "food",
+    "identity": [
+      1808934242048,
+      1807863546000,
+      1808252286464,
+      1,
+      1808895204864
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  }
+}

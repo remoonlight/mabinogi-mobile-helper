@@ -18,24 +18,24 @@ def test_mmlist_count_is_not_version(monkeypatch):
 
 def test_status_queue_follows_work_list_pointer_and_allows_verified_empty(monkeypatch):
     off = {k: int(v, 0) for k, v in fq._cfg()["offsets"].items()}
-    monkeypatch.setattr(fq, "read_u32", lambda *a: 4)
-    monkeypatch.setattr(fq, "iter_key_ptr_pairs", lambda *a: [(0, 10), (1, 20), (2, 30), (4, 40)])
-    lists = {10: [100], 20: [], 30: [], 40: [], 200: [300]}
+    monkeypatch.setattr(fq, "read_u32", lambda *a: 5)
+    monkeypatch.setattr(fq, "iter_key_ptr_pairs", lambda *a: [(0, 10), (1, 20), (2, 30), (4, 40), (5, 50)])
+    lists = {10: [100], 20: [], 30: [], 40: [], 50: [], 200: [300]}
     monkeypatch.setattr(fq, "_read_ptr_list", lambda h, p, o, **k: lists.get(p))
     monkeypatch.setattr(fq, "read_ptr", lambda h, a: 200 if a == 100 + 0x38 else None)
     monkeypatch.setattr(fq, "_work_to_slot", lambda *a: QueueSlot("鋼錠", True))
     assert fq._read_status_queues(None, 1, off)["metal"] == (QueueSlot("鋼錠", True),)
-    lists[200] = []  # 领取后挂接列表为空，不能回退到堆里的旧 WorkStatus。
+    lists[200] = []
     assert fq._read_status_queues(None, 1, off) == fq._empty()
     lists[200] = None
-    assert fq._read_status_queues(None, 1, off) == {}  # 未读懂不等于空队列。
+    assert fq._read_status_queues(None, 1, off) == {}
 
 
 def test_status_queue_preserves_sixth_slot_even_without_capacity(monkeypatch):
     off = {k: int(v, 0) for k, v in fq._cfg()['offsets'].items()}
-    monkeypatch.setattr(fq, 'iter_key_ptr_pairs', lambda *a: [(0, 10), (1, 20), (2, 30), (4, 40)])
+    monkeypatch.setattr(fq, 'iter_key_ptr_pairs', lambda *a: [(0, 10), (1, 20), (2, 30), (4, 40), (5, 50)])
     work_array = 0x20000
-    words = {1 + off['MMDictionary.count']: 4, 100 + off['MMList._size']: 6,
+    words = {1 + off['MMDictionary.count']: 5, 100 + off['MMList._size']: 6,
              work_array + off['Il2CppArray.max_length']: 8}
     works = [0x30000 + i * 0x100 for i in range(6)]
     ptrs = {100 + off['MMList._items']: work_array,
@@ -44,7 +44,7 @@ def test_status_queue_preserves_sixth_slot_even_without_capacity(monkeypatch):
     monkeypatch.setattr(fq, 'read_u32', lambda h, a: words.get(a))
     monkeypatch.setattr(fq, 'read_ptr', lambda h, a: 100 if a == 200 + off['AlteringWorkStatusQueue.workQueue'] else ptrs.get(a))
     monkeypatch.setattr(fq, '_read_ptr_list', lambda h, p, o, **kw:
-                        {10: [200], 20: [], 30: [], 40: []}[p] if p != 100 else read_list(h, p, o, **kw))
+                        {10: [200], 20: [], 30: [], 40: [], 50: []}[p] if p != 100 else read_list(h, p, o, **kw))
     monkeypatch.setattr(fq, '_work_to_slot', lambda h, p, o: QueueSlot('鋼錠', p == works[-1]))
     metal = fq._read_status_queues(None, 1, off)['metal']
     assert len(metal) == 6 and metal[-1].done
@@ -64,7 +64,7 @@ def test_facility_cache_rereads_membership_without_rescanning(monkeypatch):
     def scan(h, k, **kw):
         scans.append(1)
         assert kw["hit_filter"]("_", 1000)
-        kw["hit_filter"]("_", 9000)  # 并行扫描晚到的坏命中不能覆盖好结果。
+        kw["hit_filter"]("_", 9000)
         return [1000]
     monkeypatch.setattr(fq, "scan_klass_objects", scan)
     assert len(fq.read_facility_queues(None, 7)["metal"]) == 1
@@ -133,7 +133,7 @@ def test_region_enumeration_honors_stop_even_before_readable_region(monkeypatch)
         mbi = ctypes.cast(out, ctypes.POINTER(pm.MEMORY_BASIC_INFORMATION)).contents
         mbi.BaseAddress = addr.value or 0
         mbi.RegionSize = 4096
-        mbi.State = 0  # 未提交页不 yield，取消仍须生效。
+        mbi.State = 0
         return size
     monkeypatch.setattr(pm, "kernel32", SimpleNamespace(VirtualQueryEx=query))
     assert list(pm.iter_regions(None, should_stop=lambda: len(calls) >= 3)) == []
@@ -143,7 +143,7 @@ def test_region_enumeration_honors_stop_even_before_readable_region(monkeypatch)
 def test_region_cache_shared_by_same_game_process(monkeypatch):
     from mm_assist.memory import il2cpp as il
     from mm_assist.memory import client_build
-    # Both fake handles belong to the same verified process lifetime.
+
     monkeypatch.setattr(client_build, 'discovery_token', lambda h: (7, 123, 0x10000, 'fixture'))
     monkeypatch.setattr(il, "_REGION_CACHE", {})
     monkeypatch.setattr(il, "_hot_key", lambda h: 7)

@@ -178,12 +178,13 @@ def test_every_material_recipe_and_facility_has_scenario():
     assert "nav:item_info:daily:水井" in cases
     assert "nav:item_info:wood:樹液" in cases
     assert "nav:obtain_method:wood:樹液" in cases
+    assert "nav:obtain_method:daily:蜘蛛網" not in cases
     assert "nav:obtain_method:mine:鐵礦脈" not in cases
     assert "nav:obtain_method:woodcut:樹木" not in cases
     assert "nav:facility_recipe:metal:鋼錠" in cases
 
 
-@pytest.mark.parametrize("pending_after", [False, True])
+@pytest.mark.parametrize("pending_after", [False, True, 'dungeon'])
 def test_navigation_only_never_reads_materials_or_executes_business(monkeypatch, tmp_path, pending_after):
     from contextlib import nullcontext
     from types import SimpleNamespace
@@ -215,7 +216,12 @@ def test_navigation_only_never_reads_materials_or_executes_business(monkeypatch,
     monkeypatch.setattr("mm_assist.jobs.bar.require_state_watch_running", lambda: {})
     monkeypatch.setattr("mm_assist.safety.lease.bounded_test_lease", lambda **k: nullcontext())
     monkeypatch.setattr("mm_assist.platform.capture.grab_client", lambda w: object())
+    drags = []
+    monkeypatch.setattr("mm_assist.safety.input.drag_client", lambda *a, **k: drags.append((a, k)))
     ready = UiWhere("life_grid", 1, 0, None, "direct", stack_ready=True)
+    if pending_after=='dungeon':
+        ready=UiWhere('overlay',1,0,None,'direct',stack_ready=True,
+            stack_names=('DungeonListUIInstance','DungeonListUIState','TutorialTooltipUIState'))
     seq = [ready, ready]
     if pending_after:
         seq.extend([UiWhere("unknown", None, None, None, "direct_pending"), ready, ready])
@@ -229,8 +235,13 @@ def test_navigation_only_never_reads_materials_or_executes_business(monkeypatch,
     )
     monkeypatch.setattr("mm_assist.life_plan.snapshot.take_snapshot", lambda **k: pytest.fail("navigation must not read materials"))
     monkeypatch.setattr("mm_assist.life_plan.execute.try_execute", lambda *a, **k: pytest.fail("navigation must not run business"))
-    assert lt.run_scenario(None, SimpleNamespace(hwnd=1), "nav:life_grid")["status"] == "passed"
+    scenario='nav:dungeon_list' if pending_after=='dungeon' else 'nav:life_grid'
+    report=lt.run_scenario(None, SimpleNamespace(hwnd=1), scenario)
+    assert report['status']=='passed'
+    assert report['navigation_after']['node']==('dungeon_list' if pending_after=='dungeon' else 'life_grid')
     assert callable(seen.get("drag_fn"))
+    seen['drag_fn'](10, 20, 10, 5)
+    assert drags == [((SimpleNamespace(hwnd=1), 10, 20, 10, 5), {'end_hold_s': 0.4})]
 
 
 def test_no_material_and_empty_claim_are_blocked():

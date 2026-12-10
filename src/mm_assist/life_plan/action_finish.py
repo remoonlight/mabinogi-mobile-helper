@@ -50,7 +50,6 @@ def read_completion_stp() -> StpSample:
                      and 0 <= time.time() - stamp <= DEFAULT_MAX_AGE_S)
             return StpSample(value if fresh else None, stamp, os.getpid(), fresh, generation)
         except Exception:
-            # A bound source is authoritative, including unknown/closed/error.
             return StpSample(None, 0, os.getpid(), False)
     from mm_assist.perception.state_ui import read_state_ui
     view = read_state_ui()

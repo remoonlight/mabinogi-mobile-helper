@@ -43,6 +43,9 @@ def test_one_esc_waits_two_seconds_then_new_frame(monkeypatch):
 @pytest.mark.parametrize('observation', [where('unknown'), where(ready=False),
     where(sampled=1), where(names=('ToyDimLayerUIInstance',)), where(stp=1)])
 def test_unready_unknown_blocked_busy_refuse_esc(observation):
+    observation=where(observation.node,ready=observation.stack_ready,
+        sampled=1 if observation.stack_sampled_ts==1 else time.time(),
+        names=observation.stack_names,stp=observation.stp)
     result = recover_once('need_verify', grab=lambda: object(), resolve=lambda _: observation,
         press_esc=lambda: pytest.fail('unsafe Esc'), sleep_fn=lambda _: None)
     assert not result['ok']
@@ -107,7 +110,6 @@ def test_manual_recovery_uses_two_attempts_and_exits_thread(monkeypatch, mode):
     from mm_assist.life_plan.types import LifeSnapshot
     controller.reset_controller_for_tests()
     monkeypatch.setattr(bar_ui, '_PUMP', None)
-    monkeypatch.setattr(bar_ui, 'repair_busy', lambda: False)
     monkeypatch.setattr(bar_ui, '_resolve_life_win', lambda *a: SimpleNamespace(hwnd=7))
     events = []
     hints = []
@@ -124,7 +126,6 @@ def test_manual_recovery_uses_two_attempts_and_exits_thread(monkeypatch, mode):
             raise RuntimeError('click_focus_lost')
         return {'ok': mode == 'success'}
     monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once', recover)
-    # This test exercises the real cancel flag for the manual worker.
     from mm_assist import tool_repair
     monkeypatch.setattr(tool_repair, 'op_cancelled', tool_repair._OP_CANCEL.is_set)
     assert bar_ui.start_escape_recovery(None, None, hints.append)

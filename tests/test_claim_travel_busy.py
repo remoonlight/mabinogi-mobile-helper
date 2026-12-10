@@ -1,10 +1,10 @@
-"""A short idle during travel is not an arrival or a failed claim."""
+from native_geometry import synthetic_frame
 import copy
 from types import SimpleNamespace
 
-import cv2
 import pytest
 
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.config import ROOT
 from mm_assist.life_execute import medicine_process as process, ui_act
 from mm_assist.life_plan import bar_ui, controller
@@ -22,15 +22,18 @@ def travel(monkeypatch):
     bar_ui.reset_recovery_for_tests()
     gates.reset_stage_gates_for_tests()
     away = select_facility_view(sample()['render'], 0)
-    image = cv2.imread(str(ROOT/'tests/fixtures/facility_memory/travel_pending_20261021.png'))
-    state = dict(travel=False, idle_seen=False, reads=0, clock=1000., moving=1)
+    image = synthetic_frame(ROOT/'tests/fixtures/facility_memory/travel_pending_20261021.png')
+    state = dict(travel=False, arrived=False, idle_since=None, reads=0, clock=1000., moving=1)
     clicks = []
     def stp():
         if not state['travel']:return 0
         state['reads'] += 1
         if state['reads'] == 1:return 1
-        if state['reads'] == 2:
-            state['idle_seen'] = True
+        if not state['arrived']:
+            if state['idle_since'] is None:
+                state['idle_since'] = state['clock']
+            if state['clock'] - state['idle_since'] >= 2.0:
+                state['arrived'] = True
             return 0
         return state['moving']
     def click(*xy):
@@ -47,12 +50,14 @@ def travel(monkeypatch):
     monkeypatch.setattr(ui_act, 'confirm_go_facility_popup', lambda *a, **kw:None)
     monkeypatch.setattr('mm_assist.life_plan.anomalies.cache_fail_shot',lambda *a, **kw:'offline-fixture')
     def run():
-        return process._run_process(None, facility='metal', recipe='', mode='claim', items={},
+        result = process._run_process(None, facility='metal', recipe='', mode='claim', items={},
             do_click=click, read_items=None,
-            grab=lambda:(state.get('arrival_image',image) if state['idle_seen'] else image).copy(), on_progress=None,
+            grab=lambda:(state.get('arrival_image',image) if state['arrived'] else image).copy(), on_progress=None,
             root=None, sleep_fn=lambda n:state.__setitem__('clock',state['clock']+n),
             read_stp=stp, defer_completion=True,
-            memory_reader=lambda:None if state['idle_seen'] else copy.deepcopy(away))
+            memory_reader=lambda:None if state['arrived'] else copy.deepcopy(away))
+        assert state['arrived']
+        return result
     yield state, clicks, run
     controller.reset_controller_for_tests()
     bar_ui.reset_pump_settle()
@@ -64,7 +69,7 @@ def test_renewed_movement_after_idle_candidate_is_readonly_wait(travel):
     state, clicks, run = travel
     result = run()
     assert result.status == 'stp_busy' and not result.ok and not result.action_issued
-    assert clicks == [(223,305)] and state['clock'] <= 1002.5
+    assert clicks == [(223,305)] and state['clock'] <= 1004.5
 
 
 @pytest.mark.parametrize('value', [0, None])
@@ -76,8 +81,13 @@ def test_unknown_or_idle_is_not_used_as_busy_permission(travel, value):
     assert clicks == [(223,305)]
 
 
-@pytest.mark.parametrize('value', [0, None])
-@pytest.mark.parametrize('stack', ['ready_hud', 'not_ready', 'unknown_cover'])
+@pytest.mark.parametrize('value,stack', [
+    pytest.param(0, 'ready_hud', id='ready_hud-0'),
+    pytest.param(0, 'not_ready', id='not_ready-0'),
+    pytest.param(None, 'not_ready', id='not_ready-None'),
+    pytest.param(0, 'unknown_cover', id='unknown_cover-0'),
+    pytest.param(None, 'unknown_cover', id='unknown_cover-None'),
+])
 def test_real_loading_title_after_travel_waits_without_claim_or_repeating_go(travel, monkeypatch, value, stack):
     import time
     import numpy as np
@@ -85,8 +95,7 @@ def test_real_loading_title_after_travel_waits_without_claim_or_repeating_go(tra
     from mm_assist.memory.readers.ui_stack import UiStackSnap
 
     state, clicks, run = travel
-    image = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/life_faults_20261024/loading_to_dugald_claim.png',
-                                    dtype=np.uint8), 1)
+    image = synthetic_frame(ROOT/'tests/fixtures/life_faults_20261024/loading_to_dugald_claim.png')
     assert image is not None
     names = ['HudUIStepState', 'TutorialTooltipUIState']
     if stack == 'unknown_cover': names.append('UnknownPopup')
@@ -100,7 +109,7 @@ def test_real_loading_title_after_travel_waits_without_claim_or_repeating_go(tra
     result = run()
     expected = 'input_layer_wait' if stack == 'ready_hud' else 'facility_memory_pending'
     assert result.status == expected and not result.ok and not result.action_issued
-    assert clicks == [(223,305)] and state['clock'] <= 1002.5
+    assert clicks == [(223,305)] and state['clock'] <= 1004.5
 
 
 @pytest.mark.parametrize('value,fresh,expected', [(1,True,True),(1,False,False),
@@ -148,14 +157,14 @@ def test_claim_loading_wait_returns_to_real_page_gate_without_reexecuting_travel
     from mm_assist.life_execute import ui_logic
     from mm_assist.memory.readers.ui_stack import UiStackSnap
     state, clicks, run = travel
-    image = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/life_faults_20261024/loading_to_dugald_claim.png',
-                                    dtype=np.uint8), 1)
+    image = synthetic_frame(ROOT/'tests/fixtures/life_faults_20261024/loading_to_dugald_claim.png')
     state.update(arrival_image=image, moving=0)
     reader = SimpleNamespace(read=lambda **_: UiStackSnap(ready=True,
         names=['HudUIStepState', 'TutorialTooltipUIState'], sampled_ts=time.time()))
     native_resolve = ui_logic.resolve_navigation
     monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda frame: native_resolve(frame, reader=reader))
     monkeypatch.setattr('mm_assist.platform.capture.grab_client', lambda _: image)
+    monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client', lambda _: ClientGeometry(image.shape[:2]))
     item = PlanItem('p1','claim','领取 金屬',facility='metal')
     monkeypatch.setattr(controller,'plan_life',lambda *a, **kw:[item])
     controller.start_life(snapshot=LifeSnapshot(ok=True),now=1000,pause_on_failure=True)

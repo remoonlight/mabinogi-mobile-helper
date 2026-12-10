@@ -6,13 +6,16 @@ import logging
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, get_args
 
 from mm_assist.config import load_config
 from mm_assist.safety.lease import assert_protocol_ready
 
+TransitionAction = Literal['run', 'report', 'promote']
+
 ALLOWED_CMDS = (
     "doctor",
+    "memory-audit",
     "watch",
     "spawn-hidden",
     "capture",
@@ -65,7 +68,7 @@ def cmd_doctor(cfg, *, as_json: bool = False) -> int:
         "read_only_only": bool(getattr(cfg, "read_only_only", True)),
         "knowledge_scene": SCENE_JSON.is_file(),
         "knowledge_frame": FRAME_JSON.is_file(),
-        "rule": (ROOT / ".cursor/rules/10-live-test.mdc").is_file(),
+        "protocol_source": "code_contract",
     }
     try:
         assert_protocol_ready()
@@ -205,79 +208,6 @@ def cmd_validate_transition(args) -> int:
     return 0 if out.get("ok") else 1
 
 
-def cmd_capture_hud_entry(args) -> int:
-    from mm_assist.jobs.hud_entries import open_hud_entry_frame
-
-    entry = str(args.entry or "").strip()
-    role = str(args.role or "").strip()
-    if not entry:
-        print("capture hud-entry 须 --entry", file=sys.stderr)
-        return 2
-    if role not in {"source", "target"}:
-        print("capture hud-entry 须 --role source|target", file=sys.stderr)
-        return 2
-    job = open_hud_entry_frame(
-        entry,
-        role,
-        capture_id=args.pair_id,
-        extra_args=(
-            {"entry_queue": [p.strip() for p in str(args.queue).split(",") if p.strip()]}
-            if str(getattr(args, "queue", "") or "").strip()
-            else None
-        ),
-    )  # type: ignore[arg-type]
-    print(json.dumps(job, ensure_ascii=False, indent=2))
-    return 0
-
-
-def cmd_capture_menu_button(cfg) -> int:
-    from mm_assist.jobs.menu_buttons import run_menu_button_capture
-
-    try:
-        out = run_menu_button_capture(cfg, interactive=True)
-    except Exception as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    print(json.dumps(out, ensure_ascii=False, indent=2))
-    return 0
-
-
-def cmd_capture_ui_button(cfg, args) -> int:
-    from mm_assist.jobs.menu_buttons import run_page_button_capture
-
-    ids = [p.strip() for p in str(getattr(args, "queue", "") or "").split(",") if p.strip()]
-    try:
-        out = run_page_button_capture(cfg, interactive=True, ids=ids or None)
-    except Exception as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    print(json.dumps(out, ensure_ascii=False, indent=2))
-    return 0
-
-
-def cmd_validate_hud_entry(args) -> int:
-    from mm_assist.jobs.hud_entries import (
-        format_validate_hud_entry_report,
-        validate_hud_entry,
-    )
-
-    entry = str(args.entry or "").strip()
-    if not entry or not args.source:
-        print("validate hud-entry 须 --entry --source", file=sys.stderr)
-        return 2
-    out = validate_hud_entry(
-        entry,
-        source_path=Path(args.source),
-        target_path=Path(args.target) if args.target else None,
-    )
-    if args.json:
-        print(json.dumps(out, ensure_ascii=False, indent=2))
-    else:
-        print(format_validate_hud_entry_report(out), end="")
-    assess = out.get("assess") if isinstance(out.get("assess"), dict) else {}
-    return 0 if out.get("ok") and assess.get("click_accept_ok") is True else 1
-
-
 def cmd_validate_pair(args) -> int:
     from mm_assist.jobs.pairs import format_validate_pair_report, validate_sample_pair
 
@@ -292,120 +222,6 @@ def cmd_validate_pair(args) -> int:
     else:
         print(format_validate_pair_report(out), end="")
     return 0 if out.get("ok") else 1
-
-
-def cmd_benchmark_perception(cfg, args) -> int:
-    mode = str(getattr(args, "mode", "") or "offline")
-    out_dir = Path(args.out) if getattr(args, "out", None) else None
-    if mode in {"items", "items-live", "items-batch"}:
-        if mode == "items-live":
-            from mm_assist.benchmarks.item_sense_bench import (
-                format_report,
-                run_live_full_catalog_probe,
-            )
-            from mm_assist.jobs.bar import require_state_watch_running
-            from mm_assist.platform.window import bring_to_foreground, find_window, is_foreground
-
-            require_state_watch_running()
-            win = _require_window(cfg)
-            bring_to_foreground(int(win.hwnd), force=True)
-            if not is_foreground(int(win.hwnd)):
-                print("FAIL: 游戏窗口未前台", file=sys.stderr)
-                return 1
-            skill_arg = str(getattr(args, "skill", "") or "all").strip()
-            skills = None
-            if skill_arg and skill_arg.lower() != "all":
-                skills = tuple(s.strip() for s in skill_arg.split(",") if s.strip())
-            out = run_live_full_catalog_probe(
-                win,
-                method=str(getattr(args, "method", "") or "sendinput"),
-                skills=skills,
-                scroll=not bool(getattr(args, "no_scroll", False)),
-            )
-            print(format_report(out), end="")
-            if args.json:
-                print(json.dumps(out, ensure_ascii=False, indent=2))
-            return 0 if out.get("ok") else 1
-
-        from mm_assist.benchmarks.item_sense_bench import format_report, run_offline_benchmark
-
-        out = run_offline_benchmark(
-            frame_path=getattr(args, "frame", None),
-            skill_id=str(getattr(args, "skill", "") or "woodcut"),
-            item_name=str(getattr(args, "item", "") or "樹木"),
-            out_dir=out_dir,
-            batch=mode == "items-batch",
-        )
-        print(format_report(out), end="")
-        if args.json:
-            print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0 if out.get("ok") else 1
-
-    if mode in {"process-live", "process-auto", "process-walk"}:
-        from mm_assist.benchmarks.process_sense_bench import (
-            format_auto_report,
-            format_report as format_process_report,
-            run_auto_nav_and_crop,
-            run_live_facility_probe,
-        )
-        from mm_assist.jobs.bar import require_state_watch_running
-        from mm_assist.platform.window import bring_to_foreground, is_foreground
-
-        require_state_watch_running()
-        win = _require_window(cfg)
-        if mode in {"process-auto", "process-walk"}:
-            bring_to_foreground(int(win.hwnd), force=True)
-            if not is_foreground(int(win.hwnd)):
-                print("FAIL: 游戏窗口未前台", file=sys.stderr)
-                return 1
-            out = run_auto_nav_and_crop(
-                cfg,
-                win,
-                method=str(getattr(args, "method", "") or "sendinput"),
-                walk_to_facility=mode == "process-walk",
-            )
-            print(format_auto_report(out), end="")
-        else:
-            out = run_live_facility_probe(cfg, win)
-            print(format_process_report(out), end="")
-        if args.json:
-            print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0 if out.get("ok") else 1
-
-    if mode == "pages-offline":
-        from mm_assist.benchmarks.pages_offline import format_pages_table, run_pages_offline
-
-        out = run_pages_offline(
-            warmup=int(getattr(args, "warmup", 0) or 0),
-            repeats=int(getattr(args, "repeats", 1) or 1),
-            out_dir=out_dir,
-        )
-        print(format_pages_table(out), end="")
-        if args.json:
-            print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0 if out.get("ok") else 1
-
-    from mm_assist.benchmarks.ui import (
-        format_capture_rank_table,
-        format_ocr_rank_table,
-        run_live_capture_benchmark,
-        run_offline_benchmark,
-    )
-
-    if mode == "capture":
-        win = _require_window(cfg)
-        out = run_live_capture_benchmark(win, out_dir=out_dir)
-        print(format_capture_rank_table(out), end="")
-    else:
-        out = run_offline_benchmark(
-            warmup=int(getattr(args, "warmup", 1) or 1),
-            repeats=int(getattr(args, "repeats", 3) or 3),
-            out_dir=out_dir,
-        )
-        print(format_ocr_rank_table(out), end="")
-    if args.json:
-        print(json.dumps(out, ensure_ascii=False, indent=2))
-    return 0
 
 
 def cmd_benchmark_memory(cfg, args) -> int:
@@ -474,76 +290,65 @@ def cmd_transition_accept(args) -> int:
                 from mm_assist.platform.capture import grab_client
                 from mm_assist.platform.window import find_window
 
-                last: dict[str, Any] = {}
-                rc = 0
-                live = bool(getattr(args, "live", False))
-                dry = bool(getattr(args, "dry_run", False))
-                method = str(getattr(args, "method", "") or "sendinput")
-                suite = str(getattr(args, "suite", "") or "gather_plus_menu")
-                for i, sk in enumerate(sorted(ALLOWED_SKILLS)):
-                    if live and not dry and i > 0:
-                        require_state_watch_running()
-                        cfg = load_config()
-                        win = find_window(cfg.window.title_substr)
-                        if win is not None:
-                            graph = load_ui_transition_graph()
-                            manifest = load_manifest()
-                            recover_to_main_hud(
-                                win,
-                                graph=graph,
-                                manifest=manifest,
-                                method=method,
-                                root=None,
-                                run_one_click=run_one_click,
-                                grab_client=grab_client,
-                                read_state_ui=read_state_ui,
-                                skill=sk,
-                            )
-                    out = run_suite(
-                        suite=suite,
-                        skill=sk,
-                        method=method,
-                        dry_run=dry,
-                        live=live,
-                    )
-                    last = out
-                    if out.get("dry_run"):
-                        print(format_dry_run(out), end="")
-                    else:
-                        print(
-                            json.dumps(
-                                {
-                                    k: out[k]
-                                    for k in (
-                                        "run_id",
-                                        "skill",
-                                        "pair_ok_count",
-                                        "total",
-                                        "stopped_on",
-                                        "enough",
-                                        "report",
-                                    )
-                                    if k in out
-                                },
-                                ensure_ascii=False,
-                                indent=2,
-                            )
+            last: dict[str, Any] = {}
+            rc = 0
+            live = bool(getattr(args, "live", False))
+            dry = bool(getattr(args, "dry_run", False))
+            method = str(getattr(args, "method", "") or "sendinput")
+            suite = str(getattr(args, "suite", "") or "gather_plus_menu")
+            skills = sorted(ALLOWED_SKILLS) if all_skills else [getattr(args, "skill", None)]
+            for i, sk in enumerate(skills):
+                if live and not dry and i > 0:
+                    require_state_watch_running()
+                    cfg = load_config()
+                    win = find_window(cfg.window.title_substr)
+                    if win is not None:
+                        graph = load_ui_transition_graph()
+                        manifest = load_manifest()
+                        recover_to_main_hud(
+                            win,
+                            graph=graph,
+                            manifest=manifest,
+                            method=method,
+                            root=None,
+                            run_one_click=run_one_click,
+                            grab_client=grab_client,
+                            read_state_ui=read_state_ui,
+                            skill=sk,
                         )
-                    if out.get("stopped_on"):
-                        rc = 1
-                return rc if not last.get("dry_run") else 0
-            out = run_suite(
-                suite=str(getattr(args, "suite", "") or "gather_plus_menu"),
-                skill=getattr(args, "skill", None),
-                method=str(getattr(args, "method", "") or "sendinput"),
-                dry_run=bool(getattr(args, "dry_run", False)),
-                live=bool(getattr(args, "live", False)),
-            )
-            if out.get("dry_run"):
-                print(format_dry_run(out), end="")
-            else:
-                print(json.dumps({k: out[k] for k in ("run_id", "pair_ok_count", "total", "stopped_on", "enough", "report") if k in out}, ensure_ascii=False, indent=2))
-            return 0 if out.get("dry_run") or not out.get("stopped_on") else 1
+                out = run_suite(
+                    suite=suite,
+                    skill=sk,
+                    method=method,
+                    dry_run=dry,
+                    live=live,
+                )
+                last = out
+                if out.get("dry_run"):
+                    print(format_dry_run(out), end="")
+                else:
+                    print(
+                        json.dumps(
+                            {
+                                k: out[k]
+                                for k in (
+                                    "run_id",
+                                    "skill",
+                                    "pair_ok_count",
+                                    "total",
+                                    "stopped_on",
+                                    "enough",
+                                    "report",
+                                )
+                                if k in out and (all_skills or k != "skill")
+                            },
+                            ensure_ascii=False,
+                            indent=2,
+                        )
+                    )
+                if out.get("stopped_on"):
+                    rc = 1
+            return rc if not last.get("dry_run") else 0
         if action == "report":
             run_id = str(getattr(args, "run_id", "") or "").strip()
             if not run_id:
@@ -581,7 +386,7 @@ def cmd_transition_accept(args) -> int:
     except TransitionAcceptError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    print("transition-accept 须 run|report|promote|ui", file=sys.stderr)
+    print("transition-accept 须 " + '|'.join(get_args(TransitionAction)), file=sys.stderr)
     return 2
 
 
@@ -609,7 +414,7 @@ def cmd_spawn_hidden(args) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mm_assist")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -633,51 +438,33 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("spawn-hidden")
 
     p_cap = sub.add_parser("capture")
-    p_cap.add_argument("kind", choices=["pair", "transition", "hud-entry", "menu-button", "ui-button"])
+    p_cap.add_argument("kind", choices=["pair", "transition"])
     p_cap.add_argument("--pair-id", dest="pair_id", default=None)
     p_cap.add_argument("--role", default="")
     p_cap.add_argument("--kind-pair", dest="pair_kind", default="craft")
     p_cap.add_argument("--edge", default="")
-    p_cap.add_argument("--entry", default="")
-    p_cap.add_argument(
-        "--queue",
-        default="",
-        help="ui-button 队列：items / process / gather-anchor / craft-tabs / facility-titles，或逗号分隔 id",
-    )
 
     p_val = sub.add_parser("validate")
-    p_val.add_argument("kind", choices=["pair", "transition", "hud-entry"])
+    p_val.add_argument("kind", choices=["pair", "transition"])
     p_val.add_argument("--json", action="store_true")
     p_val.add_argument("--kind-pair", dest="pair_kind", default="craft")
     p_val.add_argument("--pair-id", dest="pair_id", default=None)
     p_val.add_argument("--closed", default=None)
     p_val.add_argument("--open", default=None)
     p_val.add_argument("--edge", default="")
-    p_val.add_argument("--entry", default="")
     p_val.add_argument("--source", default=None)
     p_val.add_argument("--target", default=None)
 
     p_bench = sub.add_parser("benchmark")
-    p_bench.add_argument("kind", choices=["memory", "perception"])
+    p_bench.add_argument("kind", choices=["memory"])
     p_bench.add_argument("--json", action="store_true")
-    p_bench.add_argument(
-        "--mode",
-        default="offline",
-        help="offline / pages-offline / capture / items / items-live / items-batch / process-live / process-auto / process-walk",
-    )
-    p_bench.add_argument("--frame", default=None, help="items/items-batch 模式：详情页基准帧路径")
-    p_bench.add_argument("--skill", default="woodcut", help="items 模式：技能 id；items-live 可用 all 或逗号分隔")
-    p_bench.add_argument("--item", default="樹木", help="items 模式：详情物名")
-    p_bench.add_argument("--method", default="sendinput", help="items-live 输入方法")
-    p_bench.add_argument("--no-scroll", dest="no_scroll", action="store_true", help="items-live 禁用列表滚动")
     p_bench.add_argument("--warmup", type=int, default=1)
     p_bench.add_argument("--repeats", type=int, default=3)
-    p_bench.add_argument("--out", default=None)
 
     sub.add_parser("mouse-unlock")
 
     p_ta = sub.add_parser("transition-accept")
-    p_ta.add_argument("action", choices=["run", "report", "promote"])
+    p_ta.add_argument("action", choices=get_args(TransitionAction))
     p_ta.add_argument("--suite", default="gather_plus_menu")
     p_ta.add_argument("--skill", default="woodcut")
     p_ta.add_argument("--all-skills", dest="all_skills", action="store_true")
@@ -688,7 +475,14 @@ def main(argv: list[str] | None = None) -> int:
     p_ta.add_argument("--edge", default="")
     p_ta.add_argument("--i-confirmed", action="store_true")
 
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args, rest = parser.parse_known_args(argv)
+    if args.cmd in {"benchmark", "capture", "validate"} and rest:
+        parser.error("unrecognized arguments: " + " ".join(rest))
     if rest and rest[0] == "--":
         rest = rest[1:]
     args.argv = rest
@@ -721,24 +515,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.kind == "pair":
             args.kind = getattr(args, "pair_kind", "craft")
             return cmd_capture_pair(args)
-        if args.kind == "transition":
-            return cmd_capture_transition(args)
-        if args.kind == "menu-button":
-            return cmd_capture_menu_button(cfg)
-        if args.kind == "ui-button":
-            return cmd_capture_ui_button(cfg, args)
-        return cmd_capture_hud_entry(args)
+        return cmd_capture_transition(args)
     if args.cmd == "validate":
         if args.kind == "pair":
             args.kind = getattr(args, "pair_kind", "craft")
             return cmd_validate_pair(args)
-        if args.kind == "transition":
-            return cmd_validate_transition(args)
-        return cmd_validate_hud_entry(args)
+        return cmd_validate_transition(args)
     if args.cmd == "benchmark":
-        if args.kind == "memory":
-            return cmd_benchmark_memory(cfg, args)
-        return cmd_benchmark_perception(cfg, args)
+        return cmd_benchmark_memory(cfg, args)
     if args.cmd == "mouse-unlock":
         return cmd_mouse_unlock(cfg)
     if args.cmd == "transition-accept":

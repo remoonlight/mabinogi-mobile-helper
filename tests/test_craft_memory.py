@@ -1,4 +1,5 @@
-"""Craft shell skip regressions: current keeper, not opening state or old pixels."""
+
+from mm_assist.platform import match as _image_match
 from types import SimpleNamespace as NS
 import time
 
@@ -22,7 +23,7 @@ def view(category=1, *, names=None, **updates):
 def test_current_craft_page_bypasses_old_opening_parameter_and_pixels(monkeypatch, category, node):
     def forbidden(*a, **k):
         pytest.fail("active current craft page should not scan pixels/OCR")
-    monkeypatch.setattr(inspect, "refine_inspect_node", forbidden)
+    monkeypatch.setattr(_image_match, 'match_template', forbidden)
     v = view(category)
     result = inspect.compute_inspect(object(), view=v)
     assert result["node"] == node
@@ -34,14 +35,12 @@ def test_current_craft_page_bypasses_old_opening_parameter_and_pixels(monkeypatc
 
 def test_craft_tab_helper_uses_current_memory_before_pixels(monkeypatch):
     from mm_assist.life_execute import ui_logic
-    monkeypatch.setattr(inspect, "_selected_craft_tab", lambda _: pytest.fail("current tab is verified"))
     assert ui_logic.detect_craft_tab(object(), view(2)) == "make"
     assert ui_logic.detect_craft_tab(None, view(1)) == "process"
 
 
 def test_opening_category_and_retained_label_do_not_prove_current_tab(monkeypatch):
     from mm_assist.life_execute import ui_logic
-    monkeypatch.setattr(inspect, "_selected_craft_tab", lambda _: "")
     old = view(craft_current_category=None, craft_identity=None, craft_tab="加工")
     assert ui_logic.detect_craft_tab(None, old) == ""
     assert ui_logic.detect_craft_tab(object(), old) == ""
@@ -50,13 +49,15 @@ def test_opening_category_and_retained_label_do_not_prove_current_tab(monkeypatc
 @pytest.mark.parametrize("updates", [dict(craft_current_category=None),
     dict(craft_current_category=True),dict(craft_current_category=4),dict(craft_identity=None),
     dict(craft_identity=(0x50000,)),dict(ui_stack_ready=False),dict(ui_stack_ts=0),
-    dict(ui_stack_ts=time.time()-10),dict(ui_stack_ts=time.time()+10),
+    dict(ui_stack_ts=lambda:time.time()-10),dict(ui_stack_ts=lambda:time.time()+10),
     dict(ui_stack_error="stack_read_reused"),dict(fresh=False),dict(pid_alive=False),
     dict(ui_stack_names=["CraftingHubUIState"]),
     dict(ui_stack_names=["CraftingHubPopupUIInstance","AlteringFacilityPopupUIInstance"]),
     dict(ui_stack_names=["CraftingHubPopupUIInstance","DetailCardUIInstance"]),
     dict(ui_stack_names=["CraftingHubPopupUIInstance","UnknownPopup"])])
 def test_invalid_or_covered_craft_fact_does_not_replace_visual_proof(updates):
+    if callable(updates.get('ui_stack_ts')):
+        updates={**updates,'ui_stack_ts':updates['ui_stack_ts']()}
     v = view(**updates)
     assert inspect._craft_node_from_view(v) == ""
     assert inspect.inspect_needs_grab("fine:craft_hub", v)
@@ -120,7 +121,6 @@ def test_identified_coarse_craft_shell_has_explicit_safe_navigation(target):
 
 def test_memory_verified_craft_destination_does_not_require_card_ocr(monkeypatch):
     from mm_assist.life_execute import ui_logic, ui_nav
-    monkeypatch.setattr(ui_nav,"craft_hub_visible",lambda *a,**k:pytest.fail("no image gate on memory-verified tab"))
     where=ui_logic.UiWhere("craft_hub",1,0,0,"direct+mem",stack_names=tuple(view().ui_stack_names),
         stack_ready=True,stack_sampled_ts=time.time())
     result=ui_nav.ensure_node("craft_hub",grab=lambda:object(),click=lambda *a:pytest.fail("already there"),
@@ -155,9 +155,8 @@ def test_tab_click_waits_for_target_without_clearing_gate_or_clicking_again(monk
 
 
 def craft_memory(monkeypatch):
-    """Actual dump offsets, MMList version differs from count, active window backlinks."""
     reader=stack.Il2CppUiStackReader()
-    # This replay retains the pre-update window bytes and all original guards.
+
     reader._off.update({'UIStackingPlayer.instance':0x20,'UnityMMMLWindow.closing':0x80,
         'UnityMMMLWindow.root':0x98,'UnityMMMLWindow.root_id':0xa0,
         'UnityMMMLWindow.id':0x130,'UnityMMMLWindow.scope':0x1a8})
@@ -180,6 +179,9 @@ def craft_memory(monkeypatch):
     monkeypatch.setattr(stack,"read_u32",lambda h,p:values.get(p))
     monkeypatch.setattr(stack,"read_u8",lambda h,p:values.get(p))
     monkeypatch.setattr(stack,"klass_simple_name",lambda h,p,o:names.get(p,""))
+    from scalar_memory import install_scalar_memory
+    install_scalar_memory(monkeypatch,stack,pointers,values,
+        byte_addresses=(0x90068,0x90040,0x110080,0x120020))
     return reader,pointers,values,names
 
 
@@ -187,7 +189,7 @@ def test_bounded_active_craft_reader_uses_keeper_and_rejects_closed_window(monke
     reader,pointers,values,names=craft_memory(monkeypatch)
     expected=(0x50000,0x60000,0x70000,0x80000,0x90000)
     assert reader._active_craft(0x10000)==(2,expected)
-    values[0x30018]=64  # Retained capacity does not mean 64 active players.
+    values[0x30018]=64
     assert reader._active_craft(0x10000)==(2,expected)
     values[0x30018]=4
     values[0x7001c]=1

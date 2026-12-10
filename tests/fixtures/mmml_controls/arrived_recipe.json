@@ -1,0 +1,2420 @@
+{
+  "at": 1796485261.7559836,
+  "fact": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 2302351063040,
+    "view_root": [
+      2302682998176,
+      1
+    ],
+    "positions": {
+      "奇幻生活全方位會員加工時間縮短50%": [
+        1186.0556640625,
+        527.984375,
+        361.943359375,
+        36.0
+      ],
+      "23": [
+        902.9990234375,
+        628.984375,
+        104.0,
+        104.0
+      ],
+      "4": [
+        967.9990234375,
+        1088.0,
+        552.0,
+        80.0
+      ],
+      "加工": [
+        967.9990234375,
+        1088.0,
+        552.0,
+        80.0
+      ]
+    },
+    "buttons": {
+      "奇幻生活全方位會員加工時間縮短50%": {
+        "present": true,
+        "usable": false,
+        "rect": [
+          1186.0556640625,
+          527.984375,
+          361.943359375,
+          36.0
+        ],
+        "element": 2302651877568,
+        "control": 2302374549856
+      },
+      "4": {
+        "present": true,
+        "usable": false,
+        "rect": [
+          967.9990234375,
+          1088.0,
+          552.0,
+          80.0
+        ],
+        "element": 2302651875648,
+        "control": 2302374684064
+      },
+      "加工": {
+        "present": true,
+        "usable": false,
+        "rect": [
+          967.9990234375,
+          1088.0,
+          552.0,
+          80.0
+        ],
+        "element": 2302651875648,
+        "control": 2302374684064
+      }
+    },
+    "render": {
+      "window": 2302351063040,
+      "window_class": "UnityMMMLWindow",
+      "closing": 0,
+      "resource_class": "UIResourceScope",
+      "resource_destroyed": 0,
+      "screen_size": "ffffc74400009644",
+      "view_root": [
+        2302682998176,
+        1
+      ],
+      "elements": [
+        {
+          "ptr": 2302766292096,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 0,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            0.0,
+            1599.9998779296875,
+            0.0,
+            1200.0
+          ]
+        },
+        {
+          "ptr": 2302766291968,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302766292096,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            0.0,
+            1599.9990234375,
+            0.0,
+            1200.0
+          ]
+        },
+        {
+          "ptr": 2302740414208,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302766291968,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            0.0,
+            1599.9990234375,
+            0.0,
+            1200.0
+          ]
+        },
+        {
+          "ptr": 2302742866944,
+          "class": "MMMLBottomSheetElement",
+          "window": 2302351063040,
+          "parent": 2302740414208,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            574.984375,
+            625.015625
+          ]
+        },
+        {
+          "ptr": 2302740412544,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302742866944,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            846.9990234375,
+            722.0,
+            574.984375,
+            625.015625
+          ]
+        },
+        {
+          "ptr": 2302450729312,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302740412544,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            846.9990234375,
+            722.0,
+            574.984375,
+            825.015625
+          ]
+        },
+        {
+          "ptr": 2302740412416,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302742866944,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1186.0556640625,
+            361.943359375,
+            528.984375,
+            34.0
+          ]
+        },
+        {
+          "ptr": 2302651877568,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302740412416,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1186.0556640625,
+            361.943359375,
+            527.984375,
+            36.0
+          ],
+          "control": 2302374549856,
+          "control_class": "ButtonControl",
+          "enabled": 0,
+          "control_enabled": 0,
+          "interactable": 1,
+          "can_execute": "0000"
+        },
+        {
+          "ptr": 2302454045792,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302651877568,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1186.0556640625,
+            361.943359375,
+            528.984375,
+            34.0
+          ]
+        },
+        {
+          "ptr": 2302740411392,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302454045792,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1186.0556640625,
+            361.943359375,
+            528.984375,
+            34.0
+          ]
+        },
+        {
+          "ptr": 2302668885808,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302740411392,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1198.0556640625,
+            30.0,
+            530.984375,
+            30.0
+          ]
+        },
+        {
+          "ptr": 2302670275584,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302740411392,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1230.0556640625,
+            303.943359375,
+            537.01953125,
+            17.9296875
+          ],
+          "text": "奇幻生活全方位會員加工時間縮短50%",
+          "raw_text": "奇幻生活全方位會員加工時間縮短50%"
+        },
+        {
+          "ptr": 2302758611584,
+          "class": "MMMLScrollElement",
+          "window": 2302351063040,
+          "parent": 2302742866944,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            574.984375,
+            625.015625
+          ],
+          "scroll_offset": [
+            -0.0,
+            -0.0
+          ],
+          "virtual": false
+        },
+        {
+          "ptr": 2302740411136,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302758611584,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            628.984375,
+            539.015625
+          ]
+        },
+        {
+          "ptr": 2302740411008,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302740411136,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            628.984375,
+            145.484375
+          ]
+        },
+        {
+          "ptr": 2302651877248,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302740411008,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            902.9990234375,
+            104.0,
+            628.984375,
+            104.0
+          ],
+          "control": 2302374548896,
+          "control_class": "ButtonControl",
+          "enabled": 1,
+          "control_enabled": 1,
+          "interactable": 1,
+          "can_execute": "0000"
+        },
+        {
+          "ptr": 2302741041024,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302651877248,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            902.9990234375,
+            104.0,
+            628.984375,
+            104.0
+          ]
+        },
+        {
+          "ptr": 2302770756448,
+          "class": "MMMLItemIconElement",
+          "window": 2302351063040,
+          "parent": 2302741041024,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            902.9990234375,
+            104.0,
+            628.984375,
+            104.0
+          ]
+        },
+        {
+          "ptr": 2302741040896,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302651877248,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            930.96875,
+            48.060546875,
+            598.984375,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302741040768,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302741040896,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            930.96875,
+            48.060546875,
+            598.984375,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302454042624,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302741040768,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            930.96875,
+            48.060546875,
+            598.984375,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302741040640,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302454042624,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            930.96875,
+            48.060546875,
+            598.984375,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302671475984,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302741040640,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            930.96875,
+            22.0,
+            598.984375,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302670275328,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302741040640,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            956.96875,
+            22.060546875,
+            598.984375,
+            22.0
+          ],
+          "text": "23",
+          "raw_text": "23"
+        },
+        {
+          "ptr": 2302741040384,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302740411008,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            628.984375,
+            145.484375
+          ]
+        },
+        {
+          "ptr": 2302741040256,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302741040384,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            628.984375,
+            36.0
+          ]
+        },
+        {
+          "ptr": 2302670275072,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302741040256,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            54.90625,
+            628.984375,
+            36.0
+          ],
+          "text": "鋼錠",
+          "raw_text": "鋼錠"
+        },
+        {
+          "ptr": 2302670274816,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302741040384,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            672.984375,
+            21.484375
+          ],
+          "text": "將鐵錠以煤火燒紅後，以鐵鎚奮力鍛打而成。",
+          "raw_text": "將鐵錠以煤火燒紅後，以鐵鎚奮力鍛打而成。"
+        },
+        {
+          "ptr": 2302724604352,
+          "class": "MMMLSpaceElement",
+          "window": 2302351063040,
+          "parent": 2302741040384,
+          "disposed": 0,
+          "layout_dirty": 1,
+          "layout": [
+            1030.9990234375,
+            0.0,
+            702.46875,
+            6.0
+          ]
+        },
+        {
+          "ptr": 2302741038720,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302741040384,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            716.46875,
+            58.0
+          ]
+        },
+        {
+          "ptr": 2302741038464,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302741038720,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            716.46875,
+            58.0
+          ]
+        },
+        {
+          "ptr": 2302743568256,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302741038464,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            716.46875,
+            28.0
+          ]
+        },
+        {
+          "ptr": 2302671632928,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302743568256,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            22.0,
+            719.46875,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302670274560,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302743568256,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1058.9990234375,
+            173.8671875,
+            716.46875,
+            28.0
+          ],
+          "text": "金屬加工設備 Lv. 1",
+          "raw_text": "金屬加工設備 Lv. 1"
+        },
+        {
+          "ptr": 2302743568128,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302741038464,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            482.0,
+            746.46875,
+            28.0
+          ]
+        },
+        {
+          "ptr": 2302672030672,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302743568128,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1030.9990234375,
+            22.0,
+            749.46875,
+            22.0
+          ]
+        },
+        {
+          "ptr": 2302668230400,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302743568128,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1058.9990234375,
+            159.74609375,
+            746.46875,
+            28.0
+          ],
+          "text": "加工時間需要 5分",
+          "raw_text": "加工時間需要 5分"
+        },
+        {
+          "ptr": 2302743568000,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302740411136,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            804.46875,
+            204.0
+          ]
+        },
+        {
+          "ptr": 2302743564544,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302740411136,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            1038.46875,
+            129.53125
+          ]
+        },
+        {
+          "ptr": 2302668230144,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302743564544,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1128.2041015625,
+            159.58984375,
+            1038.46875,
+            19.53125
+          ],
+          "text": "大成功機率 20.0%",
+          "raw_text": "大成功機率 20.0%"
+        },
+        {
+          "ptr": 2302737288960,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302743564544,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            895.9990234375,
+            624.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302737288832,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302742866944,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            804.46875,
+            204.0
+          ]
+        },
+        {
+          "ptr": 2302737288576,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302737288832,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            804.46875,
+            204.0
+          ]
+        },
+        {
+          "ptr": 2302374547456,
+          "class": "MMMLRectElement",
+          "window": 2302351063040,
+          "parent": 2302737288576,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            804.46875,
+            204.0
+          ]
+        },
+        {
+          "ptr": 2302737287040,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302374547456,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            847.9990234375,
+            720.0,
+            830.46875,
+            162.0
+          ]
+        },
+        {
+          "ptr": 2302737286912,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302737287040,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            883.9990234375,
+            648.0,
+            830.46875,
+            20.0
+          ]
+        },
+        {
+          "ptr": 2302668229888,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302737286912,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1168.7802734375,
+            78.4375,
+            830.46875,
+            20.0
+          ],
+          "text": "所需材料",
+          "raw_text": "所需材料"
+        },
+        {
+          "ptr": 2302739459840,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302737287040,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1057.9990234375,
+            300.0,
+            860.46875,
+            132.0
+          ]
+        },
+        {
+          "ptr": 2302739459328,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302739459840,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1057.9990234375,
+            300.0,
+            860.46875,
+            132.0
+          ]
+        },
+        {
+          "ptr": 2302651876928,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302739459328,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1081.9990234375,
+            124.0,
+            860.46875,
+            132.0
+          ],
+          "control": 2302374616832,
+          "control_class": "ButtonControl",
+          "enabled": 1,
+          "control_enabled": 1,
+          "interactable": 1,
+          "can_execute": "0000"
+        },
+        {
+          "ptr": 2302666826736,
+          "class": "MMMLScalerElement",
+          "window": 2302351063040,
+          "parent": 2302651876928,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1079.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302739457280,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302666826736,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1079.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302769163728,
+          "class": "MMMLItemIconElement",
+          "window": 2302351063040,
+          "parent": 2302739457280,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1079.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302651876608,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302739459328,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1209.9990234375,
+            124.0,
+            860.46875,
+            132.0
+          ],
+          "control": 2302374686304,
+          "control_class": "ButtonControl",
+          "enabled": 1,
+          "control_enabled": 1,
+          "interactable": 1,
+          "can_execute": "0000"
+        },
+        {
+          "ptr": 2302667375744,
+          "class": "MMMLScalerElement",
+          "window": 2302351063040,
+          "parent": 2302651876608,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1207.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302732142208,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302667375744,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1207.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302769163312,
+          "class": "MMMLItemIconElement",
+          "window": 2302351063040,
+          "parent": 2302732142208,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1207.9990234375,
+            128.0,
+            857.46875,
+            138.0
+          ]
+        },
+        {
+          "ptr": 2302732141952,
+          "class": "MMMLNonDrawingGraphicElement",
+          "window": 2302351063040,
+          "parent": 2302742866944,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            895.9990234375,
+            624.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302732141824,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302732141952,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            895.9990234375,
+            56.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302651876288,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302732141824,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            895.9990234375,
+            56.0,
+            1100.0,
+            56.0
+          ],
+          "control": 2302374684704,
+          "control_class": "ButtonControl",
+          "enabled": 1,
+          "control_enabled": 1,
+          "interactable": 1,
+          "can_execute": "0000"
+        },
+        {
+          "ptr": 2302428452048,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302651876288,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            895.9990234375,
+            56.0,
+            1100.0,
+            56.0
+          ]
+        },
+        {
+          "ptr": 2302661748704,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302651876288,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            904.9990234375,
+            38.0,
+            1109.0,
+            38.0
+          ]
+        },
+        {
+          "ptr": 2302769162896,
+          "class": "MMMLTweenShowSlotElement",
+          "window": 2302351063040,
+          "parent": 2302732141952,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            967.9990234375,
+            552.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302733000448,
+          "class": "MMMLTemplateElement",
+          "window": 2302351063040,
+          "parent": 2302769162896,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            967.9990234375,
+            552.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302651875648,
+          "class": "MMMLButtonElement",
+          "window": 2302351063040,
+          "parent": 2302733000448,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            967.9990234375,
+            552.0,
+            1088.0,
+            80.0
+          ],
+          "control": 2302374684064,
+          "control_class": "ButtonControl",
+          "enabled": 0,
+          "control_enabled": 0,
+          "interactable": 1,
+          "can_execute": "0101"
+        },
+        {
+          "ptr": 2302413941152,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302651875648,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            967.9990234375,
+            552.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302732999168,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302651875648,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            967.9990234375,
+            552.0,
+            1088.0,
+            80.0
+          ]
+        },
+        {
+          "ptr": 2302656740592,
+          "class": "MMMLCanvasGroupElement",
+          "window": 2302351063040,
+          "parent": 2302732999168,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1175.6279296875,
+            69.8359375,
+            1110.0,
+            36.0
+          ]
+        },
+        {
+          "ptr": 2302732999040,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302656740592,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1175.6279296875,
+            69.8359375,
+            1110.0,
+            36.0
+          ]
+        },
+        {
+          "ptr": 2302413940448,
+          "class": "MMMLRoundRectElement",
+          "window": 2302351063040,
+          "parent": 2302732999040,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1175.6279296875,
+            69.8359375,
+            1110.0,
+            36.0
+          ]
+        },
+        {
+          "ptr": 2302732998912,
+          "class": "MMMLFlowElement",
+          "window": 2302351063040,
+          "parent": 2302413940448,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1185.6279296875,
+            47.8359375,
+            1110.0,
+            36.0
+          ]
+        },
+        {
+          "ptr": 2302656739152,
+          "class": "MMMLImageElement",
+          "window": 2302351063040,
+          "parent": 2302732998912,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1185.6279296875,
+            30.0,
+            1113.0,
+            30.0
+          ]
+        },
+        {
+          "ptr": 2302668229632,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302732998912,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1219.6279296875,
+            13.8359375,
+            1117.04296875,
+            21.9140625
+          ],
+          "text": "4",
+          "raw_text": "4"
+        },
+        {
+          "ptr": 2302668229120,
+          "class": "MMMLUITextElement",
+          "window": 2302351063040,
+          "parent": 2302732999168,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            1257.4638671875,
+            54.90625,
+            1114.0546875,
+            27.890625
+          ],
+          "text": "加工",
+          "raw_text": "加工"
+        },
+        {
+          "ptr": 2302732998784,
+          "class": "MMMLKeyMappingIndicatorElement",
+          "window": 2302351063040,
+          "parent": 2302651875648,
+          "disposed": 0,
+          "layout_dirty": 0,
+          "layout": [
+            961.9990234375,
+            558.0,
+            1082.0,
+            24.0
+          ]
+        }
+      ],
+      "root_attributes": [
+        {
+          "name_id": 122025,
+          "type": 8,
+          "aux_high": 2,
+          "aux_low": 11773,
+          "i32": 0,
+          "name": "closeEvent"
+        },
+        {
+          "name_id": 121899,
+          "type": 7,
+          "aux_high": 0,
+          "aux_low": 0,
+          "i32": 2,
+          "name": "uiData"
+        }
+      ]
+    },
+    "profile": "recipe",
+    "texts": [
+      "奇幻生活全方位會員加工時間縮短50%",
+      "23",
+      "鋼錠",
+      "將鐵錠以煤火燒紅後，以鐵鎚奮力鍛打而成。",
+      "金屬加工設備 Lv. 1",
+      "加工時間需要 5分",
+      "大成功機率 20.0%",
+      "所需材料",
+      "4",
+      "加工"
+    ],
+    "facility": "metal",
+    "identity": [
+      2302765908096,
+      2302675539072,
+      2302682998176,
+      1,
+      2302351063040
+    ],
+    "game_pid": 8832,
+    "process_identity": {
+      "pid": 8832,
+      "birth": 134409044493110458,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "c1b4630bdd343a064bd81a4a9a095e37b0e1138ffebfaf19323ed7a7a32aede9",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "diagnostic": {
+    "stage": "recheck",
+    "checked": 764,
+    "elapsed_ms": 4.5,
+    "error": ""
+  },
+  "stack": [
+    "AlteringFacilityPopupUIInstance",
+    "AlteringPanelPopupUIInstance"
+  ],
+  "render": {
+    "window": 2302351063040,
+    "window_class": "UnityMMMLWindow",
+    "closing": 0,
+    "resource_class": "UIResourceScope",
+    "resource_destroyed": 0,
+    "screen_size": "ffffc74400009644",
+    "view_root": [
+      2302682998176,
+      1
+    ],
+    "elements": [
+      {
+        "ptr": 2302766292096,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 0,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          0.0,
+          1599.9998779296875,
+          0.0,
+          1200.0
+        ]
+      },
+      {
+        "ptr": 2302766291968,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302766292096,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          0.0,
+          1599.9990234375,
+          0.0,
+          1200.0
+        ]
+      },
+      {
+        "ptr": 2302740414208,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302766291968,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          0.0,
+          1599.9990234375,
+          0.0,
+          1200.0
+        ]
+      },
+      {
+        "ptr": 2302742866944,
+        "class": "MMMLBottomSheetElement",
+        "window": 2302351063040,
+        "parent": 2302740414208,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          574.984375,
+          625.015625
+        ]
+      },
+      {
+        "ptr": 2302740412544,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302742866944,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          846.9990234375,
+          722.0,
+          574.984375,
+          625.015625
+        ]
+      },
+      {
+        "ptr": 2302450729312,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302740412544,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          846.9990234375,
+          722.0,
+          574.984375,
+          825.015625
+        ]
+      },
+      {
+        "ptr": 2302740412416,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302742866944,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1186.0556640625,
+          361.943359375,
+          528.984375,
+          34.0
+        ]
+      },
+      {
+        "ptr": 2302651877568,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302740412416,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1186.0556640625,
+          361.943359375,
+          527.984375,
+          36.0
+        ],
+        "control": 2302374549856,
+        "control_class": "ButtonControl",
+        "enabled": 0,
+        "control_enabled": 0,
+        "interactable": 1,
+        "can_execute": "0000"
+      },
+      {
+        "ptr": 2302454045792,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302651877568,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1186.0556640625,
+          361.943359375,
+          528.984375,
+          34.0
+        ]
+      },
+      {
+        "ptr": 2302740411392,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302454045792,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1186.0556640625,
+          361.943359375,
+          528.984375,
+          34.0
+        ]
+      },
+      {
+        "ptr": 2302668885808,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302740411392,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1198.0556640625,
+          30.0,
+          530.984375,
+          30.0
+        ]
+      },
+      {
+        "ptr": 2302670275584,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302740411392,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1230.0556640625,
+          303.943359375,
+          537.01953125,
+          17.9296875
+        ],
+        "text": "奇幻生活全方位會員加工時間縮短50%",
+        "raw_text": "奇幻生活全方位會員加工時間縮短50%"
+      },
+      {
+        "ptr": 2302758611584,
+        "class": "MMMLScrollElement",
+        "window": 2302351063040,
+        "parent": 2302742866944,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          574.984375,
+          625.015625
+        ],
+        "scroll_offset": [
+          -0.0,
+          -0.0
+        ],
+        "virtual": false
+      },
+      {
+        "ptr": 2302740411136,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302758611584,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          628.984375,
+          539.015625
+        ]
+      },
+      {
+        "ptr": 2302740411008,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302740411136,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          628.984375,
+          145.484375
+        ]
+      },
+      {
+        "ptr": 2302651877248,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302740411008,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          902.9990234375,
+          104.0,
+          628.984375,
+          104.0
+        ],
+        "control": 2302374548896,
+        "control_class": "ButtonControl",
+        "enabled": 1,
+        "control_enabled": 1,
+        "interactable": 1,
+        "can_execute": "0000"
+      },
+      {
+        "ptr": 2302741041024,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302651877248,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          902.9990234375,
+          104.0,
+          628.984375,
+          104.0
+        ]
+      },
+      {
+        "ptr": 2302770756448,
+        "class": "MMMLItemIconElement",
+        "window": 2302351063040,
+        "parent": 2302741041024,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          902.9990234375,
+          104.0,
+          628.984375,
+          104.0
+        ]
+      },
+      {
+        "ptr": 2302741040896,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302651877248,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          930.96875,
+          48.060546875,
+          598.984375,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302741040768,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302741040896,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          930.96875,
+          48.060546875,
+          598.984375,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302454042624,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302741040768,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          930.96875,
+          48.060546875,
+          598.984375,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302741040640,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302454042624,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          930.96875,
+          48.060546875,
+          598.984375,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302671475984,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302741040640,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          930.96875,
+          22.0,
+          598.984375,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302670275328,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302741040640,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          956.96875,
+          22.060546875,
+          598.984375,
+          22.0
+        ],
+        "text": "23",
+        "raw_text": "23"
+      },
+      {
+        "ptr": 2302741040384,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302740411008,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          628.984375,
+          145.484375
+        ]
+      },
+      {
+        "ptr": 2302741040256,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302741040384,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          628.984375,
+          36.0
+        ]
+      },
+      {
+        "ptr": 2302670275072,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302741040256,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          54.90625,
+          628.984375,
+          36.0
+        ],
+        "text": "鋼錠",
+        "raw_text": "鋼錠"
+      },
+      {
+        "ptr": 2302670274816,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302741040384,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          672.984375,
+          21.484375
+        ],
+        "text": "將鐵錠以煤火燒紅後，以鐵鎚奮力鍛打而成。",
+        "raw_text": "將鐵錠以煤火燒紅後，以鐵鎚奮力鍛打而成。"
+      },
+      {
+        "ptr": 2302724604352,
+        "class": "MMMLSpaceElement",
+        "window": 2302351063040,
+        "parent": 2302741040384,
+        "disposed": 0,
+        "layout_dirty": 1,
+        "layout": [
+          1030.9990234375,
+          0.0,
+          702.46875,
+          6.0
+        ]
+      },
+      {
+        "ptr": 2302741038720,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302741040384,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          716.46875,
+          58.0
+        ]
+      },
+      {
+        "ptr": 2302741038464,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302741038720,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          716.46875,
+          58.0
+        ]
+      },
+      {
+        "ptr": 2302743568256,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302741038464,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          716.46875,
+          28.0
+        ]
+      },
+      {
+        "ptr": 2302671632928,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302743568256,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          22.0,
+          719.46875,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302670274560,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302743568256,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1058.9990234375,
+          173.8671875,
+          716.46875,
+          28.0
+        ],
+        "text": "金屬加工設備 Lv. 1",
+        "raw_text": "金屬加工設備 Lv. 1"
+      },
+      {
+        "ptr": 2302743568128,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302741038464,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          482.0,
+          746.46875,
+          28.0
+        ]
+      },
+      {
+        "ptr": 2302672030672,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302743568128,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1030.9990234375,
+          22.0,
+          749.46875,
+          22.0
+        ]
+      },
+      {
+        "ptr": 2302668230400,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302743568128,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1058.9990234375,
+          159.74609375,
+          746.46875,
+          28.0
+        ],
+        "text": "加工時間需要 5分",
+        "raw_text": "加工時間需要 5分"
+      },
+      {
+        "ptr": 2302743568000,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302740411136,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          804.46875,
+          204.0
+        ]
+      },
+      {
+        "ptr": 2302743564544,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302740411136,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          1038.46875,
+          129.53125
+        ]
+      },
+      {
+        "ptr": 2302668230144,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302743564544,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1128.2041015625,
+          159.58984375,
+          1038.46875,
+          19.53125
+        ],
+        "text": "大成功機率 20.0%",
+        "raw_text": "大成功機率 20.0%"
+      },
+      {
+        "ptr": 2302737288960,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302743564544,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          895.9990234375,
+          624.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302737288832,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302742866944,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          804.46875,
+          204.0
+        ]
+      },
+      {
+        "ptr": 2302737288576,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302737288832,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          804.46875,
+          204.0
+        ]
+      },
+      {
+        "ptr": 2302374547456,
+        "class": "MMMLRectElement",
+        "window": 2302351063040,
+        "parent": 2302737288576,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          804.46875,
+          204.0
+        ]
+      },
+      {
+        "ptr": 2302737287040,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302374547456,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          847.9990234375,
+          720.0,
+          830.46875,
+          162.0
+        ]
+      },
+      {
+        "ptr": 2302737286912,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302737287040,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          883.9990234375,
+          648.0,
+          830.46875,
+          20.0
+        ]
+      },
+      {
+        "ptr": 2302668229888,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302737286912,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1168.7802734375,
+          78.4375,
+          830.46875,
+          20.0
+        ],
+        "text": "所需材料",
+        "raw_text": "所需材料"
+      },
+      {
+        "ptr": 2302739459840,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302737287040,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1057.9990234375,
+          300.0,
+          860.46875,
+          132.0
+        ]
+      },
+      {
+        "ptr": 2302739459328,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302739459840,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1057.9990234375,
+          300.0,
+          860.46875,
+          132.0
+        ]
+      },
+      {
+        "ptr": 2302651876928,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302739459328,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1081.9990234375,
+          124.0,
+          860.46875,
+          132.0
+        ],
+        "control": 2302374616832,
+        "control_class": "ButtonControl",
+        "enabled": 1,
+        "control_enabled": 1,
+        "interactable": 1,
+        "can_execute": "0000"
+      },
+      {
+        "ptr": 2302666826736,
+        "class": "MMMLScalerElement",
+        "window": 2302351063040,
+        "parent": 2302651876928,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1079.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302739457280,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302666826736,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1079.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302769163728,
+        "class": "MMMLItemIconElement",
+        "window": 2302351063040,
+        "parent": 2302739457280,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1079.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302651876608,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302739459328,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1209.9990234375,
+          124.0,
+          860.46875,
+          132.0
+        ],
+        "control": 2302374686304,
+        "control_class": "ButtonControl",
+        "enabled": 1,
+        "control_enabled": 1,
+        "interactable": 1,
+        "can_execute": "0000"
+      },
+      {
+        "ptr": 2302667375744,
+        "class": "MMMLScalerElement",
+        "window": 2302351063040,
+        "parent": 2302651876608,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1207.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302732142208,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302667375744,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1207.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302769163312,
+        "class": "MMMLItemIconElement",
+        "window": 2302351063040,
+        "parent": 2302732142208,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1207.9990234375,
+          128.0,
+          857.46875,
+          138.0
+        ]
+      },
+      {
+        "ptr": 2302732141952,
+        "class": "MMMLNonDrawingGraphicElement",
+        "window": 2302351063040,
+        "parent": 2302742866944,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          895.9990234375,
+          624.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302732141824,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302732141952,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          895.9990234375,
+          56.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302651876288,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302732141824,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          895.9990234375,
+          56.0,
+          1100.0,
+          56.0
+        ],
+        "control": 2302374684704,
+        "control_class": "ButtonControl",
+        "enabled": 1,
+        "control_enabled": 1,
+        "interactable": 1,
+        "can_execute": "0000"
+      },
+      {
+        "ptr": 2302428452048,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302651876288,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          895.9990234375,
+          56.0,
+          1100.0,
+          56.0
+        ]
+      },
+      {
+        "ptr": 2302661748704,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302651876288,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          904.9990234375,
+          38.0,
+          1109.0,
+          38.0
+        ]
+      },
+      {
+        "ptr": 2302769162896,
+        "class": "MMMLTweenShowSlotElement",
+        "window": 2302351063040,
+        "parent": 2302732141952,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          967.9990234375,
+          552.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302733000448,
+        "class": "MMMLTemplateElement",
+        "window": 2302351063040,
+        "parent": 2302769162896,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          967.9990234375,
+          552.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302651875648,
+        "class": "MMMLButtonElement",
+        "window": 2302351063040,
+        "parent": 2302733000448,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          967.9990234375,
+          552.0,
+          1088.0,
+          80.0
+        ],
+        "control": 2302374684064,
+        "control_class": "ButtonControl",
+        "enabled": 0,
+        "control_enabled": 0,
+        "interactable": 1,
+        "can_execute": "0101"
+      },
+      {
+        "ptr": 2302413941152,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302651875648,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          967.9990234375,
+          552.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302732999168,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302651875648,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          967.9990234375,
+          552.0,
+          1088.0,
+          80.0
+        ]
+      },
+      {
+        "ptr": 2302656740592,
+        "class": "MMMLCanvasGroupElement",
+        "window": 2302351063040,
+        "parent": 2302732999168,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1175.6279296875,
+          69.8359375,
+          1110.0,
+          36.0
+        ]
+      },
+      {
+        "ptr": 2302732999040,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302656740592,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1175.6279296875,
+          69.8359375,
+          1110.0,
+          36.0
+        ]
+      },
+      {
+        "ptr": 2302413940448,
+        "class": "MMMLRoundRectElement",
+        "window": 2302351063040,
+        "parent": 2302732999040,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1175.6279296875,
+          69.8359375,
+          1110.0,
+          36.0
+        ]
+      },
+      {
+        "ptr": 2302732998912,
+        "class": "MMMLFlowElement",
+        "window": 2302351063040,
+        "parent": 2302413940448,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1185.6279296875,
+          47.8359375,
+          1110.0,
+          36.0
+        ]
+      },
+      {
+        "ptr": 2302656739152,
+        "class": "MMMLImageElement",
+        "window": 2302351063040,
+        "parent": 2302732998912,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1185.6279296875,
+          30.0,
+          1113.0,
+          30.0
+        ]
+      },
+      {
+        "ptr": 2302668229632,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302732998912,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1219.6279296875,
+          13.8359375,
+          1117.04296875,
+          21.9140625
+        ],
+        "text": "4",
+        "raw_text": "4"
+      },
+      {
+        "ptr": 2302668229120,
+        "class": "MMMLUITextElement",
+        "window": 2302351063040,
+        "parent": 2302732999168,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          1257.4638671875,
+          54.90625,
+          1114.0546875,
+          27.890625
+        ],
+        "text": "加工",
+        "raw_text": "加工"
+      },
+      {
+        "ptr": 2302732998784,
+        "class": "MMMLKeyMappingIndicatorElement",
+        "window": 2302351063040,
+        "parent": 2302651875648,
+        "disposed": 0,
+        "layout_dirty": 0,
+        "layout": [
+          961.9990234375,
+          558.0,
+          1082.0,
+          24.0
+        ]
+      }
+    ],
+    "root_attributes": [
+      {
+        "name_id": 122025,
+        "type": 8,
+        "aux_high": 2,
+        "aux_low": 11773,
+        "i32": 0,
+        "name": "closeEvent"
+      },
+      {
+        "name_id": 121899,
+        "type": 7,
+        "aux_high": 0,
+        "aux_low": 0,
+        "i32": 2,
+        "name": "uiData"
+      }
+    ]
+  }
+}

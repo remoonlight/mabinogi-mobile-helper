@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-from mm_assist.life_execute.fill_bottle import execute_fill_bottle, well_template_ready
+from mm_assist.life_execute.fill_bottle import execute_fill_bottle
 from mm_assist.life_plan.execute import try_execute
 from mm_assist.life_plan.planner import plan_life
 from mm_assist.life_plan.types import PlanItem
 from test_life_plan import _snap
-
-
-def test_well_template_ready():
-    assert well_template_ready() is True
 
 
 def test_fill_refuses_without_empty_bottle():
@@ -107,20 +103,14 @@ def test_try_execute_cloth_claim_needs_window():
     assert r.status == "need_context"
 
 
-def test_try_execute_coal_uses_skill_path(monkeypatch):
-    from mm_assist.life_plan.types import ExecuteResult, PlanItem
+def test_zero_coal_dispatches_native_menu_then_skill(monkeypatch):
+    import pytest
+    from test_zero_stock_menu_gather import menu
 
-    called = {"skill": 0, "obtain": 0}
-
-    monkeypatch.setattr(
-        "mm_assist.life_execute.skill_nearby.execute_skill_nearby",
-        lambda *a, **k: called.__setitem__("skill", called["skill"] + 1)
-        or ExecuteResult(ok=True, status="done", message="skill"),
-    )
+    nav, gathered, options = menu(monkeypatch, {'mine': ['煤炭礦脈']})
     monkeypatch.setattr(
         "mm_assist.life_execute.obtain_gather.execute_obtain_gather",
-        lambda *a, **k: called.__setitem__("obtain", called["obtain"] + 1)
-        or ExecuteResult(ok=True, status="done", message="obtain"),
+        lambda *a, **k: pytest.fail('coal menu used processing recipe'),
     )
     item = PlanItem(
         id="p1",
@@ -131,10 +121,11 @@ def test_try_execute_coal_uses_skill_path(monkeypatch):
         recipe="煤炭",
         gather_mode="process_mat",
     )
-    r = try_execute(item, items={})
-    assert r.status == "done"
-    assert called["skill"] == 1
-    assert called["obtain"] == 0
+    r = try_execute(item, items={'煤炭': 999}, read_items=lambda: {'煤炭': 0}, **options)
+    assert r.action_issued and nav == ['mine'] and len(gathered) == 1
+    assert gathered[0]['skill_id'] == 'mine' and gathered[0]['item_name'] == '煤炭礦脈'
+    assert gathered[0]['output'] == '煤炭' and gathered[0]['items'] == {'煤炭': 0}
+    assert gathered[0]['native_only']
 
 
 def test_try_execute_iron_vein_uses_skill_path():
@@ -169,55 +160,29 @@ def test_skill_nearby_waits_stp_then_counts(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [1, 0]
     targets: list[str] = []
-
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("main_hud", 0, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "main_hud", "zh": "主界面-待机"},
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('main_hud', 0, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'main_hud', 'zh': '主界面-待机'})
 
     def fake_prepare(target, **_k):
         targets.append(str(target))
-        return ExecuteResult(ok=True, status="at_node", message=str(target))
-
-    monkeypatch.setattr("mm_assist.life_execute.ui_act.prepare_to", fake_prepare)
-
+        return ExecuteResult(ok=True, status='at_node', message=str(target))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
-
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        items={"淨淨蘑菇": 5},
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
-    assert targets == ["gather_skill"]
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', items={'淨淨蘑菇': 5}, do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
+    assert targets == ['gather_skill']
     assert len(clicks) == 2
     assert r.ok is True
-    assert r.status == "done"
-    assert "4" not in r.message
-    assert "待机" in r.message
+    assert r.status == 'done'
+    assert '4' not in r.message
+    assert '待机' in r.message
 
 
 def test_skill_nearby_detail_clicks_nearby_without_main_hud(monkeypatch):
@@ -226,52 +191,27 @@ def test_skill_nearby_detail_clicks_nearby_without_main_hud(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [1, 0]
     targets: list[str] = []
     clicks: list[tuple[int, int]] = []
-
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("gather_detail", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "gather_detail", "zh": "技能详情-淨淨蘑菇"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('gather_detail', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_detail', 'zh': '技能详情-淨淨蘑菇'})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
 
     def fake_prepare(target, **_k):
         targets.append(str(target))
-        return ExecuteResult(ok=True, status="at_node", message=str(target))
-
-    monkeypatch.setattr("mm_assist.life_execute.ui_act.prepare_to", fake_prepare)
-
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        items={"淨淨蘑菇": 5},
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
+        return ExecuteResult(ok=True, status='at_node', message=str(target))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=True)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', items={'淨淨蘑菇': 5}, do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
     assert targets == []
     assert clicks == [(30, 40)]
     assert r.ok is True
-    assert r.status == "done"
+    assert r.status == 'done'
 
 
 def test_skill_nearby_life_grid_does_not_prepare_main_hud(monkeypatch):
@@ -280,48 +220,24 @@ def test_skill_nearby_life_grid_does_not_prepare_main_hud(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [1, 0]
     targets: list[str] = []
     clicks: list[tuple[int, int]] = []
-
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("life_grid", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "life_grid", "zh": "角色-生活技能"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('life_grid', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'life_grid', 'zh': '角色-生活技能'})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
 
     def fake_prepare(target, **_k):
         targets.append(str(target))
-        return ExecuteResult(ok=True, status="at_node", message=str(target))
-
-    monkeypatch.setattr("mm_assist.life_execute.ui_act.prepare_to", fake_prepare)
-
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
-    assert targets == ["gather_skill"]
+        return ExecuteResult(ok=True, status='at_node', message=str(target))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
+    assert targets == ['gather_skill']
     assert len(clicks) == 2
     assert r.ok is True
 
@@ -332,50 +248,25 @@ def test_skill_nearby_inspect_hud_clicks_despite_resolve_unknown(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [0, 1, 0]
     targets: list[str] = []
-
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("unknown", 0, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "main_hud", "zh": "主界面-待机"},
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('unknown', 0, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'main_hud', 'zh': '主界面-待机'})
 
     def fake_prepare(target, **_k):
         targets.append(str(target))
-        return ExecuteResult(ok=True, status="at_node", message=str(target))
-
-    monkeypatch.setattr("mm_assist.life_execute.ui_act.prepare_to", fake_prepare)
-
+        return ExecuteResult(ok=True, status='at_node', message=str(target))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        items={"淨淨蘑菇": 5},
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
-    assert r.status != "unknown_ui"
-    assert targets == ["gather_skill"]
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', items={'淨淨蘑菇': 5}, do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
+    assert r.status != 'unknown_ui'
+    assert targets == ['gather_skill']
     assert len(clicks) == 2
     assert r.ok is True
 
@@ -384,34 +275,17 @@ def test_skill_nearby_unread_inspect_does_not_click(monkeypatch):
     import numpy as np
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
-
     targets: list[str] = []
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("unknown", 0, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.prepare_to",
-        lambda target, **_k: targets.append(str(target)) or None,
-    )
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('unknown', 0, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {})
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(str(target)) or None)
     clicks: list[tuple[int, int]] = []
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: 0,
-    )
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: 0, resolve=native_resolve)
     assert r.ok is False
-    assert r.status == "unknown_ui"
-    assert "不换条" in r.message
+    assert r.status == 'unknown_ui'
+    assert '不换条' in r.message
     assert targets == []
     assert clicks == []
 
@@ -422,47 +296,25 @@ def test_skill_nearby_facility_recipe_prepares(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [1, 0]
     targets: list[str] = []
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("facility:medicine:淨淨蘑菇孢子", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "facility:medicine:淨淨蘑菇孢子", "zh": "制作-加工-药品加工-净净蘑菇孢子"},
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('facility:medicine:淨淨蘑菇孢子', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'facility:medicine:淨淨蘑菇孢子', 'zh': '制作-加工-药品加工-净净蘑菇孢子'})
 
     def fake_prepare(target, **_k):
         targets.append(str(target))
-        return ExecuteResult(ok=True, status="at_node", message=str(target))
-
-    monkeypatch.setattr("mm_assist.life_execute.ui_act.prepare_to", fake_prepare)
+        return ExecuteResult(ok=True, status='at_node', message=str(target))
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', fake_prepare)
     clicks: list[tuple[int, int]] = []
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
-    assert r.status != "unknown_ui"
-    assert targets == ["gather_skill"]
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
+    assert r.status != 'unknown_ui'
+    assert targets == ['gather_skill']
     assert len(clicks) == 2
     assert r.ok is True
 
@@ -485,43 +337,19 @@ def test_skill_nearby_matching_list_skips_prepare(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     stp = [1, 0]
     targets: list[str] = []
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
-    monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("gather_skill:herb", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "gather_skill:herb", "zh": "角色-生活技能-採集藥草"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_skill_item",
-        lambda *a, **k: {"ok": True, "cx": 10, "cy": 20},
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.prepare_to",
-        lambda target, **_k: targets.append(str(target)) or ExecuteResult(True, "at_node"),
-    )
+    monkeypatch.setattr(sn, 'HOLD_IDLE_S', 0.0)
+    monkeypatch.setattr(sn.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('gather_skill:herb', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_skill:herb', 'zh': '角色-生活技能-採集藥草'})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'cx': 10, 'cy': 20})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda target, **_k: targets.append(str(target)) or ExecuteResult(True, 'at_node'))
     clicks: list[tuple[int, int]] = []
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        do_click=lambda x, y: clicks.append((x, y)) or True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: stp.pop(0) if stp else 0,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-    )
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda x, y: clicks.append((x, y)) or True, start_detail=False)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: stp.pop(0) if stp else 0, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), resolve=native_resolve)
     assert targets == []
     assert len(clicks) == 2
     assert r.ok is True
@@ -535,8 +363,6 @@ def test_skill_nearby_wrong_skill_list_still_prepares(monkeypatch):
     from mm_assist.life_plan.types import ExecuteResult
 
     targets: list[str] = []
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
     monkeypatch.setattr(sn, "HOLD_IDLE_S", 0.0)
     monkeypatch.setattr(sn.time, "sleep", lambda _s: None)
     monkeypatch.setattr(
@@ -592,48 +418,22 @@ def test_skill_nearby_gain_while_busy_is_not_done(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     clock = _Clock()
-    bag = {"淨淨蘑菇": 5}
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "gather_detail", "zh": "技能详情-淨淨蘑菇"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("gather_detail", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.prepare_to",
-        lambda *_a, **_k: ExecuteResult(ok=True, status="at_node"),
-    )
+    bag = {'淨淨蘑菇': 5}
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_detail', 'zh': '技能详情-淨淨蘑菇'})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('gather_detail', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda *_a, **_k: ExecuteResult(ok=True, status='at_node'))
 
     def read_items():
-        bag["淨淨蘑菇"] = 9
+        bag['淨淨蘑菇'] = 9
         return dict(bag)
-
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        items={"淨淨蘑菇": 5},
-        do_click=lambda *_a: True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=lambda: 1,
-        read_page=lambda: type("P", (), {"node": "main_hud", "fresh": True})(),
-        read_items=read_items,
-        now_fn=clock.now,
-        sleep_fn=clock.sleep,
-    )
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda *_a: True, start_detail=True)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', items={'淨淨蘑菇': 5}, do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=lambda: 1, read_page=lambda: type('P', (), {'node': 'main_hud', 'fresh': True})(), read_items=read_items, now_fn=clock.now, sleep_fn=clock.sleep, resolve=native_resolve)
     assert r.ok is False
-    assert r.status == "gather_pending"
-    assert bag["淨淨蘑菇"] == 9
+    assert r.status == 'gather_pending'
+    assert bag['淨淨蘑菇'] == 9
 
 
 def test_skill_nearby_none_after_busy_is_not_idle(monkeypatch):
@@ -642,7 +442,6 @@ def test_skill_nearby_none_after_busy_is_not_idle(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
     clock = _Clock()
     seq = [1]
 
@@ -650,36 +449,12 @@ def test_skill_nearby_none_after_busy_is_not_idle(monkeypatch):
         if seq:
             return seq.pop(0)
         return None
-
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:淨淨蘑菇')
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "gather_detail", "zh": "技能详情-淨淨蘑菇"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("gather_detail", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.prepare_to",
-        lambda *_a, **_k: ExecuteResult(ok=True, status="at_node"),
-    )
-    r = execute_skill_nearby(
-        skill_id="herb",
-        item_name="淨淨蘑菇",
-        output="淨淨蘑菇",
-        do_click=lambda *_a: True,
-        grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
-        read_stp=read_stp,
-        read_page=lambda: type("P", (), {"node": "unknown", "fresh": False})(),
-        now_fn=clock.now,
-        sleep_fn=clock.sleep,
-        hold_s=0.0,
-    )
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_detail', 'zh': '技能详情-淨淨蘑菇'})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('gather_detail', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda *_a, **_k: ExecuteResult(ok=True, status='at_node'))
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('herb', '淨淨蘑菇', lambda *_a: True, start_detail=True)
+    r = execute_skill_nearby(skill_id='herb', item_name='淨淨蘑菇', output='淨淨蘑菇', do_click=sim_click, grab=lambda: np.zeros((128, 128, 3), dtype=np.uint8), read_stp=read_stp, read_page=lambda: type('P', (), {'node': 'unknown', 'fresh': False})(), now_fn=clock.now, sleep_fn=clock.sleep, hold_s=0.0, resolve=native_resolve)
     assert r.ok is False
-    assert r.status == "gather_pending"
+    assert r.status == 'gather_pending'

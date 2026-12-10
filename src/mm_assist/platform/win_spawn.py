@@ -79,7 +79,7 @@ def spawn_logged(
         env=env,
         stdout=out,
         stderr=err,
-        close_fds=False,
+        close_fds=True,
     )
 
 

@@ -413,7 +413,7 @@ def show_records(parent):
 
 def format_detail(row):
     lines = [f"进程：{row['pid']}　运行代：{row['run_started_at']}　结果：{row['result'] or '—'}",
-             '总耗时包含暂停；等待stp仅计实际等待分支。界面为最后一次独立观测，未知保持unknown；阶段耗时并不证明画面始终未变。输入坐标是请求，不能证明已点击或业务成功。',
+             '总耗时包含暂停；等待stp仅计实际等待分支。界面按独立观测时刻分段，未知保持unknown；输入坐标为请求位置。',
              '保留最近12小时更新的计划及明细；跨窗口运行的计划总计从其首次执行累积。',
              '阶段 / 最后观测界面 / 耗时：']
     lines += [f"{s['phase']} / {s['node']} / {s['duration_s']:.3f}秒 ({s['kind']})" for s in row['segments']]

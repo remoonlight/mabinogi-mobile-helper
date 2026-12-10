@@ -1,0 +1,5 @@
+---
+description: 共享项目规则入口
+alwaysApply: true
+---
+遵循仓库根目录 [AGENTS.md](../../AGENTS.md)；不在本目录复制模型表、审批链或全局工具说明。

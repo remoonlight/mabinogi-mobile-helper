@@ -1,0 +1,162 @@
+{
+  "documents": [
+    {
+      "path": "PROJECT_NOTES.md",
+      "bytes_before": 2173,
+      "bytes_after": 573,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/PRODUCT.md",
+      "bytes_before": 34287,
+      "bytes_after": 2874,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/TESTING.md",
+      "bytes_before": 35085,
+      "bytes_after": 3536,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/RUNTIME.md",
+      "bytes_before": 9691,
+      "bytes_after": 2710,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/life_click_list.md",
+      "bytes_before": 15920,
+      "bytes_after": 746,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/life_param_nav.md",
+      "bytes_before": 4967,
+      "bytes_after": 535,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "docs/STATUS.md",
+      "bytes_before": 37787,
+      "bytes_after": 41056,
+      "shared_file_with_concurrent_updates": true
+    },
+    {
+      "path": "knowledge/archive/life_loop/craft_catalog.md",
+      "bytes_before": 65178,
+      "bytes_after": 846,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/archive/life_loop/process_catalog.md",
+      "bytes_before": 9884,
+      "bytes_after": 720,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/templates/process/README.md",
+      "bytes_before": 2498,
+      "bytes_after": 1950,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/CODEMAP_statusbar.md",
+      "bytes_before": 27790,
+      "bytes_after": 9305,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/il2cpp_ui_stack.md",
+      "bytes_before": 1577,
+      "bytes_after": 937,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/statebar_mem_params.md",
+      "bytes_before": 1915,
+      "bytes_after": 418,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/living_skill_train.md",
+      "bytes_before": 2458,
+      "bytes_after": 549,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/one_click_repair.md",
+      "bytes_before": 2231,
+      "bytes_after": 484,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/world_map.md",
+      "bytes_before": 2582,
+      "bytes_after": 694,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/equip_durability_mem.md",
+      "bytes_before": 6623,
+      "bytes_after": 1840,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/hud_main_icons.md",
+      "bytes_before": 6435,
+      "bytes_after": 6459,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/il2cpp_overview.md",
+      "bytes_before": 9943,
+      "bytes_after": 8170,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/il2cpp_mem_verified.md",
+      "bytes_before": 19376,
+      "bytes_after": 17675,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/reports/life_memory_efficiency.md",
+      "bytes_before": 5702,
+      "bytes_after": 3966,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/reports/main_hud_entry_review.md",
+      "bytes_before": 2549,
+      "bytes_after": 1101,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/reports/il2cpp_rva_gap_20260910.md",
+      "bytes_before": 21460,
+      "bytes_after": 1681,
+      "shared_file_with_concurrent_updates": false
+    },
+    {
+      "path": "knowledge/ui/reports/tw_item_rune_worth_20260910.md",
+      "bytes_before": 40928,
+      "bytes_after": 41133,
+      "shared_file_with_concurrent_updates": false
+    }
+  ],
+  "shared_file_note": "STATUS also contains another chat's appended acceptance evidence; this task only condensed its implementation summary and refreshed coverage links. HISTORY was not edited by this task.",
+  "production_changes": [
+    "src/mm_assist/cli.py"
+  ],
+  "new_tools": [
+    "scripts/recipe_catalog.py",
+    "scripts/check_doc_commands.py",
+    "scripts/check_coverage_evidence.py",
+    "scripts/check_review_evidence.py"
+  ],
+  "updated_tools": [
+    "scripts/audit_agent_text.py",
+    "scripts/check_agent_policy.py"
+  ]
+}

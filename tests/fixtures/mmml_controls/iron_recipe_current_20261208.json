@@ -1,0 +1,210 @@
+{
+  "fact": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1987007725568,
+    "view_root": [
+      1987005283904,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          967.9990234375,
+          1088.0,
+          552.0,
+          80.0
+        ],
+        "element": 1986961329280,
+        "control": 1986959898976,
+        "labels": [
+          "前往加工"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1145.9990234375,
+          860.46875,
+          124.0,
+          132.0
+        ],
+        "element": 1987044089856,
+        "control": 1986995576832,
+        "labels": [
+          "材料:鐵礦石"
+        ]
+      },
+      {
+        "present": true,
+        "usable": false,
+        "rect": [
+          1186.0556640625,
+          527.984375,
+          361.943359375,
+          36.0
+        ],
+        "element": 1987044090496,
+        "control": 1986995578752,
+        "labels": [
+          "奇幻生活全方位會員加工時間縮短50%"
+        ]
+      }
+    ],
+    "positions": {
+      "奇幻生活全方位會員加工時間縮短50%": [
+        1186.0556640625,
+        527.984375,
+        361.943359375,
+        36.0
+      ],
+      "1": [
+        902.9990234375,
+        628.984375,
+        104.0,
+        104.0
+      ],
+      "材料:鐵礦石": [
+        1145.9990234375,
+        860.46875,
+        124.0,
+        132.0
+      ],
+      "前往加工": [
+        967.9990234375,
+        1088.0,
+        552.0,
+        80.0
+      ],
+      "附近設備：庫漢": [
+        967.9990234375,
+        1088.0,
+        552.0,
+        80.0
+      ]
+    },
+    "buttons": {
+      "奇幻生活全方位會員加工時間縮短50%": {
+        "present": true,
+        "usable": false,
+        "rect": [
+          1186.0556640625,
+          527.984375,
+          361.943359375,
+          36.0
+        ],
+        "element": 1987044090496,
+        "control": 1986995578752
+      },
+      "材料:鐵礦石": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1145.9990234375,
+          860.46875,
+          124.0,
+          132.0
+        ],
+        "element": 1987044089856,
+        "control": 1986995576832
+      },
+      "前往加工": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          967.9990234375,
+          1088.0,
+          552.0,
+          80.0
+        ],
+        "element": 1986961329280,
+        "control": 1986959898976
+      },
+      "返回": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          16.0,
+          16.0,
+          64.0,
+          64.0
+        ],
+        "element": 1986937198464,
+        "control": 1986601883040
+      }
+    },
+    "profile": "recipe",
+    "texts": [
+      "奇幻生活全方位會員加工時間縮短50%",
+      "1",
+      "鐵錠",
+      "將鐵礦石放入熔爐熔化，過濾雜質後凝固製作。",
+      "金屬加工設備 Lv. 1",
+      "加工時間需要 30秒",
+      "大成功機率 20.0%",
+      "所需材料",
+      "前往加工",
+      "附近設備：庫漢"
+    ],
+    "materials": {
+      "鐵礦石": 10
+    },
+    "facility": "metal",
+    "return_parent_identity": [
+      1986643638912,
+      1986638489712,
+      1986640702464,
+      1,
+      1986594745856
+    ],
+    "identity": [
+      1986999806976,
+      1987000769632,
+      1987005283904,
+      1,
+      1987007725568
+    ],
+    "game_pid": 20688,
+    "process_identity": {
+      "pid": 20688,
+      "birth": 134411333301378958,
+      "module_base": 140729567281152,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "48e0d5f03b052a9fd4d1cea16b6968c131dcd785f8e782edfa58cdf9c8a693d4",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140729567281152,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140731312635904,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "stack": [
+    "HudUIStepState",
+    "CraftingHubUIState",
+    "TutorialTooltipUIState",
+    "CraftingHubPopupUIInstance",
+    "AlteringFacilityPopupUIInstance",
+    "AlteringPanelPopupUIInstance"
+  ],
+  "captured_at": 1796688374.979417,
+  "source": "Current read_mmml_ui auto twice plus matching before/after stack, no game input; published native fact, not a raw-memory replay",
+  "screenshot": "logs/life_verify_20261001/goal_watch_20261207/network_cleared_current.png",
+  "screenshot_sha256": "57a010ed6e820d00896b9a656ad5cf6b67371c6e6ca8b065c69b010b3ff5990b"
+}

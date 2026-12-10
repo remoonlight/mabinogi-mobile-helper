@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 from __future__ import annotations
 
 import ast
+import tomllib
 from pathlib import Path
 
 from mm_assist.config import ROOT
@@ -37,6 +37,18 @@ def test_no_forbidden_modules():
         if bad:
             hits.append(f"{path.relative_to(ROOT)}: {sorted(bad)}")
     assert hits == []
+
+
+def test_ocr_backend_retired():
+    from mm_assist.perception import ocr
+    from mm_assist.nav import map_atlas
+
+    assert not hasattr(ocr, 'ocr_image') and not hasattr(ocr, '_engine')
+    assert not hasattr(map_atlas, 'ocr_image')
+    dependencies = tomllib.loads((ROOT / 'pyproject.toml').read_text('utf8'))['project']['dependencies']
+    assert not any('rapidocr' in item.lower() for item in dependencies)
+    for path in SRC.rglob('*.py'):
+        assert not any(name.startswith(('rapidocr', 'onnxruntime')) for name in _imports(path))
 
 
 def test_openprocess_is_readonly():

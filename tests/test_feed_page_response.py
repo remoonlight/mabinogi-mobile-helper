@@ -1,13 +1,7 @@
-"""A dispatched feed must leave the recipe before its flow can complete.
-
-External native UI facts are controlled; no game reads or inputs occur here.
-Business deductions/queues remain a separate acceptance check.
-"""
+from native_geometry import synthetic_frame
 import copy
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
 import pytest
 
 from mm_assist.config import ROOT
@@ -18,20 +12,21 @@ from test_facility_memory import sample
 
 @pytest.mark.parametrize('case', ['closed', 'delayed', 'unchanged', 'changed_pair',
                                   'wrong_facility', 'remote', 'pause', 'exception',
-                                  'black', 'missing_image'])
+                                  'native_window','native_resize',
+                                  'native_aspect','native_missing_geometry'])
 def test_feed_requires_fresh_uncovered_same_facility_without_reclick(monkeypatch, case):
-    fact = select_facility_view(sample('metal_arrived')['render'], 0)
-    state = {'clicked': False, 'clock': 0., 'reads': 0}
+    raw = sample('metal_arrived')
+    fact = select_facility_view(raw['render'], 0)
+    fact['identity'] = [raw['instance'], raw['handle'], raw['forest'], raw['element_id'], raw['render']['window']]
+    state = {'clicked': False, 'clock': 0., 'reads': 0,'post_grabs':0}
     clicks, issued = [], []
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/metal_standalone.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/metal_standalone.png')
     assert frame is not None
 
     def grab():
         if state['clicked']:
-            if case == 'black':
-                return np.zeros_like(frame)
-            if case == 'missing_image':
-                return None
+            state['post_grabs']+=1
+            pytest.fail('native post-feed verification called screenshot')
         return frame
 
     def memory():
@@ -41,7 +36,6 @@ def test_feed_requires_fresh_uncovered_same_facility_without_reclick(monkeypatch
         if case == 'exception':
             raise RuntimeError('offline post-feed read failed')
         if case in ('unchanged', 'pause') or case == 'delayed' and state['reads'] <= 4:
-            # Active-facility reader rejects an extra recipe/unknown player.
             return None
         if case == 'changed_pair' and state['reads'] % 2:
             return None
@@ -69,20 +63,32 @@ def test_feed_requires_fresh_uncovered_same_facility_without_reclick(monkeypatch
                         lambda *a, **k: {'ok': True, 'label': '加工',
                                         'at_facility': True, 'click_client': [1492, 1353]})
     monkeypatch.setattr(ui_logic, 'wait_ui_params_refresh', lambda **k: True)
-    result = process._run_process(None, facility='metal', recipe='鐵錠', mode='feed',
-        items={'鐵礦石': 187}, do_click=click, read_items=None, grab=grab,
+    native_window=case.startswith('native_')
+    win=SimpleNamespace(hwnd=123,width=1920,height=1440) if native_window else None
+    def current_client(_):
+        if state['clicked']:
+            if case=='native_resize':return SimpleNamespace(width=1280,height=960)
+            if case=='native_aspect':return SimpleNamespace(width=1920,height=1080)
+            if case=='native_missing_geometry':return SimpleNamespace(width=0,height=0)
+        return win
+    monkeypatch.setattr('mm_assist.platform.window.refresh_window',current_client)
+    monkeypatch.setattr('mm_assist.platform.capture.grab_client',lambda *a:pytest.fail('native facility called screenshot'))
+    result = process._run_process(win, facility='metal', recipe='鐵錠', mode='feed',
+        items={'鐵礦石': 187}, do_click=click, read_items=None, grab=None if native_window else grab,
         on_progress=None, root=None, sleep_fn=sleep, read_stp=lambda: 0,
         facilities={'metal': ()}, defer_completion=True,
         on_action_issued=lambda: issued.append(True), memory_reader=memory)
 
     assert clicks == [(1492, 1353)] and issued == [True]
     assert result.action_issued, 'post-dispatch failure must retain the major action fact'
-    assert result.ok is (case in ('closed', 'delayed'))
+    accepted=case in ('closed','delayed','native_window','native_resize')
+    assert result.ok is accepted
     if case == 'pause':
         assert result.status == 'cancel'
-    elif case not in ('closed', 'delayed'):
+    elif not accepted:
         assert result.status == 'feed_page_unverified'
     assert state['clock'] <= 2.1
+    assert state['post_grabs']==0
 
 
 def test_debug_feed_unverified_preserves_plan_and_major_action_on_resume(monkeypatch):

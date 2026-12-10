@@ -1,0 +1,25 @@
+{
+  "id": "process_medicine_傷痕花粉末_20261205",
+  "name": "傷痕花粉末",
+  "label": "傷痕花粉末",
+  "file": "傷痕花粉末_20261205.png",
+  "rel_dir": "knowledge/templates/process/medicine",
+  "source_frame": "tests/fixtures/process_stance/scar_powder_after_20261205.png",
+  "source_sha256": "1b4e23b3fa226d134811f61dc9a14b25f406e29d7f48dafcfa1e6b5b1ce2e06b",
+  "source_dimensions": [
+    1920,
+    1440
+  ],
+  "crop_client_px": [
+    1195,
+    451,
+    168,
+    36
+  ],
+  "transform": "exact crop; no resize",
+  "coordinate_source": "inspected full recipe label in preserved failed game_frame; third column, first visible row after downpaging",
+  "template_sha256": "a098b6512ceb733238281e51b43093c767f40610f622da17e93abde42c56b7e8",
+  "failure_watch_pid": 13116,
+  "failure_run_started_at": 1796479389.5970874,
+  "failure_plan_id": "p3"
+}

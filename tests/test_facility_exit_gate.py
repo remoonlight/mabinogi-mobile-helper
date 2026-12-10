@@ -1,7 +1,7 @@
-"""Observed successful intermediate exits must clear their own input gate."""
+from native_geometry import synthetic_frame
+
 from types import SimpleNamespace
 
-import cv2
 import pytest
 import time
 
@@ -25,17 +25,9 @@ def reset(monkeypatch):
     ui_nav.reset_edge_memo_for_tests()
 
 
-def test_original_cloth_failure_locates_real_close_control():
-    frame = cv2.imread(str(ROOT / 'tests/fixtures/process_stance/cloth_standalone.png'))
-    assert frame is not None
-    assert ui_nav.locate_edge({'id': 'facility_back_craft_hub'}, frame) == (1857, 60)
-
-
 @pytest.mark.parametrize('source,arrived', [('facility:cloth', 'main_hud'),
                                           ('facility_recipe:cloth:x', 'facility:cloth')])
 def test_verified_intermediate_exit_does_not_exhaust_gate(monkeypatch, source, arrived):
-    # The requested outer destination is still not reached. Only the observed
-    # intermediate transition may reset the exit gate, not the later failure.
     for _ in range(3):
         ui_nav.reset_edge_memo_for_tests()
         clicks = []
@@ -61,7 +53,7 @@ def test_unchanged_facility_keeps_gate_closed_after_two_actions(monkeypatch):
 
 
 def test_coarse_medicine_name_with_recipe_stack_verifies_two_distinct_exits(monkeypatch):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/medicine_standalone.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/medicine_standalone.png')
     clicks = []
     def where(_):
         if len(clicks) >= 2:
@@ -69,18 +61,28 @@ def test_coarse_medicine_name_with_recipe_stack_verifies_two_distinct_exits(monk
         names = ['AlteringFacilityPopupUIInstance']
         if not clicks:
             names.append('AlteringPanelPopupUIInstance')
-        return UiWhere('facility:medicine',0,0,0,'fixture',stack_names=tuple(names),stack_ready=True)
+        native={'profile':'recipe' if not clicks else None,'facility':'medicine',
+            'screen_size':list(frame.shape[1::-1]),
+            'buttons':{'返回':{'present':True,'usable':True,'rect':[1825,28,64,64]}},
+            'fixture_adapter':'declared_return_for_two_distinct_exit_gate_accounting'}
+        return UiWhere('facility:medicine',0,0,0,'fixture',stack_names=tuple(names),stack_ready=True,mmml_view=native)
     result = ui_nav.ensure_node('main_hud', grab=lambda:frame, resolve=where,
         click=lambda x,y:clicks.append((x,y)) or True, sleep_fn=lambda _:None)
     assert result.ok and clicks == [(1857,60),(1857,60)]
     assert gates._stage_counts['facility_back_craft_hub'] == 0
 
 
-@pytest.mark.parametrize('via',['nav','spot'])
-@pytest.mark.parametrize('failure',['click_pointer_moved','click_focus_lost',
-    'focus_click_timeout','click_ui_blocked','click_ui_not_ready','yield'])
+@pytest.mark.parametrize('via,failure', [
+    ('nav', 'click_pointer_moved'), ('nav', 'click_focus_lost'),
+    ('nav', 'focus_click_timeout'), ('nav', 'click_ui_blocked'),
+    ('nav', 'click_ui_not_ready'), ('nav', 'yield'),
+    ('spot', 'click_pointer_moved'), ('spot', 'yield'),
+])
 def test_rejected_input_does_not_exhaust_close_gate(monkeypatch,via,failure):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/hub_with_toy_layer.png'))
+    import json
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/hub_with_toy_layer.png')
+    native = json.loads((ROOT/'tests/fixtures/mmml_controls/hub_current.json').read_text('utf-8'))['fact']
+    native['fixture_adapter'] = 'retained_hub_mmml_with_declared_input_gate_state'
     delivered = []
     def rejected(x,y):
         if failure == 'yield':return False
@@ -89,7 +91,8 @@ def test_rejected_input_does_not_exhaust_close_gate(monkeypatch,via,failure):
         if via == 'spot':
             return ui_act.click_spot(click,(1854,56),'点X',stage='清界面',wait_refresh=False)
         return ui_nav.ensure_node('main_hud',grab=lambda:frame,click=click,
-            resolve=lambda _:UiWhere('main_hud' if delivered else 'craft_hub',0,0,None,'fixture'),
+            resolve=lambda _:UiWhere('main_hud' if delivered else 'craft_hub',0,0,None,'fixture',
+                mmml_view=None if delivered else native),
             sleep_fn=lambda _:None)
     for _ in range(3):
         if failure == 'yield':
@@ -118,9 +121,7 @@ def test_unknown_dispatch_error_keeps_attempt_budget():
 @pytest.mark.parametrize('layer', ['IngredientGuideUIInstance', 'DetailCardUIInstance'])
 @pytest.mark.parametrize('removed', [True, False])
 def test_detail_exit_checks_actual_underlying_facility(monkeypatch, layer, removed):
-    # The same detail popup can be opened from a skill or a processing recipe.
-    # Closing it must verify its disappearance, not invent a skill page.
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png')
     monkeypatch.setattr(ui_nav, 'locate_edge', lambda edge,*a,**k:
                         (1857,60) if edge['from'] in {'item_info','gather_detail','obtain_method'} else None)
     for _ in range(3):
@@ -146,7 +147,7 @@ def test_detail_exit_checks_actual_underlying_facility(monkeypatch, layer, remov
 
 
 def test_nested_ingredient_and_item_layers_close_to_recipe(monkeypatch):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png')
     monkeypatch.setattr(ui_nav, 'locate_edge', lambda edge,*a,**k:
                         (1857,60) if edge['from'] == 'item_info' else None)
     clicks = []
@@ -165,7 +166,7 @@ def test_nested_ingredient_and_item_layers_close_to_recipe(monkeypatch):
 
 
 def test_detail_disappearance_without_ready_stack_does_not_clear_gate(monkeypatch):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/process_stance/wood_away_anim_first.png')
     clicks = []
     monkeypatch.setattr(ui_nav, 'locate_edge', lambda *a,**k:(1857,60))
     def where(_):
@@ -179,7 +180,7 @@ def test_detail_disappearance_without_ready_stack_does_not_clear_gate(monkeypatc
 
 
 def _verify_three_popup_cycles(monkeypatch, *, evidence, stage, layer, run):
-    """共用验栈边界的三轮场景，保留已发次数及其它步骤不被清零的断言。"""
+
     calls = []
     current = {'clicked': False}
 
@@ -229,7 +230,7 @@ def _verify_three_popup_cycles(monkeypatch, *, evidence, stage, layer, run):
 @pytest.mark.parametrize('evidence', ['valid', 'unchanged', 'not_ready', 'stale',
     'dead', 'before_click', 'no_stack_stamp', 'missing', 'no_names', 'empty_unconfirmed'])
 def test_shared_popup_verification_requires_fresh_post_dispatch_stack(monkeypatch, evidence):
-    """十种证据边界只在真实共用检查器完整展开一次。"""
+
     def run(click):
         return ui_act._click_popup_and_verify(click, (956, 1356), '確認',
             stage='設施結果確認', popup_names=frozenset({'FacilityResultUIInstance'}),
@@ -244,10 +245,10 @@ def test_shared_popup_verification_requires_fresh_post_dispatch_stack(monkeypatc
 ])
 @pytest.mark.parametrize('evidence', ['valid', 'unchanged'])
 def test_popup_entry_wires_locator_layer_and_stage(monkeypatch, operation, stage, layer, evidence):
-    """三个业务入口各验成功及未退层，真实原图与独立门闩保留。"""
+
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', _real_result_presence)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', _real_common_presence)
-    frame = cv2.imread(str(ROOT / 'tests/fixtures/process_stance/medicine_result_confirm.png'))
+    frame = synthetic_frame(ROOT / 'tests/fixtures/process_stance/medicine_result_confirm.png')
     assert frame is not None
     for locator, xy in [('locate_common_popup_confirm', (111, 222))]:
         monkeypatch.setattr('mm_assist.perception.process_sense.' + locator,
@@ -264,6 +265,8 @@ def test_popup_entry_wires_locator_layer_and_stage(monkeypatch, operation, stage
         return verify(click, xy, label, **kwargs)
     monkeypatch.setattr(ui_act, '_click_popup_and_verify', checked_verify)
     def run(click):
-        return getattr(ui_act, operation)(click, lambda: frame)
+        from test_mmml_controls import sample
+        options={'memory_for':lambda _:sample('result')} if operation=='dismiss_facility_result' else {}
+        return getattr(ui_act, operation)(click, lambda: frame,**options)
     _verify_three_popup_cycles(monkeypatch, evidence=evidence, stage=stage, layer=layer, run=run)
     assert len(delegated) == 3

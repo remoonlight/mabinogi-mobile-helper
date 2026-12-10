@@ -45,12 +45,13 @@ def test_only_unfinished_skill_can_be_selected_despite_round_counts(level):
     ('採集藥草', 30, '柔柔蘑菇', '增幅蘑菇'),
     ('昆蟲採集', 25, '荒涼的昆蟲群', '荒蕪的昆蟲群'),
 ])
-def test_highest_registered_tier_and_lower_level_fallback(skill, threshold, current, previous):
+def test_highest_registered_tier_without_lower_level_fallback(skill, threshold, current, previous):
     snap = full_snapshot()
-    for level, expected in ((threshold - 1, previous), (threshold, current)):
+    assert current != previous
+    for level in (threshold - 1, threshold):
         skills = tuple(replace(row, level=level) if row.name == skill else row for row in snap.skills)
         plan = planner.plan_life(replace(snap, skills=skills))
-        assert [(p.skill, p.detail) for p in plan] == [(skill, expected)] * 10
+        assert [(p.skill, p.detail) for p in plan] == [(skill, current)] * 10
 
 
 def test_daily_training_caps_at_30_in_planner_and_remaining_queue():

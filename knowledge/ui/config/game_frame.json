@@ -5,18 +5,18 @@
     1920,
     1440
   ],
-  "hwnd": 264030,
+  "hwnd": 3935688,
   "title": "瑪奇 Mobile",
   "screen": {
-    "left": 1039,
-    "top": 318,
+    "left": 962,
+    "top": 316,
     "width": 1920,
-    "height": 1431
+    "height": 1440
   },
   "scale": [
     1.0,
-    0.9938
+    1.0
   ],
-  "updated": "2026-11-26T15:50:28",
+  "updated": "2026-12-10T15:16:37",
   "note": "识别截屏与点击均相对此客户区；标定坐标按 design_resolution 缩放"
 }

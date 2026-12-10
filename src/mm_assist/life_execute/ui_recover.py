@@ -22,9 +22,10 @@ def recover_once(
     cancelled: Callable[[], bool] | None = None,
     after_input_at: float = 0.0,
     on_dispatch: Callable[[float], None] | None = None,
+    native_only: bool = False,
 ) -> dict:
     """未到主界面才按 Esc；成功须新帧、输入后的就绪栈及独立 HUD。"""
-    del trigger, click  # 保留旧调用签名；脱困不点击确认、加工标签或业务按钮。
+    del trigger
     from mm_assist.life_execute.ui_logic import graph_node, resolve_navigation
     from mm_assist.life_execute.ui_nav import _hud_xy, _verify_late_edges
     from mm_assist.memory.readers.ui_stack import input_blocking_layers
@@ -35,15 +36,16 @@ def recover_once(
     if grab is None:
         if win is None:
             return {'ok': False, 'action': 'press_escape', 'status': 'need_context', 'where_node': ''}
-        from mm_assist.platform.capture import grab_client
-        grab = lambda: grab_client(win)
+        from mm_assist.life_plan.game_stop import sample_client
+        grab = lambda: sample_client(win,native_only=native_only)
     if press_esc is None and win is None:
         return {'ok': False, 'action': 'press_escape', 'status': 'need_context', 'where_node': ''}
-    resolver = resolve or resolve_navigation
+    resolver = resolve or ((lambda frame: resolve_navigation(frame, native_only=True)) if native_only else resolve_navigation)
     sleeper = sleep_fn or time.sleep
     own_production = win is not None and not in_test_mode() and not in_production_mode()
     sent_at = after_input_at
     esc_sent = False
+    action = 'press_escape'
 
     def stopped():
         check_abort()
@@ -56,12 +58,14 @@ def recover_once(
                 and not input_blocking_layers(where.stack_names))
 
     def hud(where, frame):
+        if native_only:
+            return (where.node == 'main_hud' and where.menu == 0 and where.dlg == 0
+                    and where.source == 'direct+mem'
+                    and (getattr(where, 'mmml_view', None) or {}).get('profile') == 'hud')
         return (graph_node(where.node) == 'main_hud' and where.menu == 0 and where.dlg == 0
                 and _hud_xy(frame, 'menu', root=root) is not None)
 
     def idle(where, *, after=0.0):
-        # Direct navigation identifies the page/stack and intentionally has no
-        # action bit. Read that fact separately; None never means idle.
         if where.stp is not None:
             return where.stp
         from mm_assist.life_plan.action_finish import read_completion_stp
@@ -69,7 +73,7 @@ def recover_once(
         return sample.stp if sample.fresh and sample.timestamp > after else None
 
     def result(ok, status, node='', *, waiting=False):
-        return {'ok': ok, 'action': 'press_escape', 'status': status, 'where_node': node,
+        return {'ok': ok, 'action': action, 'status': status, 'where_node': node,
                 'esc_sent': esc_sent, 'sent_at': sent_at, 'waiting': waiting}
 
     def wait_refresh():
@@ -95,7 +99,14 @@ def recover_once(
         if stopped():
             return result(False, 'cancel')
         stp = idle(where, after=sent_at)
-        if not fresh(where, after=sent_at) or not where.known or stp != 0:
+        close_xy = None
+        if fresh(where, after=sent_at) and where.known and where.node == 'inventory' and stp is None:
+            from mm_assist.life_execute.ui_nav import locate_edge
+            native = getattr(where, 'mmml_view', None) or {}
+            if native.get('profile') == 'inventory' and native.get('src') == 'unity_collection':
+                close_xy = locate_edge({'id': 'inventory_close_main_hud', 'from': 'inventory', 'to': 'main_hud'},
+                    frame, root=root, native_only=True, memory_view=native)
+        if not fresh(where, after=sent_at) or not where.known or (stp != 0 and close_xy is None):
             return result(False, 'stp_busy' if stp == 1 else 'page_not_ready',
                           where.node, waiting=True)
         _verify_late_edges(where, frame_started_at=frame_started)
@@ -104,10 +115,20 @@ def recover_once(
         if graph_node(where.node) == 'main_hud':
             return result(False, 'page_not_ready', where.node, waiting=True)
         if sent_at:
-            # Resume observing an already sent Esc; never send it again just
-            # because its first post-input frame was late/unready.
-            return result(False, 'escape_unverified', where.node)
-        if press_esc is not None:
+            return result(False, 'escape_unverified', where.node, waiting=close_xy is not None)
+        if close_xy is not None:
+            action = 'close_inventory'
+            if click is not None:
+                closed = click(*close_xy)
+            else:
+                from mm_assist.life_plan.live_test import inspect_nav_watch_ready
+                _, refuse = inspect_nav_watch_ready(root=root)
+                if refuse:return result(False, f'click_watch_not_ready: {refuse}', where.node)
+                if stopped():return result(False, 'cancel', where.node)
+                from mm_assist.safety.input import click_client
+                closed = click_client(win, *close_xy, method='sendinput', refocus=True)
+            if closed is False:return result(False, 'close_rejected', where.node)
+        elif press_esc is not None:
             press_esc()
         else:
             from mm_assist.life_plan.live_test import inspect_nav_watch_ready
@@ -118,10 +139,9 @@ def recover_once(
                 return result(False, 'cancel', where.node)
             press_escape(win=win)
         sent_at = time.time()
-        esc_sent = True
+        esc_sent = close_xy is None
         if on_dispatch is not None:
             on_dispatch(sent_at)
-        # 短段等待，暂停/F8/换代不等到两秒结束才响应。
         if not wait_refresh():
             return result(False, 'cancel', where.node)
         frame_started = time.time()

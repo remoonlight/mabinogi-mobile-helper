@@ -1,0 +1,195 @@
+{
+  "pid": 29064,
+  "ts_unix": 1796627340.1344702,
+  "family": "craft_hub",
+  "ui": "menu",
+  "ui_detail": "craft_hub:altering",
+  "ui_source": "mem",
+  "ui_params": "stp=?",
+  "ui_stack": "设施结果 > 加工设施 > TutorialTooltipUIState > 制作 > HudUIStepState",
+  "ui_stack_names": [
+    "HudUIStepState",
+    "CraftingHubUIState",
+    "FacilityResultUIState",
+    "TutorialTooltipUIState",
+    "AlteringFacilityPopupUIInstance",
+    "FacilityResultUIInstance"
+  ],
+  "ui_stack_ready": true,
+  "ui_stack_empty_ok": false,
+  "ui_relation": "制作-加工-设施",
+  "geo": "艾明馬夏",
+  "mem_xy": [
+    85.3569564819336,
+    -51.77315902709961
+  ],
+  "mem_source": "map_component",
+  "map_type": null,
+  "mem_status": "ok",
+  "memory_diagnostic": {
+    "pid": 16012,
+    "reason": "",
+    "build": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "48365f8aad2e6d7e0638e28da07edcd996c382cae57bb1a349a559a188380b24",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified",
+      "checked_at": 1796627154.0619526
+    },
+    "access": {},
+    "scan": {
+      "coverage_complete": false,
+      "bytes_read": 890338151,
+      "regions_visited": 12,
+      "candidate_count": 9,
+      "reason": "heap_read_busy",
+      "interrupted_by": "ui_read_request",
+      "rejected_candidates": 2,
+      "read_failures": 0,
+      "regions_total": 8925,
+      "accepted_candidates": 7,
+      "resumed": false,
+      "coverage_scope": "current_region_snapshot_slice",
+      "elapsed_s": 0.3967488999478519,
+      "sequence": 2,
+      "pid": 16012,
+      "sampled_at": 1796627154.4825437
+    },
+    "scan_stale": true
+  },
+  "stop_diagnostic": {
+    "value": null,
+    "source": "none",
+    "memory_sampled_at": 1796627155.5024364,
+    "sampler_running": true,
+    "generation": 1
+  },
+  "memory_process": {
+    "pid": 16012,
+    "birth": 134410832653176816,
+    "module_base": 140706399125504,
+    "build_id": "tw-20261202-unity-b1ef9f51",
+    "config_sha256": "48365f8aad2e6d7e0638e28da07edcd996c382cae57bb1a349a559a188380b24",
+    "module_paths": {
+      "GameAssembly.dll": [
+        140706399125504,
+        "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+      ],
+      "UnityPlayer.dll": [
+        140707132801024,
+        "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+      ]
+    },
+    "files": {
+      "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+      "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+      "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+    },
+    "verified": true,
+    "reason": "verified"
+  },
+  "menu_open": true,
+  "dialog_active": false,
+  "map_open": false,
+  "profile_open": false,
+  "profile_category": null,
+  "profile_identity": null,
+  "craft_current_category": null,
+  "craft_identity": null,
+  "map_identity": null,
+  "map_view": null,
+  "mmml_view": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1797043336704,
+    "view_root": [
+      1808212049280,
+      1
+    ],
+    "positions": {
+      "確認": [
+        487.99951171875,
+        1088.0,
+        624.0,
+        80.0
+      ]
+    },
+    "buttons": {
+      "確認": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          487.99951171875,
+          1088.0,
+          624.0,
+          80.0
+        ],
+        "element": 1808191007232,
+        "control": 1808005905376
+      }
+    },
+    "profile": "result",
+    "texts": [
+      "點擊道具即可查看詳細資訊",
+      "確認"
+    ],
+    "facility": "food",
+    "identity": [
+      1810762748288,
+      1808238949504,
+      1808212049280,
+      1,
+      1797043336704
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "48365f8aad2e6d7e0638e28da07edcd996c382cae57bb1a349a559a188380b24",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "craft_hub_category": 1,
+  "cbt": null,
+  "stp": null,
+  "craft_tab": "加工",
+  "ui_stack_ts": 1796627340.1059396
+}

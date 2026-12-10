@@ -5,17 +5,14 @@ from unittest.mock import patch
 
 import pytest
 
-from mm_assist.life_plan.types import SLOT_CAP, QueueSlot
 from mm_assist.memory.readers import facility_queue as fq
 from mm_assist.memory.readers.facility_queue import (
-    pick_latest_slots,
     progress_from_ticks,
     resolve_sheet_name,
     sheet_facility_type,
     ticks_to_seconds,
 )
 from mm_assist.memory.readers.mm_dict import iter_key_int_pairs
-from mm_assist.perception.process_sense import parse_queue_percents
 
 
 def test_sheet_id_maps_juice():
@@ -50,8 +47,8 @@ def test_ticks_to_seconds_dotnet():
 
 @pytest.mark.parametrize("remaining_ms", [500, 10_000_000, 12_800_000])
 def test_remaining_seconds_use_timestamp_unit_not_delta_size(remaining_ms):
-    # Current read fixture: Unix milliseconds. Long queues crossed the old
-    # 10,000,000 threshold and were incorrectly displayed as about one second.
+
+
     now = 1_790_866_419_819
     start = now - 1000
     ratio, remain = progress_from_ticks(start, now + remaining_ms, now=now)
@@ -66,55 +63,10 @@ def test_tick_timestamp_keeps_subsecond_precision_near_completion():
     assert remain == pytest.approx(0.05)
 
 
-def test_ocr_percent_glue():
-    assert parse_queue_percents("0% 淨淨蘑菇汁液") == [0]
-    assert parse_queue_percents("12％ 槽2 88%") == [12, 88]
-    assert parse_queue_percents("无进度") == []
-
-
-def test_pick_latest_slots_dedupes_and_keeps_five():
-    recs = []
-    for i, start in enumerate((10, 20, 30, 40, 20, 50)):
-        recs.append(
-            (
-                start,
-                QueueSlot(
-                    recipe="淨淨蘑菇汁液",
-                    done=False,
-                    progress_ratio=0.1 * i,
-                    sheet_id=393824971,
-                ),
-            )
-        )
-    slots = pick_latest_slots(recs, cap=5)
-    assert len(slots) == 5
-    assert [round(float(s.progress_ratio or 0), 1) for s in slots] == [0.0, 0.1, 0.2, 0.3, 0.5]
-
-
-def test_pick_latest_slots_six_recs_keeps_five():
-    recs = []
-    for i, start in enumerate((10, 20, 30, 40, 50, 60)):
-        recs.append(
-            (
-                start,
-                QueueSlot(
-                    recipe="淨淨蘑菇汁液",
-                    done=False,
-                    progress_ratio=0.1 * i,
-                    sheet_id=393824971,
-                ),
-            )
-        )
-    slots = pick_latest_slots(recs)
-    assert SLOT_CAP == 5
-    assert len(slots) == 5
-    assert [round(float(s.progress_ratio or 0), 1) for s in slots] == [0.1, 0.2, 0.3, 0.4, 0.5]
-
-
 def test_read_slot_caps_accepts_current_six_and_leaves_invalid_capacity_unknown(monkeypatch):
     cfg = fq._cfg()
     queue_class = int(cfg['typeinfo_rva']['AlteringFacilityQueueComponent'], 0)
-    reads = {0x3000: [(0, 6), (1, 1), (2, 8), (4, 5)]}
+    reads = {0x3000: [(0, 6), (1, 1), (2, 8), (4, 5), (5, 6)]}
     hints = {}
     scans = []
     monkeypatch.setattr(fq, 'module_base', lambda *a: 1)
@@ -130,11 +82,11 @@ def test_read_slot_caps_accepts_current_six_and_leaves_invalid_capacity_unknown(
         return [0x1000] if hit_filter('_', 0x1000) else []
 
     monkeypatch.setattr(fq, 'scan_klass_objects', scan)
-    assert fq.read_facility_slot_caps(None, 7) == {'metal': 6, 'wood': 1, 'cloth': 8, 'medicine': 5}
+    assert fq.read_facility_slot_caps(None, 7) == {'metal': 6, 'wood': 1, 'cloth': 8, 'medicine': 5, 'food': 6}
     assert scans == [queue_class]
     reads[0x3000] = [(0, 5), (1, 0), (2, 9), (4, -1)]
     assert fq.read_facility_slot_caps(None, 7) == {'metal': 5}
-    reads[0x3000] = [(0, 5), (0, 6)]  # 重复键拒绝，不取最后一份。
+    reads[0x3000] = [(0, 5), (0, 6)]
     assert fq.read_facility_slot_caps(None, 7) is None
 
 

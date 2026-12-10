@@ -4,6 +4,7 @@ import pytest
 
 from mm_assist.life_plan import bar_ui, controller, facility_sim, planner
 from mm_assist.life_plan.execute import is_nav_result, is_sense_result
+from mm_assist.life_plan.elixir_reserve import FOOD_GOALS
 from mm_assist.life_plan.types import CYCLE_SIZES, ExecuteResult, LifeSnapshot, PlanItem, QueueSlot
 
 
@@ -26,8 +27,8 @@ def setup_queue(monkeypatch, queue, snap=None, *, pause_on_failure=False):
 
 
 def test_finished_targets_only_train_and_claim():
-    snap = LifeSnapshot(ok=True, items={**CYCLE_SIZES, "鋼錠": 999, "煤炭": 999,
-                                        "高級混合強化秘藥(山崩)": 100,
+    snap = LifeSnapshot(ok=True, items={**CYCLE_SIZES, **FOOD_GOALS, "鋼錠": 999, "煤炭": 999,
+                                        "高級混合強化秘藥(山崩)": 100, "卓越繃帶": 100,
                                         "增幅蘑菇汁液": 150, "箭花": 250, "血紅藥草": 250,
                                         "滴答螢火蟲": 250, "獨角仙": 250})
     plan = planner.plan_life(snap)
@@ -43,9 +44,9 @@ def test_failed_claim_is_skipped_until_new_snapshot(monkeypatch):
     bar_ui._note_fail_and_continue(win=None, item=st.current, reason='no_claim_ui')
     st = controller.tick_facility_progress(now=1001)
     assert st.current == gather and claim not in st.queue
-    assert facility_sim.peek_facility_sim().slots['metal']  # No fake receipt.
+    assert facility_sim.peek_facility_sim().slots['metal']
     st = controller.tick_facility_progress(now=1601)
-    assert st.current == gather  # Fresh data does not replace the visible batch.
+    assert st.current == gather
     from dataclasses import replace
     monkeypatch.setattr(controller, 'take_snapshot', lambda **k: replace(snapshot(), taken_at=k['now']))
     controller.acknowledge_done(gather.id, now=1602)
@@ -59,8 +60,8 @@ def test_successful_claim_not_recreated_from_old_slots(monkeypatch):
     gather = replace(planner.training_item(snapshot()), id='p2')
     setup_queue(monkeypatch, [claim, gather])
     controller.acknowledge_done(claim.id, now=1001)
-    # A successful claim requests a new authoritative read. Keep the real
-    # planner and model the actual cleared slots rather than replaying old ones.
+
+
     monkeypatch.setattr(controller, 'plan_life', planner.plan_life)
     monkeypatch.setattr(controller, 'take_snapshot', lambda **k: replace(
         snapshot(), facilities={'metal': ()}, items={**CYCLE_SIZES, '增幅蘑菇汁液': 150,
@@ -107,7 +108,7 @@ def test_pending_action_waits_without_executing_again(monkeypatch):
     assert '等待采集结束' in controller.get_controller().current_action
 
 
-def test_unissued_unknown_skips_but_busy_preserves_plan(monkeypatch):
+def test_unissued_unknown_retries_then_skips_but_busy_preserves_plan(monkeypatch):
     first=PlanItem('p1','gather','采集 蘑菇',recipe='淨淨蘑菇')
     other=PlanItem('p2','gather','采集 銅礦石',recipe='銅礦石')
     for status in ('stp_busy','unknown_ui'):
@@ -118,6 +119,8 @@ def test_unissued_unknown_skips_but_busy_preserves_plan(monkeypatch):
             assert controller.get_controller().current == first
             assert first in controller.get_controller().queue
         else:
+            assert controller.get_controller().current == first
+            for _ in range(4):bar_ui.pump_life_once(None,None)
             assert controller.get_controller().current==other
             assert first not in controller.get_controller().queue
 
@@ -327,21 +330,22 @@ def test_unissued_process_wait_status_skips_and_preserves_evidence(monkeypatch,s
     gather=PlanItem('p2','gather','采集 銅礦石',recipe='銅礦石')
     st0=setup_queue(monkeypatch,[feed,gather],LifeSnapshot(ok=True))
     calls=[];recovers=[];shots=[]
-    monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',lambda *a,**k:recovers.append(1))
+    monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',lambda *a,**k:recovers.append(1) or {'ok':True})
     monkeypatch.setattr('mm_assist.life_plan.anomalies.cache_fail_shot',lambda *a,**k:shots.append('shot') or 'failure.png')
     monkeypatch.setattr('mm_assist.life_plan.execute.try_execute',lambda item,**k:calls.append(item.id) or wait)
-    bar_ui.pump_life_once(None,None)
+    for attempt in range(5):
+        bar_ui.pump_life_once(None,None)
+        if attempt < 4:assert controller.get_controller().current == feed
     st=controller.get_controller()
-    # 2026-10-04: user requests two recovery attempts before final skip.
-    assert calls==['p1']
-    assert len(recovers) == (0 if status == 'click_yield' else 2)
-    assert shots == (['shot'] if status == 'click_yield' else ['shot', 'shot'])
+    assert calls==['p1']*6
+    assert len(recovers) == 1
+    assert shots == ['shot', 'shot']
     assert st.current==gather and feed not in st.queue
     assert st.life_started_at==st0.life_started_at and st.fail_n==0
     import json
     from mm_assist.life_plan import anomalies
     rows=[json.loads(x) for x in (anomalies.ROOT/anomalies.LOG_REL).read_text(encoding='utf-8').splitlines()]
-    assert any(r['tag']=='execute_result' and r['extra']==message and not r['ok'] for r in rows)
+    assert any(r['tag']=='execute_result' and message in r['extra'] and not r['ok'] for r in rows)
 
 
 def test_tracking_issued_settle_failure_pauses_without_retry_or_recovery(monkeypatch):

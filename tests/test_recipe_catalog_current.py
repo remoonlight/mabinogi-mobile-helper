@@ -1,4 +1,3 @@
-"""Offline integrity checks for the TW reference catalogs, never game IO."""
 import json
 from pathlib import Path
 

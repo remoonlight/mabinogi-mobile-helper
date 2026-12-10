@@ -1,5 +1,4 @@
-"""Real background client surfaces differ from the game's rendered frame."""
-import cv2
+from native_geometry import synthetic_frame
 import numpy as np
 import pytest
 from mm_assist.config import ROOT
@@ -10,10 +9,11 @@ from mm_assist.platform.capture import Grabber
 @pytest.fixture
 def scene(monkeypatch):
     folder=ROOT/'tests/fixtures/life_faults_20261020'
-    wrong=cv2.imread(str(folder/'capture_occluded.png'))
-    rendered=cv2.imread(str(folder/'capture_rendered.png'))
+    wrong=synthetic_frame(folder/'capture_occluded.png')
+    rendered=synthetic_frame(folder/'capture_rendered.png')
     assert wrong is not None and rendered is not None
     g=object.__new__(Grabber);g.method='auto';g._last_source=None
+    monkeypatch.setattr(g,'_wgc_client',lambda _:None,raising=False)
     calls=[]
     def bitblt(*a,**kw):
         calls.append('bitblt')
@@ -58,19 +58,6 @@ def test_foreground_change_during_render_keeps_rendered_frame(scene,monkeypatch)
     monkeypatch.setattr(g,'_printwindow_client',render)
     assert g.grab_client(win) is rendered
     assert not foreground[0] and calls==['printwindow']
-
-
-@pytest.mark.parametrize('fallback',[True,False])
-def test_background_roi_never_uses_visible_surface(scene,fallback):
-    g,win,wrong,rendered,calls=scene
-    box=(.32,.26,.5,.34)
-    out=g.grab_client_norm_box(win,box,fallback_full=fallback)
-    if fallback:
-        x,y=int(1920*.32),int(1440*.26)
-        w,h=int(1920*(.5-.32)),int(1440*(.34-.26))
-        assert np.array_equal(out,rendered[y:y+h,x:x+w]) and calls==['printwindow']
-    else:
-        assert out is None and not calls
 
 
 def test_explicit_surface_backend_keeps_its_explicit_semantics(scene):

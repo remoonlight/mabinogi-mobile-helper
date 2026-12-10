@@ -1,0 +1,20 @@
+{
+  "id": "hud_menu_src",
+  "status": "idle",
+  "args": { "pair_role": "source", "entry_id": "menu" },
+  "result": {
+    "ui_params": "inv=0 menu=0 dlg=0",
+    "icons": [
+      { "key": "esc", "state": "Show", "interactable": true }
+    ],
+    "icon_errors": [],
+    "stop_visible": false,
+    "panel_probe": {
+      "menu_open": false,
+      "inventory_open": false,
+      "dialog_active": false,
+      "map_open": false,
+      "profile_open": false
+    }
+  }
+}

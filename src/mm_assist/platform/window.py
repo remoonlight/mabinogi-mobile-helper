@@ -16,13 +16,7 @@ else:  # pragma: no cover
 
 log = logging.getLogger(__name__)
 
-# 标定客户区（与 config.window.client_size / game_frame 一致）
-DESIGN_CLIENT_W = 1920
-DESIGN_CLIENT_H = 1440
-FULL_CLIENT_MIN_W = 1900
-FULL_CLIENT_MIN_H = 1400
 
-# 未 enable DPI 时，125%/150% 缩放常把 1920×1440 误读成 ≈960×720（假半窗）
 _DPI_AWARE_DONE = False
 _DPI_AWARE_OK = False
 
@@ -58,7 +52,7 @@ def enable_dpi_aware() -> bool:
             ctypes.windll.user32.SetProcessDPIAware()
             ok = True
         except Exception:
-            # 已由清单/先前调用设过时 API 会失败；仍标 done，靠尺寸复核
+
             ok = False
     _DPI_AWARE_DONE = True
     _DPI_AWARE_OK = bool(ok)
@@ -72,86 +66,8 @@ def ensure_dpi_aware() -> bool:
     return enable_dpi_aware()
 
 
-def dpi_aware_active() -> bool:
-    """本进程是否已成功调用过 DPI API（失败/未调 → False）。"""
-    return bool(_DPI_AWARE_OK)
-
-
-def reset_dpi_aware_for_tests() -> None:
-    """单测复位 DPI 旗标（勿用于生产路径）。"""
-    global _DPI_AWARE_DONE, _DPI_AWARE_OK
-    _DPI_AWARE_DONE = False
-    _DPI_AWARE_OK = False
-
-
-def looks_like_dpi_false_half(
-    width: int,
-    height: int,
-    *,
-    design: tuple[int, int] = (DESIGN_CLIENT_W, DESIGN_CLIENT_H),
-    tol: int = 16,
-) -> bool:
-    """客户区 ≈ 标定的一半 → 典型「未开 DPI」假半窗（如 960×720）。"""
-    try:
-        w = int(width or 0)
-        h = int(height or 0)
-    except (TypeError, ValueError):
-        return False
-    dw, dh = int(design[0]), int(design[1])
-    if dw < 200 or dh < 200:
-        return False
-    return abs(w - dw // 2) <= int(tol) and abs(h - dh // 2) <= int(tol)
-
-
-def assess_client_size(
-    width: int,
-    height: int,
-    *,
-    design: tuple[int, int] = (DESIGN_CLIENT_W, DESIGN_CLIENT_H),
-    min_full: tuple[int, int] = (FULL_CLIENT_MIN_W, FULL_CLIENT_MIN_H),
-) -> dict:
-    """窗尺寸只读判定（供探针 / ui_escape fail-closed）。
-
-    ``reason``:
-    - ``ok``：接近标定全窗
-    - ``dpi_false_half_suspect``：≈标定一半（假半窗嫌疑；须先 ensure_dpi 再复读）
-    - ``half_window``：其它不足全窗
-    """
-    try:
-        w = int(width or 0)
-        h = int(height or 0)
-    except (TypeError, ValueError):
-        w = h = 0
-    full_ok = w >= int(min_full[0]) and h >= int(min_full[1])
-    false_half = looks_like_dpi_false_half(w, h, design=design)
-    dpi_ok = dpi_aware_active()
-    if full_ok:
-        reason = "ok"
-        msg = f"客户区{w}x{h}合格"
-    elif false_half:
-        reason = "dpi_false_half_suspect"
-        msg = (
-            f"客户区{w}x{h}≈标定{design[0]}x{design[1]}之半；"
-            f"疑未开 DPI 假半窗（dpi_aware={dpi_ok}）。"
-            "须 ensure_dpi_aware 后重读；勿当真半窗硬停空转。"
-        )
-    else:
-        reason = "half_window"
-        msg = f"客户区{w}x{h}不足全窗（须≥{min_full[0]}x{min_full[1]}）"
-    return {
-        "width": w,
-        "height": h,
-        "design": [int(design[0]), int(design[1])],
-        "full_ok": full_ok,
-        "likely_dpi_false_half": false_half,
-        "dpi_aware": dpi_ok,
-        "reason": reason,
-        "message": msg,
-    }
-
-
 def _client_geometry(hwnd: int) -> tuple[int, int, int, int] | None:
-    # 默认开 DPI：避免 FindWindow/GetClientRect 在缩放屏上假半窗
+
     ensure_dpi_aware()
     left, top, right, bottom = win32gui.GetClientRect(hwnd)
     w, h = right - left, bottom - top
@@ -213,17 +129,10 @@ def restore_no_activate(hwnd: int) -> None:
     if sys.platform != "win32":
         return
     try:
-        # SW_SHOWNOACTIVATE = 4
+
         win32gui.ShowWindow(hwnd, 4)
     except Exception:
         pass
-
-
-# 抢焦码：锁屏 / IME（勿糊成笼统 game_not_foreground）
-LOCK_SCREEN_STEALS = "lock_screen_steals_foreground"
-IME_STEALS = "ime_steals_foreground"
-# 已熔断：AllowSetForeground + TOPMOST + Switch + 客户区中心点整序
-FORBIDDEN_RECLAIM_ALLOWSET_LEGACY = "allowset_topmost_switch_center"
 
 
 def _hwnd_exe_basename(hwnd: int) -> str:
@@ -235,7 +144,7 @@ def _hwnd_exe_basename(hwnd: int) -> str:
         ctypes.windll.user32.GetWindowThreadProcessId(int(hwnd), ctypes.byref(pid))
         if not int(pid.value or 0):
             return ""
-        # PROCESS_QUERY_LIMITED_INFORMATION
+
         h = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid.value))
         if not h:
             return ""
@@ -253,207 +162,6 @@ def _hwnd_exe_basename(hwnd: int) -> str:
             ctypes.windll.kernel32.CloseHandle(h)
     except Exception:
         return ""
-
-
-def classify_foreground_blocker(
-    *,
-    game_foreground: bool,
-    fg_title: str = "",
-    fg_cls: str = "",
-    fg_hwnd: int = 0,
-    fg_exe: str = "",
-) -> str:
-    """纯函数：前台诊断 → 阻塞码（空串=游戏已前台/无阻塞）。
-
-    证据口径：
-    - LockApp / 标题含「锁屏」→ ``lock_screen_steals_foreground``（勿并入 IME）
-    - Default IME / MSCTFIME /「Windows 默认输入法」+ CoreWindow / TextInputHost
-      → ``ime_steals_foreground``
-    SendInput 不进游戏客户区（见 dual_entry_focus / DevB L2a LockApp checkpoint）。
-    """
-    if game_foreground:
-        return ""
-    title = str(fg_title or "")
-    cls = str(fg_cls or "")
-    exe = str(fg_exe or "")
-    title_u = title.upper()
-    cls_u = cls.upper()
-    exe_u = exe.upper()
-    # 锁屏：先于 IME（「Windows 默认锁屏界面」无「输入」字样，旧码会糊成 game_not_foreground）
-    if (
-        ("LOCKAPP" in exe_u)
-        or ("锁屏" in title)
-        or ("LOCK SCREEN" in title_u)
-        or ("DEFAULT LOCK" in title_u)
-        or (
-            "COREWINDOW" in cls_u
-            and ("锁屏" in title or "LOCK" in title_u and "IME" not in title_u)
-        )
-    ):
-        return LOCK_SCREEN_STEALS
-    if (
-        ("输入法" in title)
-        or ("输入" in title)
-        or ("IME" in title_u)
-        or ("MSCTF" in title_u)
-        or ("TEXTINPUTHOST" in cls_u)
-        or ("MSCTFIME" in cls_u)
-    ):
-        return IME_STEALS
-    # CoreWindow：空标题或含 Input/TextInput → 常见 IME/触控键盘宿主
-    if "COREWINDOW" in cls_u and (
-        (not title.strip())
-        or ("INPUT" in title_u)
-        or ("TEXTINPUT" in cls_u)
-        or ("WINDOWS.UI.CORE.COREWINDOW" in cls_u and "IME" in title_u)
-    ):
-        return IME_STEALS
-    # 无标题的 Windows.UI.Core.CoreWindow：与 IME 宿主同形，保守判 IME
-    if (not title.strip()) and "WINDOWS.UI.CORE.COREWINDOW" in cls_u:
-        return IME_STEALS
-    if int(fg_hwnd or 0) == 0 and not title and not cls:
-        return "no_foreground"
-    return "game_not_foreground"
-
-
-def plan_focus_reclaim_path(
-    *,
-    blocker: str = "",
-    game_foreground: bool = False,
-    fg_title: str = "",
-    fg_cls: str = "",
-    fg_exe: str = "",
-    prior_l2a_attempts: int = 0,
-) -> dict:
-    """新夺焦路径草案（纯函数 · 假快照可测 · 禁实机）。
-
-    与已熔断 ``AllowSetForeground+TOPMOST+Switch+中心点`` 旧序显式区分：
-    任何路径的 ``forbidden`` 均含该旧序 id。
-    """
-    forbidden = [FORBIDDEN_RECLAIM_ALLOWSET_LEGACY, "client_click_while_stolen"]
-    if game_foreground or not str(blocker or "").strip():
-        return {
-            "path_id": "none_needed",
-            "allowed": False,
-            "actions": [],
-            "forbidden": list(forbidden),
-            "reason": "already_foreground_or_no_blocker",
-            "next_live_ok_when": "game_foreground=true",
-            "prior_l2a_attempts": int(prior_l2a_attempts),
-        }
-    code = str(blocker or "").strip()
-    if not code:
-        code = classify_foreground_blocker(
-            game_foreground=False,
-            fg_title=fg_title,
-            fg_cls=fg_cls,
-            fg_exe=fg_exe,
-        )
-    if code == LOCK_SCREEN_STEALS:
-        return {
-            "path_id": "lock_screen_await_human_unlock",
-            "allowed": False,
-            "actions": [
-                "readonly_resnapshot",
-                "await_human_unlock",
-                "resume_only_when_not_lockapp",
-            ],
-            "forbidden": list(forbidden)
-            + [
-                "minimize_lockapp_loop",
-                "hide_lockapp_loop",
-                "focus_window_allowset_legacy",
-            ],
-            "reason": LOCK_SCREEN_STEALS,
-            "next_live_ok_when": (
-                "snapshot_not_lockapp:"
-                "exe!=LockApp.exe and title无锁屏 and blocker空"
-            ),
-            "prior_l2a_attempts": int(prior_l2a_attempts),
-            "note": "L2a×2 已熔断；关锁屏后历史 reclaim 曾 true，禁无人循环",
-        }
-    if code == IME_STEALS:
-        attempts = int(prior_l2a_attempts)
-        if attempts >= 2:
-            return {
-                "path_id": "ime_l2a_exhausted",
-                "allowed": False,
-                "actions": ["readonly_resnapshot", "escalate_l5"],
-                "forbidden": list(forbidden) + ["l2a_third_attempt"],
-                "reason": IME_STEALS,
-                "next_live_ok_when": "new_focus_evidence_or_human",
-                "prior_l2a_attempts": attempts,
-            }
-        return {
-            "path_id": "ime_l2a_minimize_then_focus",
-            "allowed": True,
-            "actions": [
-                "minimize_ime_corewindow_once",
-                "restore_game_no_allowset_legacy",
-                "resnapshot",
-            ],
-            "forbidden": list(forbidden),
-            "reason": IME_STEALS,
-            "next_live_ok_when": "game_foreground=true and blocker空",
-            "prior_l2a_attempts": attempts,
-            "max_attempts": 2,
-        }
-    return {
-        "path_id": "generic_no_auto_reclaim",
-        "allowed": False,
-        "actions": ["readonly_resnapshot"],
-        "forbidden": list(forbidden),
-        "reason": code or "game_not_foreground",
-        "next_live_ok_when": "game_foreground=true",
-        "prior_l2a_attempts": int(prior_l2a_attempts),
-    }
-
-
-def foreground_snapshot(hwnd: int | None = None) -> dict:
-    """只读：当前前台窗与游戏是否前台（供闸门/烟测诊断，无键鼠）。"""
-    out: dict = {
-        "game_hwnd": int(hwnd or 0),
-        "game_foreground": False,
-        "fg_hwnd": 0,
-        "fg_title": "",
-        "fg_cls": "",
-        "fg_exe": "",
-        "blocker": "no_foreground",
-    }
-    if sys.platform != "win32" or win32gui is None:
-        out["blocker"] = "non_win32"
-        return out
-    try:
-        fg = int(win32gui.GetForegroundWindow() or 0)
-    except Exception:
-        fg = 0
-    out["fg_hwnd"] = fg
-    if fg:
-        try:
-            out["fg_title"] = str(win32gui.GetWindowText(fg) or "")[:80]
-        except Exception:
-            pass
-        try:
-            out["fg_cls"] = str(win32gui.GetClassName(fg) or "")[:80]
-        except Exception:
-            pass
-        try:
-            out["fg_exe"] = str(_hwnd_exe_basename(fg) or "")[:80]
-        except Exception:
-            pass
-    game_fg = bool(hwnd and is_foreground(int(hwnd)))
-    out["game_foreground"] = game_fg
-    if game_fg:
-        out["blocker"] = ""
-        return out
-    out["blocker"] = classify_foreground_blocker(
-        game_foreground=False,
-        fg_title=str(out.get("fg_title") or ""),
-        fg_cls=str(out.get("fg_cls") or ""),
-        fg_hwnd=int(out.get("fg_hwnd") or 0),
-        fg_exe=str(out.get("fg_exe") or ""),
-    )
-    return out
 
 
 _FOCUS_ADVICE_MAX_AGE_S = 10.0
@@ -535,7 +243,7 @@ def focus_steal_block_reason(*, max_age_s: float = _FOCUS_ADVICE_MAX_AGE_S) -> s
         if bool(adv.get("may_steal_focus")) or not bool(adv.get("human_busy")):
             return ""
         return str(adv.get("advice") or "human_busy")
-    except Exception as exc:  # 判不了就别挡路
+    except Exception as exc:
         log.debug("focus steal gate skip: %s", exc)
         return ""
 
@@ -555,7 +263,7 @@ def focus_window(hwnd: int, *, force: bool = False) -> bool:
             return False
     user32 = ctypes.windll.user32
     try:
-        # ASFW_ANY=-1：解除本进程前台锁（对 IME 霸占仍可能失败，但无害）
+
         user32.AllowSetForegroundWindow(-1)
     except Exception:
         pass
@@ -569,7 +277,7 @@ def focus_window(hwnd: int, *, force: bool = False) -> bool:
         pass
     if is_foreground(hwnd):
         return True
-    # TOPMOST 闪一下再卸：有时能从非 IME 前台抢走焦点
+
     try:
         win32gui.SetWindowPos(
             hwnd,
@@ -594,7 +302,7 @@ def focus_window(hwnd: int, *, force: bool = False) -> bool:
         pass
     if is_foreground(hwnd):
         return True
-    # Windows 常拦 SetForegroundWindow：附加到前台线程再试
+
     try:
         fg = int(user32.GetForegroundWindow() or 0)
         tid_fg = int(user32.GetWindowThreadProcessId(fg, None)) if fg else 0
@@ -613,15 +321,14 @@ def focus_window(hwnd: int, *, force: bool = False) -> bool:
         pass
     if is_foreground(hwnd):
         return True
-    # Alt 空按：解除前台锁后再 SetForeground
+
     try:
         VK_MENU = 0x12
         KEYUP = 0x0002
         user32.keybd_event(VK_MENU, 0, 0, 0)
         user32.keybd_event(VK_MENU, 0, KEYUP, 0)
-        # 这是**真实**键盘注入，会重置 GetLastInputInfo。不打点则下一拍
-        # FocusWatch 把自家 Alt 当「有人在操作」→ human_busy 假阳 → 门闩拦点，
-        # 拦了又重抢前台，形成自锁环（2026-08-19 夜间 06:00 86/180 即此）。
+
+
         try:
             from mm_assist.jobs.focus_watch import stamp_agent_input_heartbeat
 
@@ -656,7 +363,7 @@ def bring_to_foreground(
         time.sleep(settle_s)
         if is_foreground(hwnd):
             return True
-        # 奇数次再试 ShowWindow / SwitchToThisWindow
+
         if i % 2 == 1:
             try:
                 win32gui.ShowWindow(hwnd, win32con.SW_SHOW)

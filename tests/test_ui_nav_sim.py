@@ -178,44 +178,7 @@ def test_unnamed_skill_page_does_not_confirm_requested_skill():
 def test_craft_button_not_found_never_returns_fixed_coordinate(monkeypatch):
     import numpy as np
     monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: None)
-    monkeypatch.setattr("mm_assist.perception.menu_icons.locate_esc_cell_by_label", lambda *a, **k: None)
     assert ui_nav.locate_edge({"id": "system_menu_craft_craft_hub"}, np.zeros((900, 1600, 3), dtype=np.uint8)) is None
-
-
-@pytest.mark.parametrize("edge_id,ocr", [
-    ("system_menu_role_profile", "locate_esc_char_by_label"),
-    ("system_menu_craft_craft_hub", "locate_esc_cell_by_label"),
-])
-def test_menu_icon_match_avoids_ocr(monkeypatch, edge_id, ocr):
-    monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: {"ok": True, "click_client": [1250, 220]})
-    monkeypatch.setattr("mm_assist.perception.menu_icons." + ocr, lambda *a, **k: pytest.fail("unnecessary OCR"))
-    assert ui_nav.locate_edge({"id": edge_id}, object()) == (1250, 220)
-
-
-@pytest.mark.parametrize("edge_id,expected_x", [
-    ("system_menu_role_profile", 1327),
-    ("system_menu_bag_inventory", 1447),
-    ("system_menu_craft_craft_hub", 1567),
-])
-def test_real_tall_menu_buttons_match_the_visible_cell(edge_id, expected_x):
-    import cv2
-    from pathlib import Path
-    frame = cv2.imread(str(Path(__file__).parent / "fixtures/ui_benchmark/system_menu_real.png"))
-    xy = ui_nav.locate_edge({"id": edge_id}, frame)
-    assert xy is not None
-    assert abs(xy[0] - expected_x) < 25
-    assert 210 < xy[1] < 265
-
-
-@pytest.mark.parametrize("edge_id", [
-    "system_menu_role_profile", "system_menu_bag_inventory", "system_menu_craft_craft_hub",
-])
-def test_menu_animation_without_buttons_never_produces_click(edge_id):
-    import cv2
-    from pathlib import Path
-    frame = cv2.imread(str(Path(__file__).parent / "fixtures/ui_benchmark/system_menu_transition.png"))
-    assert frame is not None
-    assert ui_nav.locate_edge({"id": edge_id}, frame) is None
 
 
 @pytest.fixture(autouse=True)
@@ -263,7 +226,6 @@ def test_param_file_ts_bump_still_clicks(monkeypatch):
         return (float(n["i"]), 0.0)
 
     monkeypatch.setattr("mm_assist.life_execute.ui_logic.ui_param_stamps", stamps)
-    monkeypatch.setattr(ui_nav, "ui_param_stamps", stamps)
     monkeypatch.setattr(ui_nav, "ui_param_key", lambda **k: ("inv=0 menu=1", "system_menu"))
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (11, 22))
     clicks: list[tuple[int, int]] = []
@@ -702,7 +664,6 @@ def test_ensure_wrong_detail_close_landing_on_skill_list_continues(monkeypatch):
 
 
 def test_ensure_craft_hub_from_alchemy_not_fake_ok(monkeypatch):
-    monkeypatch.setattr(ui_nav, "craft_hub_visible", lambda *a, **k: False)
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: None)
     clicks: list[tuple[int, int]] = []
     r = ui_nav.ensure_node(
@@ -793,13 +754,12 @@ def test_ensure_craft_hub_from_alchemy_clicks_process_tab(monkeypatch):
         return True
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
-    monkeypatch.setattr(ui_nav, "craft_hub_visible", lambda *a, **k: page["n"] == "craft_hub")
     r = ui_nav.ensure_node(
         "craft_hub",
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
+        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "direct+mem",stack_ready=True,stack_sampled_ts=time.time()),
     )
     assert r.ok is True
     assert seen == ["craft_alchemy"]
@@ -826,7 +786,6 @@ def test_menu_opens_quick_then_process_tab_to_facility(monkeypatch):
         return True
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
-    monkeypatch.setattr(ui_nav, "craft_hub_visible", lambda *a, **k: page["n"] == "craft_hub")
     r = ui_nav.ensure_node(
         "facility",
         grab=lambda: object(),
@@ -840,27 +799,6 @@ def test_menu_opens_quick_then_process_tab_to_facility(monkeypatch):
     assert page["n"] == "facility"
     assert "加工" in labels
     assert r.status != "wrong_page"
-
-
-def test_locate_craft_tab_edge_uses_node_inspect(monkeypatch):
-    seen: list[str] = []
-
-    def fake_xy(frame, spot):
-        seen.append(spot)
-        return (12, 34)
-
-    monkeypatch.setattr("mm_assist.life_plan.node_inspect.craft_tab_xy", fake_xy)
-    xy = ui_nav.locate_edge(
-        {
-            "id": "craft_alchemy_tab_craft_hub",
-            "from": "craft_alchemy",
-            "to": "craft_hub",
-            "trigger": {"label": "加工"},
-        },
-        object(),
-    )
-    assert xy == (12, 34)
-    assert seen == ["加工"]
 
 
 def test_edge_stage_craft_tab_is_edge_id():
@@ -932,15 +870,19 @@ def test_ensure_node_leaves_only_when_wrong_facility_confirmed(monkeypatch):
 
 def test_ensure_node_drags_item_list_before_missing_name(monkeypatch):
     import numpy as np
+    import json
+    from pathlib import Path
     from mm_assist.perception import item_sense as mod
 
     frame = np.zeros((1440, 1920, 3), dtype=np.uint8)
+    native=json.loads((Path(__file__).parent/'fixtures/living_skill/herb.json').read_text('utf8'))['fact']
     loc_n = {"i": 0}
     drags: list[tuple[int, int, int, int]] = []
     clicks: list[tuple[int, int]] = []
     page = {"n": "gather_skill:herb"}
 
-    def fake_locate(frame, *, skill_id, name, root=None):
+    def fake_locate(frame, *, skill_id, name, root=None,memory_view=None):
+        assert memory_view is native
         loc_n["i"] += 1
         if loc_n["i"] == 1:
             return {
@@ -963,7 +905,7 @@ def test_ensure_node_drags_item_list_before_missing_name(monkeypatch):
         click=click,
         drag_fn=lambda x0, y0, x1, y1: drags.append((x0, y0, x1, y1)),
         sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
+        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem",mmml_view=native),
         skill_id="herb",
         item_name="淨淨蘑菇",
     )
@@ -1285,13 +1227,12 @@ def test_ensure_craft_hub_from_recipe_backs_facility_first(monkeypatch):
         return True
 
     monkeypatch.setattr(ui_nav, "locate_edge", locate)
-    monkeypatch.setattr(ui_nav, "craft_hub_visible", lambda *a, **k: True)
     r = ui_nav.ensure_node(
         "craft_hub",
         grab=lambda: object(),
         click=do_click,
         sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
+        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "direct+mem",stack_ready=True,stack_sampled_ts=time.time()),
     )
     assert r.ok is True
     assert ids == ["facility_back_craft_hub", "facility_back_craft_hub"]
@@ -1443,11 +1384,10 @@ def test_craft_hub_destination_is_recognized_once_per_observation(monkeypatch, v
     def recognize(image, **kw):
         assert image is frame
         queries.append(True)
-        return visible
-    monkeypatch.setattr(ui_nav, 'craft_hub_visible', recognize)
+        return UiWhere('craft_hub',1,0,0,'direct+mem' if visible else 'fixture',stack_ready=True,stack_sampled_ts=time.time())
     result = ui_nav.ensure_node('craft_hub', grab=lambda: frame,
         click=lambda *xy: clicks.append(xy) or True, sleep_fn=lambda _: None,
-        resolve=lambda _: UiWhere('craft_hub', 1, 0, 0, 'fixture'))
+        resolve=recognize)
     assert not clicks and result.ok is visible
     assert result.status == ('at_node' if visible else 'wrong_tab')
     assert queries == [True], 'rejecting this same frame must not rerun craft-hub recognition'

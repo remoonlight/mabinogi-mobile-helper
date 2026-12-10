@@ -5,6 +5,14 @@ import pytest
 from mm_assist.memory import il2cpp as il
 
 
+def test_aligned_pointer_is_not_skipped_after_overlapping_unaligned_match(heap,monkeypatch):
+    _,_,regions=heap;regions[:]=[(0x10000,24,4,0x20000)]
+    klass=0x1e0000001e0;raw=bytearray(24)
+    raw[4:20]=struct.pack('<Q',klass)*2
+    monkeypatch.setattr(il,'read_chunk',lambda *a:(raw,len(raw)))
+    assert il.scan_klass_objects(1,klass,max_hits=8)==[0x10008]
+
+
 @pytest.fixture
 def heap(monkeypatch):
     now = [0.0]
@@ -16,7 +24,6 @@ def heap(monkeypatch):
     monkeypatch.setattr(il, "_save_hot_regions", lambda *a: None)
     monkeypatch.setattr(il, "_load_hot_regions", lambda *a: None)
     monkeypatch.setattr(il, "_heap_scan_workers", lambda: 1)
-    # 热区之后还有较大冷区，旧40%/60%分段仍会反复停在冷区前半段。
     regions = [(0x10000, 256, 4, 0x20000), (0x18000, 256, 4, 0x20000),
                (0x20000, 32, 4, 0x20000)]
     monkeypatch.setattr(il, "_list_heap_regions", lambda *a, **k: list(regions))

@@ -1,11 +1,11 @@
-"""Thirty remaining of the fixed 40 goal; preserve branch/safety regressions."""
 from mm_assist.life_plan import bar_ui, planner
 from mm_assist.life_plan.recipes import display_need_rows
 from mm_assist.life_plan.types import LifeSnapshot
+from mm_assist.life_plan.elixir_reserve import FOOD_GOALS
 
 
-OTHER_TARGETS = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100,
-                 '高級混合強化秘藥(山崩)': 10}
+OTHER_TARGETS = {'合金鋼錠': 100, '高級木材': 100, '木材+': 300, '高級布料': 100,
+                 '高級混合強化秘藥(山崩)': 10, '卓越繃帶': 100,**FOOD_GOALS}
 
 
 def test_thirty_elixirs_round_batches_before_reserving_materials():
@@ -58,8 +58,10 @@ def test_existing_juice_feed_stops_at_150_and_needed_herb_precedes_training():
     feeds = [p for p in plan if p.kind == 'feed']
     assert len(feeds) == 1 and feeds[0].recipe == '淨淨蘑菇汁液'
     reserve = [p for p in plan if p.recipe == '咻咻蘑菇' and p.gather_mode == 'process_mat']
-    assert len(reserve) == 1 and '×1200' in reserve[0].reason
-    assert plan.index(reserve[0]) < next(i for i, p in enumerate(plan) if p.gather_mode == 'skill')
+    assert len(reserve) == 9 and all('×1200' in item.reason for item in reserve)
+    assert plan.index(feeds[0]) < plan.index(reserve[0])
+    assert not any(p.gather_mode == 'skill' for p in plan)
+    assert len(plan) == 10
     assert not any(p.kind == 'feed' and p.recipe.startswith(('增幅', '咻咻')) for p in plan)
 
 
@@ -79,9 +81,11 @@ def test_two_vertical_lists_preserve_all_quantities_and_manual_markers():
     assert abs(len(columns[0]) - len(columns[1])) <= 1
     flat = '\n'.join([left, right])
     for line in bar_ui.format_life_needs_block(state).splitlines()[2:]:
-        if not line.startswith(('需自行准备：', '需人工加工')):
+        if line.startswith('仓库：'):
+            assert line in caption
+        elif not line.startswith(('需自行准备：', '需人工加工')):
             assert line in flat
-    assert '強化秘藥乳化劑' not in flat and '自行准备' not in flat
+    assert '強化秘藥乳化劑' in flat and '购买待核对' in flat
     assert '增幅蘑菇汁液 0/150' in flat and '（人工加工）' not in flat
     assert '獨角仙 0/250（自行准备）' not in flat
     caption, left, right = bar_ui.format_life_needs_columns(LifeController())

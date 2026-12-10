@@ -1,4 +1,6 @@
 """Current profile tabs: active instance, fresh facts, and same-stack transitions."""
+
+from mm_assist.platform import match as _image_match
 from types import SimpleNamespace as NS
 import time
 
@@ -6,6 +8,7 @@ import pytest
 
 from mm_assist.life_plan import node_inspect as inspect
 from mm_assist.memory.readers import ui_stack as stack
+from scalar_memory import install_scalar_memory
 
 
 def view(category=0, *, names=None, ts=None, identity=(0x50000, 0x60000)):
@@ -19,8 +22,8 @@ def view(category=0, *, names=None, ts=None, identity=(0x50000, 0x60000)):
 def test_current_profile_tab_without_pixels(monkeypatch, category, node):
     def forbidden(*a, **k):
         pytest.fail("verified profile shell must not use image recognition")
-    for name in ("_tmpl", "_ocr_blob", "_gather_detail_visible", "_life_grid_confirmed"):
-        monkeypatch.setattr(inspect, name, forbidden)
+    for name in ('match_template',):
+        monkeypatch.setattr(_image_match, name, forbidden)
     v = view(category)
     result = inspect.compute_inspect(object(), view=v)
     assert result["node"] == node
@@ -37,34 +40,38 @@ def test_current_profile_tab_without_pixels(monkeypatch, category, node):
     dict(ui_stack_names=["NewProfileUIInstance", "UnknownPopup"]),
     dict(ui_stack_names=["NewProfileUIInstance", "LivingSkillUIInstance"]),
     dict(ui_stack_names=["NewProfileUIInstance", "DetailCardUIInstance"])])
-def test_unverified_profile_fact_keeps_visual_path(updates):
+def test_unverified_profile_fact_waits_for_native_read(updates):
     v = view()
     vars(v).update(updates)
-    assert inspect.inspect_needs_grab("profile", v)
+    assert not inspect.inspect_needs_grab("profile", v)
     assert inspect._profile_node_from_view(v) == ""
 
 
-def test_active_profile_field_reads_mutable_vm_not_opening_parameter(monkeypatch):
+def profile_memory(monkeypatch, *, category=1):
     reader = stack.Il2CppUiStackReader()
-    reader._off['UIStackingPlayer.instance'] = 0x20  # Retained historical bytes.
+    reader._off['UIStackingPlayer.instance'] = 0x20
     reader._h = object()
     reader._ga = 0x90000
-    # Actual MMList uses version@18 and size@1c, not System.List._size@18.
     ptrs = {0x900b8: 0xa0000, 0xa0050: 0x10000,
             0x10018: 0x20000, 0x20010: 0x30000, 0x30020: 0x40000,
             0x40020: 0x50000, 0x50068: 0x60000}
-    values = {0x20018: 86, 0x2001c: 1, 0x30018: 4, 0x60030: 1,
-              0x50010: 0}  # Opening state says 0; mutable current tab says 1.
+    values = {0x20018: 86, 0x2001c: 1, 0x30018: 4, 0x60030: category,
+              0x50010: 0}
     names = {0x10000: "UIStackingService", 0x40000: "UIStackingPlayer",
              0x50000: "NewProfileUIInstance", 0x60000: "ProfileUIViewModelComponent"}
     monkeypatch.setattr(stack, "read_ptr", lambda h, p: ptrs.get(p))
     monkeypatch.setattr(stack, "resolve_klass", lambda *a: 0x90000)
     monkeypatch.setattr(stack, "read_u32", lambda h, p: values.get(p))
     monkeypatch.setattr(stack, "klass_simple_name", lambda h, p, o: names.get(p, ""))
+    install_scalar_memory(monkeypatch,stack,ptrs,values)
+    return reader,ptrs,values,names
+
+
+def test_active_profile_field_reads_mutable_vm_not_opening_parameter(monkeypatch):
+    reader,ptrs,values,names=profile_memory(monkeypatch)
     assert reader._active_profile(0x10000) == (1, (0x50000, 0x60000))
     values[0x60030] = 3
     assert reader._active_profile(0x10000) == (3, (0x50000, 0x60000))
-    # A closing / overwritten / malformed current association cannot yield an old tab.
     for address, bad in [(0x50068, 0), (0x40020, 0), (0x30020, 0)]:
         original = ptrs[address]
         ptrs[address] = bad
@@ -131,17 +138,7 @@ def test_current_memory_tab_wins_over_retained_inspect(monkeypatch, old_node, ol
 
 
 def test_read_mutation_and_duplicate_active_profiles_are_unknown(monkeypatch):
-    reader = stack.Il2CppUiStackReader()
-    reader._off['UIStackingPlayer.instance'] = 0x20  # Retained historical bytes.
-    reader._h, reader._ga = object(), 0x90000
-    ptrs = {0x900b8: 0xa0000, 0xa0050: 0x10000, 0x10018: 0x20000,
-            0x20010: 0x30000, 0x30020: 0x40000, 0x40020: 0x50000, 0x50068: 0x60000}
-    values = {0x20018: 86, 0x2001c: 1, 0x30018: 4, 0x60030: 2}
-    names = {0x10000: "UIStackingService", 0x40000: "UIStackingPlayer",
-             0x50000: "NewProfileUIInstance", 0x60000: "ProfileUIViewModelComponent"}
-    monkeypatch.setattr(stack, "resolve_klass", lambda *a: 0x90000)
-    monkeypatch.setattr(stack, "read_ptr", lambda h, p: ptrs.get(p))
-    monkeypatch.setattr(stack, "klass_simple_name", lambda h, p, o: names.get(p, ""))
+    reader,ptrs,values,names=profile_memory(monkeypatch,category=2)
     calls = 0
     def changing(h, addr):
         nonlocal calls
@@ -152,12 +149,25 @@ def test_read_mutation_and_duplicate_active_profiles_are_unknown(monkeypatch):
     monkeypatch.setattr(stack, "read_u32", changing)
     assert reader._active_profile(0x10000) is None
     monkeypatch.setattr(stack, "read_u32", lambda h, p: values.get(p))
-    # Second active profile: ambiguous. Same enum does not make it safe.
     values[0x2001c] = 2
     ptrs.update({0x30028: 0x41000, 0x41020: 0x51000, 0x51068: 0x61000})
     names.update({0x41000: "UIStackingPlayer", 0x51000: "NewProfileUIInstance",
                   0x61000: "ProfileUIViewModelComponent"})
     assert reader._active_profile(0x10000) is None
-    # Actual captured daily list adds LivingSkillUIInstance while category stays 2.
     names[0x51000] = "LivingSkillUIInstance"
     assert reader._active_profile(0x10000) is None
+
+
+@pytest.mark.parametrize('address,pointer',[(0x900b8,True),(0x30018,False),(0x30020,True)])
+def test_profile_rechecks_static_binding_capacity_and_array_entry(monkeypatch,address,pointer):
+    reader,*_=profile_memory(monkeypatch);original=stack.read_ptr if pointer else stack.read_u32;calls=0
+    def changing(handle,field):
+        nonlocal calls
+        value=original(handle,field)
+        if field==address:
+            calls+=1
+            if calls>1:return value+(0x1000 if pointer else 1)
+        return value
+    monkeypatch.setattr(stack,'read_ptr' if pointer else 'read_u32',changing)
+    assert reader._active_profile(0x10000) is None
+    assert calls>=2

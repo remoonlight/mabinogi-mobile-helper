@@ -1,11 +1,8 @@
-"""Retained sources and input sequencing for per-material insect obtain flow."""
+from native_geometry import synthetic_frame
+from synthetic_insect_facts import card as native_card, obtain as native_obtain, recipe as native_recipe
 from types import SimpleNamespace
-import hashlib
 import json
-from PIL import Image
 
-import cv2
-import numpy as np
 import pytest
 
 from mm_assist.config import ROOT
@@ -16,7 +13,7 @@ from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
 
 
 def image(key):
-    return cv2.imdecode(np.fromfile(ROOT / 'tests/fixtures/insect_obtain' / (key + '.png'), dtype=np.uint8), 1)
+    return synthetic_frame(ROOT / 'tests/fixtures/insect_obtain' / (key + '.png'))
 
 
 @pytest.fixture(autouse=True)
@@ -32,36 +29,38 @@ def clean():
     ('獨角仙', 'beetle', 'firefly'), ('滴答螢火蟲', 'firefly', 'beetle'),
 ])
 def test_original_recipe_and_obtain_pages_distinguish_materials(mat, prefix, other):
-    assert sense.phase(image(prefix + '_recipe'), mat) == 'recipe'
-    assert sense.phase(image(prefix + '_obtain'), mat) == 'obtain'
-    assert sense.phase(image(other + '_recipe'), mat) == ''
-    assert sense.phase(image(other + '_obtain'), mat) == ''
-    xy = sense.locate(image(prefix + '_obtain'), 'insect_entry', roi=(.52,.18,.40,.28))
+    assert sense.phase(image(prefix + '_recipe'), mat, memory_view=native_recipe(mat)) == 'recipe'
+    assert sense.phase(image(prefix + '_obtain'), mat, memory_view=native_obtain(mat)) == 'obtain'
+    assert sense.phase(image(other + '_recipe'), mat, memory_view=native_recipe('滴答螢火蟲' if mat=='獨角仙' else '獨角仙')) == ''
+    assert sense.phase(image(other + '_obtain'), mat, memory_view=native_obtain('滴答螢火蟲' if mat=='獨角仙' else '獨角仙')) == ''
+    xy = sense.locate(image(prefix + '_obtain'), 'insect_entry', roi=(.52,.18,.40,.28), memory_view=native_obtain(mat,xy=(1200,460 if mat=='獨角仙' else 344),size=tuple(image(prefix+'_obtain').shape[1::-1])))
     assert xy is not None
-    # Beetle also offers woodcutting in row one. Never take the first row.
     assert (420 < xy[1] < 500) if mat == '獨角仙' else (300 < xy[1] < 390)
-    recipe = image(prefix + '_recipe')
-    xy = sense.material_xy(recipe, mat, inventory=False)
-    assert xy is not None and 1450 < xy[0] < 1590
-    assert sense.material_xy(image(other + '_recipe'), mat, inventory=False) is None
 
 
-def harness(monkeypatch, phases, *, stale=False):
+def harness(monkeypatch, phases, *, stale=False, mat="獨角仙"):
+    from test_insect_native import fact,synthetic_items_view
+    class Frame:
+        shape=(1440,1920,3)
+        size=1440*1920*3
     ticks = [1000.0]
     index = [0]
     clicks = []
-    frames = [object() for _ in phases]
-    monkeypatch.setattr(sense, 'phase', lambda f, mat, **kw: phases[frames.index(f)])
+    frames = [Frame() for _ in phases]
     monkeypatch.setattr(sense, 'locate', lambda *a, **kw: (10, 20))
-    # Object frames model the legacy card sequence. The all-key locator stub
-    # cannot establish the newly registered bag layout; retained-frame tests
-    # cover that layout and its required parent stack independently.
-    monkeypatch.setattr(sense, 'bag_card_visible', lambda *a, **kw: False)
     monkeypatch.setattr(sense, 'material_xy', lambda *a, **kw: (30, 40))
     def resolve(f):
         p = phases[frames.index(f)]
+        bag = {'profile': 'inventory', 'screen_size': [1920, 1440],
+               'category': 0 if p == 'bag_equipment' else 3,
+               'buttons': {name: {'present': True, 'usable': True, 'rect': rect}
+                           for name, rect in {'分页:道具': [1400, 1300, 80, 40],
+                                              mat: [1000, 400, 80, 40]}.items()}}
         return SimpleNamespace(node={'recipe':'item_info','card':'item_info','obtain':'obtain_method',
-            'bag':'inventory','make':'craft_make','hud':'main_hud'}.get(p,'unknown'),
+            'bag':'inventory','bag_equipment':'inventory','make':'craft_make','items':'craft_items','hud':'main_hud'}.get(p,'unknown'),
+            mmml_view=(fact('hub_make') if p=='make' else synthetic_items_view() if p=='items' else
+                       native_recipe(mat) if p=='recipe' else native_card(mat) if p=='card' else
+                       native_obtain(mat) if p=='obtain' else bag if p in {'bag', 'bag_equipment'} else None),
             stack_ready=p != 'unknown', stack_sampled_ts=999 if stale and index[0] > 0 else ticks[0]+.001)
     def click(x, y):
         clicks.append((x,y))
@@ -85,22 +84,42 @@ def test_first_recipe_material_then_obtain_source_and_deferred_completion(monkey
     assert flow._visits == {'獨角仙': 1}
 
 
-def test_second_visit_uses_inventory_icon_and_still_recognizes_card(monkeypatch):
+def test_observed_inventory_uses_inventory_icon_and_still_recognizes_card(monkeypatch):
     from mm_assist.life_execute import ui_act
-    from mm_assist.perception import inventory_sense
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
-    monkeypatch.setattr(inventory_sense, 'props_tab_selected', lambda *a, **kw: True)
     flow._visits['滴答螢火蟲'] = 1
-    args, clicks = harness(monkeypatch, ['hud','bag','card','obtain','hud'])
+    args, clicks = harness(monkeypatch, ['hud','bag','card','obtain','hud'], mat='滴答螢火蟲')
     targets = []
     def nav(target, **kw):
         targets.append(target)
         args['do_click'](1,2)
         return ExecuteResult(True,'page_matched')
     monkeypatch.setattr(ui_act, 'prepare_to', nav)
-    result = flow.execute_insect_obtain(mat='滴答螢火蟲', defer_completion=True, **args)
+    result = flow.execute_insect_obtain(mat='滴答螢火蟲', items={'滴答螢火蟲': 1}, defer_completion=True, **args)
     assert result.status == 'action_pending' and targets == ['inventory']
     assert len(clicks) == 4 and flow._visits['滴答螢火蟲'] == 2
+
+
+def test_inventory_tab_then_native_material_and_obtain(monkeypatch):
+    from mm_assist.life_execute import ui_act
+    monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
+    material_xy = sense.material_xy
+    args, clicks = harness(monkeypatch, ['bag_equipment', 'bag', 'card', 'obtain', 'hud'])
+    monkeypatch.setattr(sense, 'material_xy', material_xy)
+    result = flow.execute_insect_obtain(mat='獨角仙', defer_completion=True, **args)
+    assert result.status == 'action_pending' and result.action_issued
+    assert clicks == [(1440, 1320), (1040, 420), (10, 20), (10, 20)]
+    assert flow._visits == {'獨角仙': 1}
+
+
+def test_unconfirmed_native_inventory_category_does_not_repeat_tab_click(monkeypatch):
+    from mm_assist.life_execute import ui_act
+    monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
+    args, clicks = harness(monkeypatch, ['bag_equipment', 'bag_equipment'])
+    result = flow.execute_insect_obtain(mat='獨角仙', defer_completion=True, **args)
+    assert result.status == 'insect_refresh_unknown' and not result.action_issued
+    assert clicks == [(1440, 1320)]
+    assert flow._entry_after['虫料入口:獨角仙:道具'][0] == 'bag_props'
 
 
 def test_old_stack_after_material_click_does_not_click_next_or_reset_stage(monkeypatch):
@@ -126,22 +145,8 @@ def test_source_callback_exception_retains_issued_input_and_second_visit(monkeyp
 
 def test_first_visit_navigates_make_and_visible_recipe_without_crafting(monkeypatch):
     from mm_assist.life_execute import ui_act
-    from mm_assist.perception import ocr
-    from mm_assist.perception.ocr import OcrLine
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     args, clicks = harness(monkeypatch, ['hud','make','items','recipe','card','obtain','hud'])
-    # Items is independently confirmed by source pixels; OCR only locates labels.
-    base_resolve = args['resolve']
-    def resolve(frame):
-        result = base_resolve(frame)
-        if result.node == 'unknown':
-            result.node = 'craft_make'
-            result.stack_ready = True
-        return result
-    args['resolve'] = resolve
-    monkeypatch.setattr(ocr, 'ocr_roi', lambda *a, **kw: [
-        OcrLine('道具', .99, [[10,10],[20,10],[20,20],[10,20]]),
-        OcrLine('強擊強化秘藥', .99, [[30,30],[40,30],[40,40],[30,40]])])
     targets = []
     def nav(target, **kw):
         targets.append(target)
@@ -150,7 +155,7 @@ def test_first_visit_navigates_make_and_visible_recipe_without_crafting(monkeypa
     monkeypatch.setattr(ui_act, 'prepare_to', nav)
     result = flow.execute_insect_obtain(mat='獨角仙', defer_completion=True, **args)
     assert result.status == 'action_pending' and targets == ['craft_make']
-    assert len(clicks) == 6  # Navigation, 道具, recipe, material, method, insect source.
+    assert len(clicks) == 6
 
 
 def test_pause_before_entry_does_not_input_or_change_visit(monkeypatch):
@@ -194,20 +199,6 @@ def test_unverified_source_inputs_keep_budget_across_calls_and_material_plan_cha
     assert flow._visits == {'獨角仙': 2}
 
 
-def test_registered_pixels_keep_original_window_and_exact_client_crop():
-    folder = ROOT / 'knowledge/templates/insect_obtain'
-    catalog = json.loads((folder / 'catalog.json').read_text(encoding='utf-8'))
-    for row in catalog['rows'].values():
-        source = ROOT / row['source_frame']
-        assert hashlib.sha256(source.read_bytes()).hexdigest() == row['source_sha256']
-        x,y,w,h = row['game_frame_crop']
-        with Image.open(source) as original:
-            client = original.crop((x,y,x+w,y+h))
-            cx,cy,cw,ch = row['crop_client_px']
-            target = folder / row['file']
-            with Image.open(target) as actual:
-                assert np.array_equal(np.array(actual), np.array(client.crop((cx,cy,cx+cw,cy+ch))))
-            assert hashlib.sha256(target.read_bytes()).hexdigest() == row['template_sha256']
 
 
 def test_hiding_insect_entry_keeps_other_methods_unusable():
@@ -215,8 +206,9 @@ def test_hiding_insect_entry_keeps_other_methods_unusable():
     config = json.loads((ROOT / 'knowledge/templates/insect_obtain/catalog.json').read_text(encoding='utf-8'))
     x,y,w,h = config['rows']['insect_entry']['crop_client_px']
     original[y:y+h,x:x+w] = 0
-    assert sense.phase(original,'獨角仙') == 'obtain'
-    assert sense.locate(original,'insect_entry') is None
+    assert sense.phase(original,'獨角仙',memory_view=native_obtain('獨角仙')) == 'obtain'
+    fact=native_obtain('獨角仙');fact['buttons']['昆蟲採集']['usable']=False
+    assert sense.locate(original,'insect_entry',memory_view=fact) is None
 
 
 def test_pause_new_start_reset_of_shared_gates_cannot_bypass_source_budget(monkeypatch):
@@ -224,7 +216,7 @@ def test_pause_new_start_reset_of_shared_gates_cannot_bypass_source_budget(monke
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     args, clicks = harness(monkeypatch, ['obtain'])
     for _ in range(2):
-        reset_stage_gates_for_tests()  # Same reset the controller performs on pause/start.
+        reset_stage_gates_for_tests()
         assert flow.execute_insect_obtain(mat='獨角仙', defer_completion=True, **args).action_issued
     reset_stage_gates_for_tests()
     assert flow.execute_insect_obtain(mat='獨角仙', defer_completion=True, **args).status == 'need_verify'

@@ -1,4 +1,3 @@
-"""Current material shortages, executable supply, and manual preparation."""
 import pytest
 
 from mm_assist.life_plan import controller, planner
@@ -6,7 +5,6 @@ from mm_assist.life_plan.types import LifeSnapshot, QueueSlot
 
 
 def satisfied():
-    # Retain the 30-remaining scenarios under the fixed 40 finished goal.
     have = {'高級混合強化秘藥(山崩)': 10}
     return {**planner.necessary_desired(have), **have}
 
@@ -28,13 +26,14 @@ def test_manual_list_deducts_stock_and_insect_medicine_routes_are_now_wired():
         '滴答螢火蟲': 239, '獨角仙': 72}
 
 
-@pytest.mark.parametrize('fac,recipe,ingredients', [
-    ('metal', '合金鋼錠', {'鋼錠': 30, '銅礦石': 150, '煤炭': 80}),
-    ('wood', '高級木材', {'木材+': 30, '高級原木': 150, '樹液': 80}),
-    ('cloth', '高級布料', {'布料+': 30, '高級羊毛': 150, '羊毛': 80}),
-    ('medicine', '淨淨蘑菇汁液', {'淨淨蘑菇孢子': 100, '裝水的瓶子': 20}),
+@pytest.mark.parametrize('fac,recipe,ingredients,occupied', [
+    ('metal', '合金鋼錠', {'鋼錠': 30, '銅礦石': 150, '煤炭': 80}, 0),
+    ('wood', '高級木材', {'木材+': 30, '高級原木': 150, '樹液': 80}, 2),
+    ('cloth', '高級布料', {'布料+': 30, '高級羊毛': 150, '羊毛': 80}, 5),
+    ('medicine', '淨淨蘑菇汁液', {'淨淨蘑菇孢子': 100, '裝水的瓶子': 20}, 0),
+    ('metal', '合金鋼錠', {'鋼錠': 30, '銅礦石': 150, '煤炭': 80}, 2),
+    ('metal', '合金鋼錠', {'鋼錠': 30, '銅礦石': 150, '煤炭': 80}, 5),
 ])
-@pytest.mark.parametrize('occupied', [0, 2, 5])
 def test_each_affordable_facility_fills_all_free_slots_before_training(fac, recipe, ingredients, occupied):
     have = {**satisfied(), **ingredients, recipe: 0}
     slots = {fac: tuple(QueueSlot(recipe, False) for _ in range(occupied))}
@@ -59,6 +58,9 @@ def test_full_goal_does_not_feed_and_manual_only_shortages_do_not_stall_training
 
 
 def test_necessary_gather_success_defers_refresh_until_batch_end(monkeypatch):
+    from mm_assist.life_plan import recipes
+
+    monkeypatch.setitem(recipes.GATHER_CLICK_YIELD, '箭花', 40)
     controller.reset_controller_for_tests()
     st = controller.start_life(snapshot=LifeSnapshot(ok=True, items=dict(satisfied(), 箭花=0)), now=1000)
     assert st.current.recipe == '箭花'

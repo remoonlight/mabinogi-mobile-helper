@@ -1,4 +1,4 @@
-"""An animated 加工 match while moving must not end the travel observation."""
+
 import pytest
 from test_medicine_process import _patch_metal_alloy_ready
 from mm_assist.life_execute.medicine_process import execute_facility_feed
@@ -14,15 +14,15 @@ def test_transient_here_during_movement_waits_for_memory_idle(monkeypatch,moving
     monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to',lambda *a,**k:ExecuteResult(True,'page_matched'))
     clicks=[];waits=[];located=[];go_read_index=[0]
     def locate(*a,**k):
-        # Before departure the page says away. The first moving frame wrongly
-        # matches the shorter suffix, then the button disappears in HUD.
+
+
         n=len(located);located.append(n)
         if len(clicks)==0:
-            return {'ok':True,'at_facility':False,'label':'前往加工','click_client':[10,20]}
+            return {'ok':True,'src':'memory','recipe':'合金鋼錠','at_facility':False,'label':'前往加工','click_client':[10,20]}
         if not waits and n==go_read_index[0]:
-            return {'ok':True,'at_facility':True,'label':'加工','click_client':[10,20]}
+            return {'ok':True,'src':'memory','recipe':'合金鋼錠','at_facility':True,'label':'加工','click_client':[10,20]}
         if len(waits)<2:return {'ok':False}
-        return {'ok':True,'at_facility':True,'label':'加工','click_client':[10,20]}
+        return {'ok':True,'src':'memory','recipe':'合金鋼錠','at_facility':True,'label':'加工','click_client':[10,20]}
     monkeypatch.setattr('mm_assist.perception.process_sense.locate_process_button',locate)
     monkeypatch.setattr('mm_assist.perception.process_sense.locate_process_recipe',lambda *a,**k:pytest.fail('already in recipe'))
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node',lambda **k:

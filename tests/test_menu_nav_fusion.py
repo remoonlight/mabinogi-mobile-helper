@@ -3,19 +3,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import numpy as np
-import pytest
 
 from mm_assist.jobs.state_watch import format_mem_panel
 from mm_assist.memory.readers.scene import MemSceneInfo
-from mm_assist.perception.menu_icons import (
-    CHARACTER,
-    MENU_ENTRY,
-    format_menu_nav,
-    probe_menu_icons_fast,
-)
-from mm_assist.perception.ocr import OcrLine
 from mm_assist.perception.scene import format_ui_params, format_ui_relation
-from mm_assist.platform.match import MatchHit, find_hamburger_bars, match_icon_fuzzy
 
 
 def _blank(h: int = 200, w: int = 320) -> np.ndarray:
@@ -43,7 +34,7 @@ def test_format_ui_params_never_emits_nav():
     text = format_ui_params(ms, menu_nav="nav=伐木,角色")
     assert "nav=" not in text
     assert "cbt=" not in text
-    assert "stp=?" in text  # 未读取停止态不代表已停止。
+    assert "stp=?" in text
     assert text.startswith("stp=")
     assert "inv=" not in text
     assert "menu=" not in text
@@ -200,88 +191,3 @@ def test_format_mem_panel_strips_nav_token():
     assert "nav=" not in text
     assert "inv=" not in text
     assert "stp=1" in text
-
-
-def test_match_icon_fuzzy_ignores_red_badge(tmp_path):
-    tmpl = np.full((24, 24, 3), 80, dtype=np.uint8)
-    tmpl[6:18, 6:18] = (200, 180, 40)
-    path = tmp_path / "icon.png"
-    import cv2
-
-    cv2.imwrite(str(path), tmpl)
-    frame = _blank()
-    frame[40:64, 50:74] = tmpl
-    frame[40:48, 66:74] = (0, 0, 255)
-    hit = match_icon_fuzzy(frame, path, threshold=0.55)
-    assert hit is not None
-    assert abs(hit.cx - 62) <= 4
-    assert abs(hit.cy - 52) <= 4
-
-
-def test_find_hamburger_bars_on_synthetic_icon():
-    frame = _blank(h=160, w=240)
-    x0, y0 = 190, 8
-    roi = frame[y0 : y0 + 36, x0 : x0 + 36]
-    roi[:] = (40, 40, 40)
-    for i, yy in enumerate((6, 16, 26)):
-        roi[yy : yy + 3, 6:30] = 230
-    hit = find_hamburger_bars(frame, roi=(0.72, 0.0, 0.28, 0.28))
-    assert hit is not None
-    assert hit.cx > 180
-
-
-def test_probe_icon_preferred_over_ocr(monkeypatch):
-    icon_hit = MatchHit(score=0.91, cx=100, cy=40, x=90, y=30, w=20, h=20, margin=0.1)
-
-    def fake_fuzzy(frame, path, roi=None, threshold=0.58, scales=()):
-        if "icon_character" in str(path).replace("\\", "/"):
-            return icon_hit
-        return None
-
-    ocr_calls: list[tuple] = []
-
-    def fake_ocr(frame, roi, min_confidence=0.5, **kwargs):
-        ocr_calls.append(roi)
-        return [OcrLine(text="角色", confidence=0.99)]
-
-    monkeypatch.setattr("mm_assist.perception.menu_icons.match_icon_fuzzy", fake_fuzzy)
-    monkeypatch.setattr("mm_assist.perception.menu_icons.find_hamburger_bars", lambda *a, **k: None)
-    monkeypatch.setattr("mm_assist.perception.ocr.ocr_roi", fake_ocr)
-    out = probe_menu_icons_fast(_blank(), menu_open=True)
-    hit = (out.get(CHARACTER) or {}).get("hit")
-    assert hit is not None
-    assert hit.get("source") == "fuzzy"
-    assert hit.get("ocr") is True
-    assert hit.get("score") == pytest.approx(0.91)
-    assert ocr_calls
-
-
-def test_probe_ocr_fallback_and_aliases(monkeypatch):
-    monkeypatch.setattr("mm_assist.perception.menu_icons.match_icon_fuzzy", lambda *a, **k: None)
-    monkeypatch.setattr("mm_assist.perception.menu_icons.find_hamburger_bars", lambda *a, **k: None)
-
-    def fake_ocr(frame, roi, min_confidence=0.5, **kwargs):
-        return [OcrLine(text="人物", confidence=0.88)]
-
-    monkeypatch.setattr("mm_assist.perception.ocr.ocr_roi", fake_ocr)
-    out = probe_menu_icons_fast(_blank(), menu_open=True)
-    hit = (out.get(CHARACTER) or {}).get("hit")
-    assert hit is not None
-    assert hit.get("source") == "ocr"
-    assert "nav=角色" in format_menu_nav(out) or "角色" in format_menu_nav(out)
-
-
-def test_probe_skips_subtree_when_menu_closed(monkeypatch):
-    seen: list[str] = []
-
-    def fake_fuzzy(frame, path, roi=None, threshold=0.58, scales=()):
-        seen.append(str(path))
-        return None
-
-    monkeypatch.setattr("mm_assist.perception.menu_icons.match_icon_fuzzy", fake_fuzzy)
-    monkeypatch.setattr("mm_assist.perception.menu_icons.find_hamburger_bars", lambda *a, **k: None)
-    monkeypatch.setattr("mm_assist.perception.ocr.ocr_roi", lambda *a, **k: [])
-    out = probe_menu_icons_fast(_blank(), menu_open=False)
-    assert all("icon_character" not in p.replace("\\", "/") for p in seen)
-    assert (out.get(CHARACTER) or {}).get("hit") is None
-    assert MENU_ENTRY in out

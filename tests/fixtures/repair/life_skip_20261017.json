@@ -1,0 +1,55 @@
+{
+  "watch_pid": 11752,
+  "run_started_at": 1792203833.765092,
+  "game_frame": {
+    "version": 1,
+    "role": "long_term_detect_operate_frame",
+    "design_resolution": [
+      1920,
+      1440
+    ],
+    "hwnd": 721498,
+    "title": "瑪奇 Mobile",
+    "screen": {
+      "left": 1071,
+      "top": 130,
+      "width": 1920,
+      "height": 1440
+    },
+    "scale": [
+      1.0,
+      1.0
+    ],
+    "updated": "2026-10-17T11:35:31",
+    "note": "识别截屏与点击均相对此客户区；标定坐标按 design_resolution 缩放"
+  },
+  "frames": [
+    {
+      "source": "logs/life_fail_shots/end_20261017T033647Z.png",
+      "fixture": "tests/fixtures/repair/nerys_end_20261017.png",
+      "sha256": "263a8ff34925d292404d55579ff142a46728a624afe52741db0b902932eb5df6",
+      "client_size": [
+        1920,
+        1440
+      ]
+    },
+    {
+      "source": "logs/life_fail_shots/nav_verify_timeout_20261017T033711Z.png",
+      "fixture": "tests/fixtures/repair/nerys_menu_timeout_20261017.png",
+      "sha256": "f5c954f154b7243c830074d4ae5b65e88deb9e85c4d51d924a6432760c652274",
+      "client_size": [
+        1920,
+        1440
+      ]
+    },
+    {
+      "source": "logs/life_fail_shots/need_verify_20261017T074028Z.png",
+      "fixture": "tests/fixtures/repair/nerys_hud_after_skip_20261017.png",
+      "sha256": "a4ff899169c213aa4a75d283bd1e34c6e106bbbbb4df2a422294d95c997cabd8",
+      "client_size": [
+        1920,
+        1440
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "watch_pid": 78788,
+  "run_started_at": 1792775757.8213878,
+  "plan_id": "p9",
+  "major_nearby_not_issued": true,
+  "crop_client_px": [
+    677,
+    393,
+    166,
+    52
+  ],
+  "sources": [
+    {
+      "source": "logs\\life_fail_shots\\wrong_gather_detail_20261023T172308Z.png",
+      "fixture": "tests/fixtures/life_faults_20261024/coal_detail.png",
+      "sha256": "f65129bb321b6460cedc86f2145366106e6d2538a48a00681a76e8f3a2e5d41a"
+    },
+    {
+      "source": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\memory_efficiency\\debug_20261024_coal_detail_paused_20261023T172513Z.png",
+      "fixture": "tests/fixtures/life_faults_20261024/coal_detail.png",
+      "sha256": "f65129bb321b6460cedc86f2145366106e6d2538a48a00681a76e8f3a2e5d41a"
+    }
+  ],
+  "stack_names": [
+    "HudUIStepState",
+    "NewProfileUIState",
+    "DetailCardUIState",
+    "LivingSkillUIState",
+    "TutorialTooltipUIState",
+    "UILayerHideState",
+    "NewProfileUIInstance",
+    "LivingSkillUIInstance",
+    "SizeAdjustmentSender",
+    "DetailCardUIInstance"
+  ],
+  "readonly_same_pixels_as_failure": true
+}

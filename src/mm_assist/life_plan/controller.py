@@ -1,4 +1,3 @@
-"""生活调度状态机：开始=重排，暂停=保留队列，恢复=不清队列再跑。不点游戏。"""
 
 from __future__ import annotations
 
@@ -12,20 +11,14 @@ from mm_assist.life_plan import execution_records
 from mm_assist.life_plan.planner import (
     training_item,
     training_target_allowed,
-    group_gather_items,
+    group_plan_actions,
     apply_done,
     insert_repair_next,
     needs_repair,
     plan_life,
 )
 from mm_assist.life_plan.snapshot import take_snapshot, failed_snapshot, snapshot_in_progress
-from mm_assist.life_plan.types import (
-    FACILITY_SCAN_INTERVAL_S,
-    FACILITY_ORDER,
-    PLAN_CAP,
-    LifeSnapshot,
-    PlanItem,
-)
+from mm_assist.life_plan.types import FACILITY_SCAN_INTERVAL_S, PLAN_CAP, LifeSnapshot, PlanItem
 from mm_assist.tool_repair import clear_op_cancel, request_op_cancel
 
 _LOCK = threading.Lock()
@@ -79,65 +72,50 @@ class LifeController:
     feed_spend: dict[str, tuple[float, dict[str, int]]] = field(default_factory=dict)
     refresh_requested: bool = False
     refresh_after: float = 0.0
+    daily_reset_floor: float = 0.0
     replan_requested: bool = False
     batch_refresh_pending: bool = False
     training_counts: dict[str, int] = field(default_factory=dict)
     tools_checked_at: float = 0.0
+    gather_yields: dict[str, float] = field(default_factory=dict)
+    gather_completed: dict[str, int] = field(default_factory=dict)
+    gather_spent: dict[str, int] = field(default_factory=dict)
+    gather_unusable: set[str] = field(default_factory=set)
+    gather_baseline: LifeSnapshot | None = None
 
     def view(self) -> LifeController:
-        return LifeController(
-            running=self.running,
-            paused=self.paused,
-            pause_on_failure=self.pause_on_failure,
-            start_blocked=self.start_blocked,
-            block_reason=self.block_reason,
-            snapshot=self.snapshot,
+        return replace(self,
             queue=list(self.queue),
-            current=self.current,
-            current_action=self.current_action,
-            seq=self.seq,
-            fail_item_id=self.fail_item_id,
-            fail_n=self.fail_n,
             blocked_facilities=set(self.blocked_facilities),
             unsupported=set(self.unsupported),
-            sense_item_id=self.sense_item_id,
-            sense_started_at=self.sense_started_at,
-            sense_backoff_s=self.sense_backoff_s,
-            life_started_at=self.life_started_at,
-            preparing=self.preparing,
-            prepare_token=self.prepare_token,
-            gather_pending_id=self.gather_pending_id,
-            gather_pending_run=self.gather_pending_run,
-            gather_pending_busy=self.gather_pending_busy,
             pending_action=(replace(self.pending_action, idle=replace(self.pending_action.idle))
                             if self.pending_action is not None else None),
             skipped_claim_facilities=set(self.skipped_claim_facilities),
             skipped_plan_keys=set(self.skipped_plan_keys),
             feed_spend={key:(ts,dict(cost)) for key,(ts,cost) in self.feed_spend.items()},
-            refresh_requested=self.refresh_requested,
-            refresh_after=self.refresh_after,
-            replan_requested=self.replan_requested,
-            batch_refresh_pending=self.batch_refresh_pending,
             training_counts=dict(self.training_counts),
-            tools_checked_at=self.tools_checked_at,
+            gather_yields=dict(self.gather_yields),
+            gather_completed=dict(self.gather_completed),
+            gather_spent=dict(self.gather_spent),
+            gather_unusable=set(self.gather_unusable),
         )
 
 
-def get_controller() -> LifeController:
+def _state() -> LifeController:
     global _STATE
+    if _STATE is None:
+        _STATE = LifeController()
+    return _STATE
+
+
+def get_controller() -> LifeController:
     with _LOCK:
-        if _STATE is None:
-            _STATE = LifeController()
+        _state()
         return _STATE.view()
 
 
 def execution_items(st: LifeController) -> dict[str, int]:
-    """Conservative remaining stock; never credit unfinished feed output.
-
-    Snapshot time is scan start. A scan begun during a feed can already include
-    its consumption; keep that reservation until a scan starts after completion
-    rather than risk double-spending. The original read evidence stays intact.
-    """
+    """扣除快照后已投料成本的库存。"""
     snap = st.snapshot
     items = dict(snap.items) if snap is not None else {}
     for completed_at,cost in st.feed_spend.values():
@@ -145,6 +123,39 @@ def execution_items(st: LifeController) -> dict[str, int]:
             for name,qty in cost.items():
                 items[name] = max(0,items.get(name,0)-qty)
     return items
+
+
+def _update_gather_yields(st: LifeController, snap: LifeSnapshot) -> None:
+    from mm_assist.life_plan.recipes import GATHER_NODE
+
+    before = st.gather_baseline
+    if (not snap.ok or before is None or snap.taken_at <= before.taken_at
+            or snap.taken_at < st.refresh_after):
+        return
+    tool_key = lambda tools: sorted((tool.name, tool.max_durability) for tool in tools)
+    if (tool_key(before.tools) != tool_key(snap.tools)
+            or 'tools_unreadable' in before.error or 'tools_unreadable' in snap.error):
+        st.gather_yields.clear()
+    else:
+        sources: dict[str, set[str]] = {}
+        for mat in st.gather_completed.keys() | st.gather_unusable:
+            source = GATHER_NODE.get(mat, ('', ''))[0]
+            if source == '加工详情':
+                source = '伐木'
+            sources.setdefault(source, set()).add(mat)
+        mixed = set().union(*(mats for mats in sources.values() if len(mats) > 1))
+        for mat, count in st.gather_completed.items():
+            if mat in st.gather_unusable or mat in mixed:
+                continue
+            gained = snap.items.get(mat, 0) - before.items.get(mat, 0) + st.gather_spent.get(mat, 0)
+            if gained > 0:
+                st.gather_yields[mat] = gained / count
+            else:
+                st.gather_yields.pop(mat, None)
+    st.gather_baseline = snap
+    st.gather_completed.clear()
+    st.gather_spent.clear()
+    st.gather_unusable.clear()
 
 
 def select_ready_current() -> LifeController:
@@ -177,10 +188,7 @@ def mark_gather_pending(
     item_id: str, run_started_at: float, *, saw_busy: bool = False
 ) -> LifeController:
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         same = (
             str(st.gather_pending_id) == str(item_id or "")
             and float(st.gather_pending_run) == float(run_started_at)
@@ -190,15 +198,6 @@ def mark_gather_pending(
         st.gather_pending_busy = bool(saw_busy or (same and st.gather_pending_busy))
         _hold_gather_pending(st)
         return st.view()
-
-
-def clear_gather_pending() -> None:
-    with _LOCK:
-        if _STATE is None:
-            return
-        _STATE.gather_pending_id = ""
-        _STATE.gather_pending_run = 0.0
-        _STATE.gather_pending_busy = False
 
 
 def wait_action_completion(item_id: str, run_started_at: float, result, *, actions_complete: bool = False) -> None:
@@ -227,30 +226,6 @@ def observe_action_completion(sample, *, now: float, item_id: str, run_started_a
         return pending.idle.observe(sample, now)
 
 
-def gather_pending_active(item_id: str, run_started_at: float) -> bool:
-    with _LOCK:
-        if _STATE is None:
-            return False
-        return (
-            str(_STATE.gather_pending_id) == str(item_id)
-            and float(_STATE.gather_pending_run) == float(run_started_at)
-            and float(_STATE.life_started_at) == float(run_started_at)
-        )
-
-
-def gather_pending_saw_busy(item_id: str, run_started_at: float) -> bool:
-    with _LOCK:
-        if _STATE is None:
-            return False
-        if not (
-            str(_STATE.gather_pending_id) == str(item_id)
-            and float(_STATE.gather_pending_run) == float(run_started_at)
-            and float(_STATE.life_started_at) == float(run_started_at)
-        ):
-            return False
-        return bool(_STATE.gather_pending_busy)
-
-
 def reset_controller_for_tests() -> None:
     global _STATE, _PERIODIC_READ
     with _LOCK:
@@ -266,6 +241,13 @@ def reset_controller_for_tests() -> None:
     clear_op_cancel()
 
 
+def _latest_daily_reset(now: float) -> float:
+    """Taiwan server day changes at 06:00 (UTC+08:00), independent of the PC zone."""
+    day_s = 86_400
+    reset_utc_s = -2 * 3600
+    return float((now - reset_utc_s) // day_s * day_s + reset_utc_s)
+
+
 def tick_facility_progress(*, now: float | None = None, force_scan: bool = False) -> LifeController:
     """Refresh both views only at the batch boundary, through one shared read."""
     from mm_assist.life_plan.facility_sim import (
@@ -275,15 +257,24 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
 
     ts = float(now if now is not None else time.time())
     with _LOCK:
-        global _STATE, _PERIODIC_READ
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        global _PERIODIC_READ
+        st = _state()
         running = bool(st.running) and not st.paused
         owner, run_at = st, st.life_started_at
-        # Keep the displayed processing/material snapshot fixed for this batch.
-        # Periodic and explicit requests cannot interrupt remaining plans, nor
-        # publish a scan while paused. Tool-only failure checks stay separate.
+        reset_at = _latest_daily_reset(ts)
+        snapshot_at = st.snapshot.taken_at if st.snapshot is not None and st.snapshot.ok else 0.0
+        if (running and reset_at > max(run_at, snapshot_at, st.refresh_after)
+                and st.pending_action is None and not st.gather_pending_id):
+            # Only the executor calls this between pump iterations. Do not replay
+            # pre-reset queued plans or disturb an already-issued action.
+            execution_records.interrupt_current()
+            st.queue.clear()
+            st.current = None
+            st.refresh_after = reset_at
+            st.daily_reset_floor = reset_at
+            st.refresh_requested = True
+            st.batch_refresh_pending = True
+            st.current_action = "每日刷新后重新读取材料及加工状态"
         if st.queue or st.paused:
             return st.view()
         if _PERIODIC_READ is not None and (
@@ -298,19 +289,15 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
         nonlocal refreshed
         global _PERIODIC_READ
         with _LOCK:
-            # Consume once, including when sharing a read already in flight.
-            # A failed/empty result must not re-arm a scan on every pump tick.
             if _STATE is owner and owner.life_started_at == run_at:
                 owner.refresh_requested = False
             job = _PERIODIC_READ
             if job is not None and not job.started and not snapshot_in_progress():
-                # Another caller held the scan lock; this periodic read can now start.
                 _PERIODIC_READ = None
                 job = None
             if job is not None and job.done.is_set():
                 refreshed = job.result
                 _PERIODIC_READ = None
-                # A long pause must not publish an old completed read.
                 if (refreshed is not None and refreshed.taken_at >= owner.refresh_after
                         and 0 <= ts - refreshed.taken_at < FACILITY_SCAN_INTERVAL_S):
                     return refreshed.ok, refreshed.error, refreshed.facilities
@@ -328,7 +315,6 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
                 if _PERIODIC_READ is job:
                     _PERIODIC_READ = None
             else:
-                # mem_busy started no worker; wait for the scan lock next tick.
                 if refreshed.error == "mem_busy":
                     job.started = False
                 refreshed = failed_snapshot("mem_pending", taken_at=ts)
@@ -340,10 +326,14 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
         if st is None or st is not owner or st.life_started_at != run_at:
             return st.view() if st is not None else LifeController()
         if refreshed is not None:
+            if refreshed.ok and st.daily_reset_floor and refreshed.taken_at < st.daily_reset_floor:
+                refreshed = failed_snapshot("snapshot_before_refresh", taken_at=ts)
+                st.refresh_requested = True
             if (refreshed.ok and st.snapshot is not None
                     and st.tools_checked_at > refreshed.taken_at):
                 refreshed = replace(refreshed, tools=st.snapshot.tools,
                     error=';'.join(e for e in refreshed.error.split(';') if e != 'tools_unreadable'))
+            _update_gather_yields(st, refreshed)
             st.snapshot = refreshed
             if not refreshed.ok and st.running and not st.queue:
                 st.current_action = ("等待本次扫描完成" if refreshed.error == "mem_pending"
@@ -363,8 +353,6 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
                     _rebuild_waiting(st, refreshed)
         if st.snapshot is not None and st.snapshot.ok and sim.ok:
             st.snapshot = overlay_snapshot(st.snapshot, sim.slots)
-            # Completed slots inform the next batch. Do not insert a higher
-            # numbered claim ahead of this batch's remaining visible plans.
         elif not sim.ok and st.running:
             if st.current is not None and st.current.kind == "claim":
                 st.current_action = f"扫描失败不领：{sim.error}"
@@ -380,9 +368,6 @@ def tick_facility_progress(*, now: float | None = None, force_scan: bool = False
                 )
                 _order_repair_ids(st)
         return st.view()
-
-
-_SENSE_BACKOFF_CAP_S = 8.0
 
 
 def _item_key_part(item: PlanItem) -> str:
@@ -471,7 +456,8 @@ def _plan_from_state(state: LifeController, snap: LifeSnapshot) -> list[PlanItem
     return plan_life(replace(snap, items=execution_items(state)), start_id=state.seq,
                      blocked_facilities=frozenset(state.blocked_facilities),
                      training_counts=state.training_counts, reserved_feeds=reserved,
-                     training_target=next((p for p in state.queue if p.gather_mode == 'skill'), None))
+                     training_target=next((p for p in state.queue if p.gather_mode == 'skill'), None),
+                     gather_yields=state.gather_yields)
 
 
 def _rebuild_waiting(state: LifeController, snap: LifeSnapshot) -> None:
@@ -494,7 +480,6 @@ def _rebuild_waiting(state: LifeController, snap: LifeSnapshot) -> None:
 
 
 def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
-    """保留现有队列与编号，只补到 PLAN_CAP。不整表重排。"""
     state.snapshot = snap
     state.queue = _filter_unsupported(state, state.queue)
     if not snap.ok:
@@ -502,6 +487,9 @@ def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
         return
     state.start_blocked = False
     state.block_reason = ""
+    if state.queue:
+        _apply_current_after_queue(state)
+        return
     room = PLAN_CAP - len(state.queue)
     if room <= 0:
         _apply_current_after_queue(state)
@@ -526,23 +514,13 @@ def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
             break
     state.queue.extend(added)
     state.queue = _filter_unsupported(state, state.queue)
-    if (any(p.gather_mode == 'process_mat' for p in state.queue)
-            and not any(p.gather_mode == 'skill' for p in fresh)):
-        supply = list({_plan_key(p): p for p in state.queue
-                       if p.gather_mode == 'process_mat'
-                       and _plan_key(p) not in state.skipped_plan_keys}.values())
-        index = 0
-        while supply and len(state.queue) < PLAN_CAP:
-            state.queue.append(replace(supply[index % len(supply)], id=f'p{int(state.seq)}'))
-            state.seq += 1
-            index += 1
-        state.queue[existing_n:] = group_gather_items(state.queue[existing_n:])
+    if any(p.gather_mode == 'process_mat' for p in state.queue):
+        state.queue[existing_n:] = group_plan_actions(state.queue[existing_n:])
         _apply_current_after_queue(state)
         return
     counts = dict(state.training_counts)
     target = next((p for p in state.queue if p.gather_mode == 'skill'
                    and training_target_allowed(p, snap, automatic=True)), None)
-    # Choose once for this batch; only a new batch can select another target.
     for _ in range(PLAN_CAP):
         if len(state.queue) >= PLAN_CAP:
             break
@@ -562,7 +540,7 @@ def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
         while len(state.queue) < PLAN_CAP:
             state.queue.append(replace(target, id=f"p{int(state.seq)}"))
             state.seq = int(state.seq) + 1
-    state.queue[existing_n:] = group_gather_items(state.queue[existing_n:])
+    state.queue[existing_n:] = group_plan_actions(state.queue[existing_n:])
     _apply_current_after_queue(state)
 
 
@@ -606,9 +584,15 @@ def _commit_start(st: LifeController, snap: LifeSnapshot, now: float | None) -> 
     st.feed_spend.clear()
     st.refresh_requested = False
     st.refresh_after = 0.0
+    st.daily_reset_floor = 0.0
     st.replan_requested = False
     st.batch_refresh_pending = False
     st.training_counts.clear()
+    st.gather_yields.clear()
+    st.gather_completed.clear()
+    st.gather_spent.clear()
+    st.gather_unusable.clear()
+    st.gather_baseline = snap
     st.tools_checked_at = 0.0
     st.queue = []
     st.paused = False
@@ -643,10 +627,7 @@ def _commit_start(st: LifeController, snap: LifeSnapshot, now: float | None) -> 
 def mark_life_preparing(*, pause_on_failure: bool = False) -> tuple[int, LifeController]:
     """界面线程只打准备中，不扫内存。返回 token，过期快照不得提交。"""
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         st.prepare_token += 1
         st.pause_on_failure = bool(pause_on_failure)
         st.preparing = True
@@ -668,10 +649,7 @@ def apply_prepared_snapshot(
     """后台快照回来后提交。暂停/换代/取消则丢弃，不得置 running。"""
     ts = float(now if now is not None else time.time())
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         cancelled = False
         try:
             from mm_assist.tool_repair import op_cancelled
@@ -703,10 +681,7 @@ def start_life(*, snapshot: LifeSnapshot | None = None, now: float | None = None
     snap = snapshot if snapshot is not None else take_snapshot(now=now, budget_s=0, include_skills=True)
     ts = float(now if now is not None else time.time())
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         st.pause_on_failure = bool(pause_on_failure)
         _commit_start(st, snap, ts)
         view = st.view()
@@ -722,10 +697,7 @@ def start_life(*, snapshot: LifeSnapshot | None = None, now: float | None = None
 def pause_life(*, run_started_at: float | None = None, item_id: str | None = None,
                reason: str = "") -> LifeController:
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         if run_started_at is not None and (st.life_started_at != run_started_at or not st.running
                 or st.current is None or st.current.id != item_id):
             return st.view()
@@ -751,7 +723,6 @@ def pause_life(*, run_started_at: float | None = None, item_id: str | None = Non
         if reason:
             st.current_action = f"已暂停：{reason}"
         view = st.view()
-    # A pause releases input; it is not evidence that prior clicks succeeded.
     try:
         from mm_assist.life_plan.bar_ui import reset_pump_settle
 
@@ -768,10 +739,7 @@ def resume_life(*, now: float | None = None, pause_on_failure: bool = False) -> 
     """保留队列、当前条及未验证输入预算；只清业务失败次数，不重排。"""
     ts = float(now if now is not None else time.time())
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         st.pause_on_failure = bool(pause_on_failure)
         if st.start_blocked:
             st.current_action = f"开始不可用：{st.block_reason}"
@@ -797,7 +765,6 @@ def resume_life(*, now: float | None = None, pause_on_failure: bool = False) -> 
         clear_op_cancel()
         st.current_action = st.current.title if st.current is not None else "等待刷新材料及工具耐久"
         view = st.view()
-    # Only a later independent page observation can verify a dispatched step.
     try:
         from mm_assist.life_plan.bar_ui import reset_pump_settle
 
@@ -817,17 +784,20 @@ def acknowledge_done(
     snapshot: LifeSnapshot | None = None,
     run_started_at: float | None = None,
     claim_received: bool = True,
+    gather_satisfied: bool = False,
+    result_message: str = '',
 ) -> LifeController:
     """执行器调用：删一条；队空则补缺，不整表重排（测试可注入 snapshot）。"""
     ts = float(now if now is not None else time.time())
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         if not st.running:
             return st.view()
         if run_started_at is not None and float(st.life_started_at) != float(run_started_at):
+            return st.view()
+        if gather_satisfied and (st.paused or st.current is None or st.current.id != item_id
+                or st.current.kind != 'gather' or st.current.gather_mode != 'process_mat'
+                or st.pending_action is not None or st.gather_pending_id == item_id):
             return st.view()
         st.fail_item_id = ""
         st.fail_n = 0
@@ -839,17 +809,21 @@ def acknowledge_done(
             st.gather_pending_busy = False
         done = next((item for item in st.queue if item.id == item_id), None)
         if done is not None:
-            execution_records.finish(st.life_started_at, item_id, 'completed',
-                                     '调度完成；业务到账按原独立验收口径')
-        if done is not None and done.kind == 'gather' and done.skill:
+            execution_records.finish(st.life_started_at, item_id, 'skipped' if gather_satisfied else 'completed',
+                                     result_message if gather_satisfied else '调度完成')
+        if not gather_satisfied and done is not None and done.kind == 'gather' and done.skill:
             from mm_assist.life_plan.recipes import SKILL_GATHER
             if done.skill in {skill for skill, _ in SKILL_GATHER}:
                 st.training_counts[done.skill] = st.training_counts.get(done.skill, 0) + 1
+        if not gather_satisfied and done is not None and done.gather_mode == 'process_mat' and done.recipe:
+            st.gather_completed[done.recipe] = st.gather_completed.get(done.recipe, 0) + 1
         if done is not None and done.kind == 'feed' and done.recipe:
             from mm_assist.life_plan.recipes import RECIPES
             recipe = RECIPES.get(done.recipe)
             if recipe is not None:
                 st.feed_spend[item_id] = (ts,dict(recipe.inputs))
+                for mat, count in recipe.inputs.items():
+                    st.gather_spent[mat] = st.gather_spent.get(mat, 0) + count
         if not claim_received and done is not None and done.kind == "claim":
             st.skipped_claim_facilities.add(str(done.facility or ""))
         if claim_received and done is not None and done.kind == "claim" and done.facility:
@@ -868,6 +842,7 @@ def acknowledge_done(
             return st.view()
         if snapshot is not None:
             snap = snapshot
+            _update_gather_yields(st, snap)
             st.snapshot = snap
             _top_up(st, snap)
         else:
@@ -880,9 +855,7 @@ def acknowledge_done(
 
 def set_current_action(text: str, *, run_started_at: float | None = None) -> LifeController:
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
+        _state()
         if run_started_at is None or _STATE.life_started_at == run_started_at:
             _STATE.current_action = str(text or "")
             execution_records.phase(_STATE.current_action)
@@ -895,67 +868,16 @@ def set_action(title: str, step: str = "") -> LifeController:
     return set_current_action(format_act(title, None, step))
 
 
-def note_sense_pending(item_id: str, *, now: float | None = None) -> float:
-    """同一 item 退避 1→2→4→8；换条重置。返回本拍应 sleep 秒数。"""
-    ts = float(now if now is not None else time.time())
-    iid = str(item_id or "")
-    with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
-        if st.sense_item_id != iid:
-            st.sense_item_id = iid
-            st.sense_started_at = ts
-            st.sense_backoff_s = 1.0
-        else:
-            prev = float(st.sense_backoff_s or 0.0)
-            st.sense_backoff_s = min(_SENSE_BACKOFF_CAP_S, max(1.0, prev) * 2.0)
-        return float(st.sense_backoff_s)
-
-
-def sense_elapsed(item_id: str, *, now: float | None = None) -> float:
-    ts = float(now if now is not None else time.time())
-    iid = str(item_id or "")
-    with _LOCK:
-        st = _STATE
-        if st is None or st.sense_item_id != iid or st.sense_started_at <= 0.0:
-            return 0.0
-        return max(0.0, ts - float(st.sense_started_at))
-
-
-def clear_sense_pending() -> None:
-    with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
-        st.sense_item_id = ""
-        st.sense_started_at = 0.0
-        st.sense_backoff_s = 0.0
-
-
 def note_exec_fail(item_id: str) -> int:
     """同一条计划失败次数。换条则从 1 计。"""
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         iid = str(item_id or "")
         if st.fail_item_id != iid:
             st.fail_item_id = iid
             st.fail_n = 0
         st.fail_n += 1
         return int(st.fail_n)
-
-
-def reset_exec_fail() -> None:
-    with _LOCK:
-        if _STATE is None:
-            return
-        _STATE.fail_item_id = ""
-        _STATE.fail_n = 0
 
 
 def check_failed_training_durability(*, run_started_at: float, item_id: str) -> bool | None:
@@ -1011,10 +933,7 @@ def skip_current(
     from mm_assist.life_plan.anomalies import log_life_anomaly
 
     with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
+        st = _state()
         item = st.current
         if run_started_at is not None and (st.life_started_at != run_started_at or not st.running
                 or item is None or item.id != item_id):
@@ -1024,6 +943,8 @@ def skip_current(
         title = item.title
         pid = item.id
         kind = item.kind
+        if item.gather_mode == 'process_mat' and item.recipe:
+            st.gather_unusable.add(item.recipe)
         execution_records.finish(st.life_started_at, item.id, 'skipped', extra or reason)
         if st.pending_action is not None and st.pending_action.item_id == item.id:
             st.pending_action = None
@@ -1033,12 +954,8 @@ def skip_current(
             st.gather_pending_busy = False
         act = str(action or st.current_action or title)
         fac = str(item.facility or "")
-        # Filter only newly generated plans from this unchanged observation.
-        # Already queued duplicates remain eligible; no timer or class cooldown.
         st.skipped_plan_keys.add(_plan_key(item))
         if kind == "claim":
-            # Do not recreate a skipped item from the same unchanged facility snapshot.
-            # Existing queued claims remain eligible; a fresh scan permits new planning.
             st.skipped_claim_facilities.add(fac)
         if reason == "slots_full" and kind == "feed" and fac:
             st.blocked_facilities.add(fac)
@@ -1082,73 +999,3 @@ def skip_current(
         from_node=from_node,
     )
     return view
-
-
-def mark_unsupported_and_skip(
-    *,
-    reason: str,
-    extra: str = "",
-    action: str = "",
-    stage: str = "",
-) -> LifeController:
-    """会话内标记 unsupported，移出队列但不进冷却。"""
-    from mm_assist.life_plan.anomalies import log_life_anomaly
-
-    with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
-        item = st.current
-        if item is None:
-            return st.view()
-        title = item.title
-        pid = item.id
-        kind = item.kind
-        act = str(action or st.current_action or title)
-        st.unsupported.add(_unsupported_key(item))
-        st.sense_item_id = ""
-        st.sense_started_at = 0.0
-        st.sense_backoff_s = 0.0
-        st.fail_item_id = ""
-        st.fail_n = 0
-        st.queue = apply_done(st.queue, item.id)
-        st.queue = _filter_unsupported(st, st.queue)
-        if st.queue:
-            _apply_current_after_queue(st)
-        else:
-            snap = st.snapshot or LifeSnapshot(ok=False, error="snapshot_missing")
-            _refill_empty(st, snap)
-            st.running = True
-        view = st.view()
-    log_life_anomaly(
-        plan_title=title,
-        plan_id=pid,
-        kind=kind,
-        action=act,
-        tag=reason,
-        extra=extra,
-        stage=stage,
-    )
-    return view
-
-
-def requeue_current() -> LifeController:
-    """当前条原 id 挪到队尾，不丢条、不重编号。"""
-    with _LOCK:
-        global _STATE
-        if _STATE is None:
-            _STATE = LifeController()
-        st = _STATE
-        item = st.current
-        if item is None:
-            return st.view()
-        rest = [x for x in st.queue if x.id != item.id]
-        st.sense_item_id = ""
-        st.sense_started_at = 0.0
-        st.sense_backoff_s = 0.0
-        st.fail_item_id = ""
-        st.fail_n = 0
-        st.queue = rest + [item]
-        _apply_current_after_queue(st)
-        return st.view()

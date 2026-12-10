@@ -1,0 +1,96 @@
+{
+  "ts": 1791946094.3458896,
+  "watch_pid": 72624,
+  "source": "3a2c35202760e6b8",
+  "ready": {
+    "pid": 72624,
+    "updated_at_unix": 1791946094.0974238,
+    "tick_completed": true,
+    "warming": false,
+    "busy": false,
+    "warm_loaded": 3,
+    "warm_total": 3,
+    "required_pending": [],
+    "optional_absent": [
+      "CurrentViewingMapUIComponent"
+    ],
+    "present": [
+      "GameSpaceAPI",
+      "ChannelIdentifierComponent"
+    ],
+    "params_incomplete": false
+  },
+  "dialogs": [],
+  "input_events": 0,
+  "memory_scan": false,
+  "current_life_started": false,
+  "ui": {
+    "pid": 72624,
+    "ts_unix": 1791946094.0797446,
+    "family": "map",
+    "ui": "map_region",
+    "ui_detail": "地区",
+    "ui_source": "mem",
+    "ui_params": "stp=0",
+    "ui_stack": "地图 > TutorialTooltipUIState > HudUIStepState",
+    "ui_stack_names": [
+      "HudUIStepState",
+      "MapUIState",
+      "TutorialTooltipUIState",
+      "MapUIInstance"
+    ],
+    "ui_stack_ready": true,
+    "ui_stack_empty_ok": false,
+    "ui_relation": "地图",
+    "geo": "班克爾",
+    "map_type": null,
+    "mem_status": "ok",
+    "menu_open": true,
+    "dialog_active": false,
+    "map_open": null,
+    "profile_open": null,
+    "profile_category": null,
+    "profile_identity": null,
+    "craft_current_category": null,
+    "craft_identity": null,
+    "map_identity": [
+      1967394617200,
+      1967219909536,
+      1956023443840
+    ],
+    "map_view": {
+      "map_type": 1,
+      "geo_key": 54436,
+      "world_key": 54436,
+      "viewing_channel": 702127204,
+      "game_space": 702127204,
+      "additional_channel": 1481764269,
+      "moon_gate": 0,
+      "current_channel": 702127204,
+      "resource_name": "WorldMap@v1_5",
+      "titles": {
+        "world": "<custom=0/>歐拉大陸",
+        "town": "<noheight><size=24><y=1><custom=0/>班克爾</y></size></noheight>",
+        "dungeon": "<noheight><size=24><y=1><custom=0/></y></size></noheight>"
+      }
+    },
+    "craft_hub_category": null,
+    "cbt": null,
+    "stp": 0,
+    "craft_tab": null,
+    "ui_stack_ts": 1791946094.0081387
+  },
+  "shot": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\game_stop_readonly_20261014_1791946094249806200.png",
+  "assets": {
+    "knowledge/templates/game_stop/catalog.json": "eb8a74bc12459cf4280c2119c3f3fe7873ca3c5ea989f2d9b254dd8b1efd7531",
+    "knowledge/templates/game_stop/disconnect_button.png": "b30ca77b5719785bae4e6ab07dd8b2e82140039e8b63510af4f925e2154399c3",
+    "knowledge/templates/game_stop/disconnect_title.png": "02b27eaa479d7ee7cba3b854c773b415c0a5c90520d8eaffb5b2467a4f5a12d6",
+    "knowledge/templates/game_stop/runtime_button.png": "88c69c4bf767322c014bccddf9d087f497408d9f83fa1731ede1ee857c945ae2",
+    "knowledge/templates/game_stop/runtime_title.png": "3187c05cfba07c5100ac4cfac31acc1e26fac1f8f3adb6a8720594a84e6f4a1e",
+    "knowledge/ui/config/game_frame.json": "97b58f48a809f11fde0c77461ccdd8d390134c6c74991efaa7f90c729579b9ad",
+    "knowledge/ui/config/il2cpp_facility_ui.json": "3f3dbff9ab7c9cd83981b512a63453b5b2aeebc53619c0e91f8ea397dc2f6d12",
+    "knowledge/ui/config/il2cpp_ui_stack.json": "3c90df88375fbaaad06dca13927b22b5183de03c04f2ef9766e61195803542c7",
+    "knowledge/ui/contracts/ui_transition_graph.json": "876d38299fae4c7df9dee7f3989de1d9b30c5eee71ec5b364004e81d09c57f88",
+    "knowledge/templates/insect_obtain/catalog.json": "c96b0298aafc8cc0c512fa2b661f8a329269ddf6abc8d2c69ed2c3704e5cd8d6"
+  }
+}

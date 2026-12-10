@@ -1,4 +1,3 @@
-"""Bounded direct UI reads yield heap scans; all test workers must exit."""
 import threading
 import pytest
 from mm_assist.memory import il2cpp as mem

@@ -1,0 +1,19 @@
+{
+  "watch_pid": 5588,
+  "life_run_started_at": 1791778765.25891,
+  "plan_id": "p51",
+  "source_original": "logs/life_fail_shots/continent_region_stuck_20261012T052849Z.png",
+  "source_frame": "tests/fixtures/process_stance/laert_repair_stuck_20261012.png",
+  "source_sha256": "9cbacc7766136349fdd2fcf298c9294a533c97eee3a029e39bbf816fbc34dc1c",
+  "source_size": [
+    1920,
+    1440
+  ],
+  "source_to_client": [
+    0,
+    0,
+    1920,
+    1440
+  ],
+  "coordinate_source": "current failed repair original; full continent breadcrumb, identifies coarse map only"
+}

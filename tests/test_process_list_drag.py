@@ -1,24 +1,35 @@
 """Recipe-list paging must drag vertically and inspect the next frame."""
-import cv2
+from native_geometry import fixture_sha256
+from functools import partial
+
 import pytest
 
 from mm_assist.config import ROOT
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.life_execute import medicine_process as process
 from mm_assist.platform.window import WindowInfo
+from native_geometry import recorded_geometry
 
 
 @pytest.fixture
 def run_list(monkeypatch):
-    image = cv2.imread(str(ROOT / 'tests/fixtures/process_stance/medicine_standalone.png'))
+    image = recorded_geometry(ROOT / 'tests/fixtures/process_stance/medicine_standalone.png')
     assert image is not None
+    monkeypatch.setattr('cv2.imread',lambda *a,**k:pytest.fail('pixel fixture read'))
+    monkeypatch.setattr('cv2.resize',lambda *a,**k:pytest.fail('pixel fixture resize'))
     monkeypatch.setattr('mm_assist.platform.window.is_foreground', lambda _: True)
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.stack_has_facility_result', lambda: False)
+    monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',
+                        lambda: pytest.fail('offline paging test attached to the game'))
+    monkeypatch.setattr(process, '_run_process', partial(process._run_process,
+                        memory_reader=lambda: {'facility': 'medicine'}))
     monkeypatch.setattr(process, '_recipe_detail_open', lambda *a: False)
     monkeypatch.setattr('mm_assist.perception.process_sense.locate_process_button', lambda *a, **kw: {'ok': False})
 
-    def run(*, scale=1, misses=1, next_error=None, cancel=False, drag_ok=True, root=None):
-        frame = cv2.resize(image, None, fx=scale, fy=scale)
+    def run(*, scale=1, misses=1, next_error=None, cancel=False, drag_ok=True, root=None,
+            scroll=None, after_scroll=None):
+        frame = ClientGeometry(tuple(round(size*scale) for size in image.shape))
         win = WindowInfo(0, 'offline', 0, 0, frame.shape[1], frame.shape[0])
         drags, clicks, observations = [], [], []
         cancelled = [False]
@@ -27,8 +38,9 @@ def run_list(monkeypatch):
             if next_error and drags:
                 return {'ok': False, 'error': next_error}
             if len(drags) < misses:
-                return {'ok': False, 'error': 'not_found'}
-            return {'ok': True, 'click_client': [100, 100]}
+                return {'ok': False, 'error': 'not_found', **({'scroll':scroll} if scroll else {})}
+            return {'ok': True, 'click_client': [100, 100],
+                    **({'scroll':after_scroll} if after_scroll else {})}
         def drag(window, x0, y0, x1, y1, **kwargs):
             assert kwargs['end_hold_s'] == .4
             drags.append((x0, y0, x1, y1))
@@ -40,7 +52,7 @@ def run_list(monkeypatch):
         monkeypatch.setattr('mm_assist.safety.input.click_client', lambda window, x, y: clicks.append((x, y)) or False)
         result = process.execute_medicine_feed(win=win, recipe='咻咻蘑菇汁液',
             items={'咻咻蘑菇孢子': 100, '裝水的瓶子': 100}, facilities={'medicine': ()},
-            grab=lambda: frame.copy(), sleep_fn=lambda _: None, read_stp=lambda: 0, root=root)
+            grab=lambda: ClientGeometry(frame.shape), sleep_fn=lambda _: None, read_stp=lambda: 0, root=root)
         return result, win, drags, clicks, observations
     return run
 
@@ -54,7 +66,7 @@ def test_real_feed_path_drags_up_to_page_down_and_relocates(run_list, scale):
     assert .38 * win.width < x0 < .98 * win.width
     assert .06 * win.height < y1 < y0 < .84 * win.height
     assert len(observed) == 2 and observed[0] is not observed[1]
-    assert clicks == [(100, 100)] and not result.ok  # mocked recipe click refused
+    assert clicks == [(100, 100)] and not result.ok
 
 
 def test_next_frame_wrong_page_stops_without_second_drag(run_list):
@@ -84,9 +96,9 @@ def test_config_preserves_original_layout_source_and_has_no_missing_config_fallb
     import hashlib
     import json
     image_path = ROOT / 'tests/fixtures/process_stance/medicine_standalone.png'
-    frame = cv2.imread(str(image_path))
+    frame = recorded_geometry(image_path)
     spec = json.loads((ROOT / process.PROCESS_NAVIGATION_CONFIG).read_text(encoding='utf-8'))['recipe_list_down']
-    assert hashlib.sha256(image_path.read_bytes()).hexdigest() == spec['source_sha256']
+    assert fixture_sha256(image_path) == spec['source_sha256']
     assert [frame.shape[1], frame.shape[0]] == spec['source_dimensions']
     with pytest.raises(FileNotFoundError):
         process._recipe_list_down_points(frame, root=tmp_path)

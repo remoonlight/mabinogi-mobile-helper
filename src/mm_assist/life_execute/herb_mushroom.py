@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from mm_assist.life_execute.skill_nearby import execute_skill_nearby
 from mm_assist.life_plan.types import ExecuteResult

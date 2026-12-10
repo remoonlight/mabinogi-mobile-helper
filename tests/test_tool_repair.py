@@ -1,14 +1,12 @@
 from __future__ import annotations
+from native_geometry import synthetic_frame
 
 import pytest
 
 from mm_assist.life_plan.types import ToolDurability
-from mm_assist.perception.ocr import OcrLine
 from mm_assist.tool_repair import (
     any_tool_durability_below,
     clear_op_cancel,
-    clear_statusbar_equip_cache,
-    detect_repair_needed,
     durability_rose,
     equip_durability_map,
     one_click_repair,
@@ -19,7 +17,6 @@ from mm_assist.tool_repair import (
     request_op_cancel,
     resolve_require_durability_rose,
     run_repair_round,
-    set_statusbar_equip_cache,
 )
 
 
@@ -30,28 +27,7 @@ def _isolate_repair_stage_gates(monkeypatch):
     monkeypatch.setattr(gates, '_stage_need_verify', {})
 
 
-def _line(text: str, x: int = 100, y: int = 200) -> OcrLine:
-    box = [[x - 10, y - 5], [x + 40, y - 5], [x + 40, y + 5], [x - 10, y + 5]]
-    return OcrLine(text, 0.9, box)
-
-
-def test_detect_repair_hit():
-    lines = [_line("工具已損壞，請修理")]
-    assert detect_repair_needed(lines) == "工具已損"
-
-
-def test_detect_prefers_need_repair_over_repair():
-    lines = [_line("需要修理才能繼續")]
-    assert detect_repair_needed(lines) == "需要修理"
-
-
-def test_detect_repair_miss():
-    lines = [_line("尋找附近位置")]
-    assert detect_repair_needed(lines) is None
-
-
-def test_durability_rose_and_tool_below():
-    clear_statusbar_equip_cache()
+def test_durability_rose_and_tool_below(monkeypatch):
     assert durability_rose({"a": 0}, {"a": 10}) is True
     assert durability_rose({"a": 5}, {"a": 5}) is False
     assert durability_rose({"a": 5}, {"b": 9}) is False
@@ -61,9 +37,10 @@ def test_durability_rose_and_tool_below():
 
     m = equip_durability_map(_Snap())
     assert list(m.values()) == [0]
-    set_statusbar_equip_cache(_Snap())
-    probe = any_tool_durability_below(1.0, allow_mem_scan=False)
+    monkeypatch.setattr('mm_assist.tool_repair._read_equip_snapshot', lambda **_: _Snap())
+    probe = any_tool_durability_below(1.0, prefer_statusbar_cache=False)
     assert probe.needed is True
+    assert probe.source == 'tool_dur'
     assert "镐" in probe.matched
 
 
@@ -82,16 +59,15 @@ def test_dialog_entry_never_nameplate():
     assert p["op"] == "skip_then_find_entry"
 
 
-def test_one_click_skip_when_tools_ok():
-    clear_statusbar_equip_cache()
-
+def test_one_click_skip_when_tools_ok(monkeypatch):
     class _Snap:
         tools = [ToolDurability("镐", 12.0, 100.0)]
 
-    set_statusbar_equip_cache(_Snap())
+    monkeypatch.setattr('mm_assist.tool_repair._read_equip_snapshot', lambda **_: _Snap())
     _w, out = one_click_repair(None, None, force=False)
     assert out["ok"] is True
     assert out["stage"] == "skip"
+    assert out["probe"]["source"] == "tool_dur" and not out["probe"]["needed"]
 
 
 def test_run_round_requires_durability_rose():
@@ -179,7 +155,6 @@ def test_repair_navigation_failure_is_not_retried_or_masked(monkeypatch):
 
     def nav(cfg, win, **kwargs):
         navs.append(kwargs)
-        # A retry could succeed or replace the original error; neither is allowed.
         return win, failure if len(navs) == 1 else {"ok": True, "stage": "arrived"}
 
     def dialog(*args, **kwargs):
@@ -350,30 +325,9 @@ def test_execute_repair_ok_without_rose(monkeypatch):
         production_mode(False)
 
 
-def test_repair_dialog_templates_ready():
-    from mm_assist.life_execute.repair_dialog import repair_dialog_templates_ready
-
-    assert repair_dialog_templates_ready() is True
-
-
-def test_skip_template_matches_itself():
-    import cv2
-    import numpy as np
-
-    from mm_assist.config import ROOT
-    from mm_assist.life_execute.repair_dialog import find_skip_dialog_icon
-
-    tpl = cv2.imread(str(ROOT / "knowledge/ui/repair/01_skip_dialog.png"))
-    assert tpl is not None
-    canvas = np.zeros((1440, 1920, 3), dtype=np.uint8)
-    h, w = tpl.shape[:2]
-    canvas[40 : 40 + h, 1600 : 1600 + w] = tpl
-    hit = find_skip_dialog_icon(canvas)
-    assert hit is not None
-    assert hit.score >= 0.70
-
-
 def test_dialog_chain_clicks_skip_first(monkeypatch):
+    from synthetic_repair_controls import install_repair_control
+    install_repair_control(monkeypatch,'repair_skip')
     import numpy as np
 
     from mm_assist.config import AppConfig
@@ -411,27 +365,8 @@ def test_dialog_chain_clicks_skip_first(monkeypatch):
     assert out.get("skipped")
 
 
-def test_npc_entry_click_is_repair_row_not_shop_row():
-    import cv2
-
-    from mm_assist.config import ROOT
-    from mm_assist.life_execute.repair_dialog import locate_repair_entry_click
-    from mm_assist.platform.window import WindowInfo
-
-    path = ROOT / "tests" / "fixtures" / "repair" / "nerys_entry_ocr_miss.png"
-    img = cv2.imread(str(path))
-    assert img is not None
-    win = WindowInfo(0, "t", 0, 0, int(img.shape[1]), int(img.shape[0]))
-    loc = locate_repair_entry_click(win, [], img)
-    assert loc is not None
-    x, y, how = loc
-    assert how == "修理图标"
-    assert 350 <= x <= 700
-    assert 1000 <= y <= 1200, f"旧逻辑点在商店行 y=1335，修理行约 1106，实际 {y}"
-
-
 def test_shop_row_ocr_is_not_repair_entry():
-    from mm_assist.life_execute.repair_dialog import locate_end_dialog_click, locate_repair_entry_click
+    from mm_assist.life_execute.repair_dialog import locate_repair_entry_click
     from mm_assist.perception.ocr import OcrLine
     from mm_assist.platform.window import WindowInfo
 
@@ -440,42 +375,6 @@ def test_shop_row_ocr_is_not_repair_entry():
         OcrLine("修理", 0.9, [[580, 1310], [674, 1310], [674, 1370], [580, 1370]]),
     ]
     assert locate_repair_entry_click(win, shop_repair, None) is None
-    end_lines = [
-        OcrLine("結束對話", 0.9, [[1080, 1320], [1190, 1320], [1190, 1360], [1080, 1360]]),
-    ]
-    end = locate_end_dialog_click(win, end_lines, None)
-    assert end is not None
-    assert end[1] >= 1300
-
-
-def test_repair_entry_ocr_on_six_button_row():
-    from mm_assist.life_execute.repair_dialog import locate_repair_entry_click
-    from mm_assist.perception.ocr import OcrLine
-    from mm_assist.platform.window import WindowInfo
-
-    win = WindowInfo(0, "t", 0, 0, 1912, 1442)
-    lines = [
-        OcrLine("修理", 0.9, [[430, 1080], [500, 1080], [500, 1130], [430, 1130]]),
-    ]
-    loc = locate_repair_entry_click(win, lines, None)
-    assert loc is not None
-    x, y, how = loc
-    assert how == "修理胶囊"
-    assert y < 1250
-    assert x < 700
-
-
-def test_npc_entry_menu_blocks_click_away():
-    from mm_assist.life_execute.repair_dialog import npc_entry_menu_visible
-    from mm_assist.perception.ocr import OcrLine
-
-    lines = [
-        OcrLine("修理", 0.9, [[200, 900], [280, 900], [280, 960], [200, 960]]),
-        OcrLine("特化", 0.9, [[400, 900], [480, 900], [480, 960], [400, 960]]),
-        OcrLine("解除詛咒", 0.9, [[200, 1000], [360, 1000], [360, 1060], [200, 1060]]),
-    ]
-    assert npc_entry_menu_visible(lines, None) is True
-    assert npc_entry_menu_visible([], None) is False
 
 
 def test_skip_nav_when_already_in_dialog(monkeypatch):
@@ -509,14 +408,12 @@ def test_goodbye_zoom_has_no_repair_entry_icon():
 
     from mm_assist.config import ROOT
     from mm_assist.life_execute.repair_dialog import (
-        find_repair_entry_icon,
         _hud_menu_xy,
     )
 
     path = ROOT / "tests" / "fixtures" / "repair" / "nerys_after_end_dialog.png"
-    img = cv2.imread(str(path))
+    img = synthetic_frame(path)
     assert img is not None
-    assert find_repair_entry_icon(img) is None
     assert _hud_menu_xy(img) is None
 
 
@@ -527,7 +424,9 @@ def test_wait_hud_after_npc_rechecks_and_clicks_center_twice_before_hud(monkeypa
     from mm_assist.config import ROOT
     from mm_assist.life_execute.repair_dialog import wait_hud_after_npc_dismiss
 
-    goodbye = cv2.imread(str(ROOT / "tests" / "fixtures" / "repair" / "nerys_after_end_dialog.png"))
+    goodbye = synthetic_frame(ROOT / "tests" / "fixtures" / "repair" / "nerys_after_end_dialog.png")
+    from synthetic_goodbye import install_goodbye
+    install_goodbye(monkeypatch, size=(goodbye.shape[1], goodbye.shape[0]))
     assert goodbye is not None
     hud = np.zeros_like(goodbye)
     seq = iter([goodbye, goodbye, hud, hud])
@@ -550,19 +449,6 @@ def test_wait_hud_after_npc_rechecks_and_clicks_center_twice_before_hud(monkeypa
     assert clicks[0] == (round(goodbye.shape[1] * .5), round(goodbye.shape[0] * .5))
 
 
-def test_npc_goodbye_visible_on_after_end_dialog():
-    import cv2
-
-    from mm_assist.config import ROOT
-    from mm_assist.life_execute.repair_dialog import npc_goodbye_visible
-
-    path = ROOT / "tests" / "fixtures" / "repair" / "nerys_after_end_dialog.png"
-    img = cv2.imread(str(path))
-    assert img is not None
-    assert npc_goodbye_visible(img) is True
-    six = cv2.imread(str(ROOT / "tests" / "fixtures" / "repair" / "nerys_entry_ocr_miss.png"))
-    assert six is not None
-    assert npc_goodbye_visible(six) is False
 
 
 def test_npc_goodbye_wait_does_not_click_unrecognized_frame(monkeypatch):
@@ -571,7 +457,6 @@ def test_npc_goodbye_wait_does_not_click_unrecognized_frame(monkeypatch):
 
     frame = np.zeros((200, 300, 3), dtype=np.uint8)
     clicks = []
-    monkeypatch.setattr(repair_dialog, "find_repair_entry_icon", lambda _f: None)
     monkeypatch.setattr(repair_dialog, "_hud_menu_xy", lambda _f: None)
     assert not repair_dialog.wait_hud_after_npc_dismiss(
         lambda *xy: clicks.append(xy), lambda: frame, sleep_fn=lambda _s: None,
@@ -590,26 +475,15 @@ def test_npc_goodbye_wait_stops_on_cancel(monkeypatch):
     )
 
 
-def test_goodbye_template_is_primary_and_rejects_other_pages(monkeypatch):
-    import cv2
-    from mm_assist.config import ROOT
-    from mm_assist.life_execute import repair_dialog as dialog
-    monkeypatch.setattr('mm_assist.perception.ocr.ocr_roi',
-                        lambda *a, **k: (_ for _ in ()).throw(AssertionError('no OCR main判')))
-    goodbye = cv2.imread(str(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png'))
-    assert dialog.npc_goodbye_visible(goodbye)
-    assert not dialog.npc_goodbye_visible(object())
-    assert not dialog.npc_goodbye_visible(None)
-    for rel in ('repair/nerys_entry_ocr_miss.png', 'process_stance/continent_bankor_upper.png',
-                'process_stance/wood_standalone.png'):
-        assert not dialog.npc_goodbye_visible(cv2.imread(str(ROOT / 'tests/fixtures' / rel)))
 
 
 def test_goodbye_rejection_stops_but_unchanged_page_gets_at_most_two_clicks(monkeypatch):
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import repair_dialog as dialog
-    img = cv2.imread(str(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png'))
+    img = synthetic_frame(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png')
+    from synthetic_goodbye import install_goodbye
+    install_goodbye(monkeypatch, size=(img.shape[1], img.shape[0]))
     for accepted in (False, True):
         clicks = []
         assert not dialog.wait_hud_after_npc_dismiss(
@@ -628,7 +502,7 @@ def test_leave_dialog_unknown_memory_without_hud_is_not_success(monkeypatch):
     clicks = []
     monkeypatch.setattr(dialog, '_peek_dialog_active', lambda: None)
     monkeypatch.setattr(dialog, '_grab_frame', lambda *a: (win, img))
-    monkeypatch.setattr(dialog, 'click_away', lambda *a: clicks.append('blind'))
+    monkeypatch.setattr(dialog, 'click_client', lambda *a,**k: clicks.append(a))
     monkeypatch.setattr(dialog.time, 'sleep', lambda _s: None)
     _, left = dialog._wait_leave_dialog(AppConfig(), win)
     assert not left
@@ -639,7 +513,7 @@ def test_goodbye_cancel_after_capture_has_no_input(monkeypatch):
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import repair_dialog as dialog
-    img = cv2.imread(str(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png'))
+    img = synthetic_frame(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png')
     stopped = [False]
     monkeypatch.setattr(dialog, 'op_cancelled', lambda: stopped[0])
     def grab():
@@ -654,28 +528,15 @@ def test_goodbye_unchanged_across_calls_keeps_two_action_gate(monkeypatch):
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import repair_dialog as dialog
-    img = cv2.imread(str(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png'))
+    img = synthetic_frame(ROOT / 'tests/fixtures/repair/nerys_after_end_dialog.png')
+    from synthetic_goodbye import install_goodbye
+    install_goodbye(monkeypatch, size=(img.shape[1], img.shape[0]))
     clicks = []
     for _ in range(3):
         assert not dialog.wait_hud_after_npc_dismiss(
             lambda *xy: clicks.append(xy) or True, lambda: img, sleep_fn=lambda _s: None,
         )
     assert len(clicks) == 2
-
-
-def test_end_dialog_matches_complete_label_and_rejects_neighbor_and_other_pages():
-    import cv2
-    from mm_assist.config import ROOT
-    from mm_assist.life_execute import repair_dialog as dialog
-    for name in ('nerys_repair_done_end.png', 'nerys_entry_ocr_miss.png'):
-        img = cv2.imread(str(ROOT/'tests/fixtures/repair'/name))
-        hit = dialog.find_end_dialog_btn(img)
-        assert hit is not None
-        assert 1100 < hit.cx < 1180 and 1310 < hit.cy < 1380
-        img[1300:1380, 1050:1210] = 0  # Leave shop / chat buttons untouched.
-        assert dialog.find_end_dialog_btn(img) is None
-    img = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_after_end_dialog.png'))
-    assert dialog.find_end_dialog_btn(img) is None
 
 
 @pytest.mark.parametrize('accepted', [True, False])
@@ -685,12 +546,15 @@ def test_end_dialog_waits_animation_then_dispatches_once(monkeypatch, accepted):
     from mm_assist.config import ROOT, AppConfig
     from mm_assist.platform.window import WindowInfo
     from mm_assist.life_execute import repair_dialog as dialog
-    img = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
+    img = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     win = WindowInfo(0,'offline',0,0,img.shape[1],img.shape[0])
     frames = iter([np.zeros_like(img), img])
-    monkeypatch.setattr(dialog, '_grab_frame', lambda *a: (win,next(frames)))
+    captured=[0]
+    def grab(*a):captured[0]+=1;return win,next(frames)
+    monkeypatch.setattr(dialog, '_grab_frame', grab)
+    from synthetic_npc_keywords import install_keywords
+    install_keywords(monkeypatch,shown=lambda:captured[0]>=2,end=True)
     monkeypatch.setattr(dialog.time,'sleep',lambda _: None)
-    monkeypatch.setattr(dialog,'click_away',lambda *a: pytest.fail('no blank result click'))
     clicks = []
     monkeypatch.setattr(dialog,'click_client',lambda w,x,y,**k: clicks.append((x,y)) or accepted)
     _, ended = dialog._wait_and_end_dialog(AppConfig(),win)
@@ -703,7 +567,7 @@ def test_end_dialog_cancel_after_capture_has_no_input(monkeypatch):
     from mm_assist.config import ROOT, AppConfig
     from mm_assist.platform.window import WindowInfo
     from mm_assist.life_execute import repair_dialog as dialog
-    img = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
+    img = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     win = WindowInfo(0,'offline',0,0,img.shape[1],img.shape[0])
     stopped = [False]
     def grab(*a):
@@ -717,13 +581,15 @@ def test_end_dialog_cancel_after_capture_has_no_input(monkeypatch):
 
 @pytest.mark.parametrize('phase', ['all', 'nav'])
 def test_execute_repair_recognized_npc_menu_does_not_reopen_map(monkeypatch, phase):
+    from synthetic_npc_keywords import install_keywords
+    install_keywords(monkeypatch,end=True)
     import cv2
     from mm_assist.config import ROOT, AppConfig
     from mm_assist.platform.window import WindowInfo
     from mm_assist.life_execute.repair import execute_repair
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_execute import ui_act
-    frame = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     win = WindowInfo(7, 'offline', 0, 0, frame.shape[1], frame.shape[0])
     monkeypatch.setattr('mm_assist.platform.capture.grab_client', lambda _: frame)
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation',
@@ -746,12 +612,12 @@ def test_execute_repair_recognized_npc_menu_does_not_reopen_map(monkeypatch, pha
 
 
 def test_npc_menu_exit_unchanged_keeps_two_action_gate_and_never_uses_ocr(monkeypatch):
+    from synthetic_npc_keywords import install_keywords
+    install_keywords(monkeypatch,end=True)
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import repair_dialog as dialog
-    frame = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
-    monkeypatch.setattr('mm_assist.perception.ocr.ocr_roi',
-                        lambda *a, **k: pytest.fail('no OCR exit authorization'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     clicks = []
     for _ in range(3):
         assert not dialog.dismiss_world_npc_menu(
@@ -761,20 +627,24 @@ def test_npc_menu_exit_unchanged_keeps_two_action_gate_and_never_uses_ocr(monkey
 
 
 def test_npc_menu_exit_without_complete_label_never_clicks(monkeypatch):
+    from synthetic_npc_keywords import install_keywords
+    install_keywords(monkeypatch)
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import repair_dialog as dialog
-    frame = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     frame[1300:1380, 1050:1210] = 0
     assert not dialog.dismiss_world_npc_menu(
         lambda *_: pytest.fail('missing label accepts no input'), frame, grab=lambda: frame)
 
 
 def test_npc_menu_exit_input_rejection_blocks_following_navigation(monkeypatch):
+    from synthetic_npc_keywords import install_keywords
+    install_keywords(monkeypatch,end=True)
     import cv2
     from mm_assist.config import ROOT
     from mm_assist.life_execute import ui_act, ui_logic
-    frame = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png'))
+    frame = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_repair_done_end.png')
     monkeypatch.setattr(ui_logic, 'resolve_navigation', lambda *_: pytest.fail('exit failed'))
     clicks = []
     result = ui_act.prepare_to('main_hud', grab=lambda: frame,

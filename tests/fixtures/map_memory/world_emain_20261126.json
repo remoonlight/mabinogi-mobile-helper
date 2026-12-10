@@ -1,0 +1,60 @@
+{
+  "run_id": "repair_world_v2_20261126T083529Z_B",
+  "frame_sha256": "2eb1903729ed2ce0d87730a7e4945a719e34b430f7ff2c1b132eafc67b9594ce",
+  "atlas_sha256": "e8e66b0cd7f133377da75d3c1c0ec32ab9d47c915f4869e7ed8adf321e3cabe0",
+  "ready_build": "tw-20261125-acfcc855",
+  "ui": {
+    "pid": 22196,
+    "ts_unix": 1795682130.314847,
+    "ui_stack_ts": 1795682130.1270242,
+    "ui_stack_names": [
+      "MapUIInstance"
+    ],
+    "ui_stack_ready": true,
+    "map_identity": [
+      1914022716752,
+      1913940321920,
+      1916008152000
+    ],
+    "map_view": {
+      "map_type": 1,
+      "geo_key": 65226,
+      "world_key": 65226,
+      "viewing_channel": 1762144044,
+      "game_space": 1762144044,
+      "additional_channel": 765460720,
+      "moon_gate": 0,
+      "current_channel": 1762144044,
+      "resource_name": "WorldMap@v2",
+      "titles": {
+        "world": "歐拉大陸",
+        "town": "<noheight><size=24><y=1>艾明馬夏</y></size></noheight>",
+        "dungeon": null
+      }
+    },
+    "memory_process": {
+      "pid": 6908,
+      "birth": 134401394460916749,
+      "module_base": 140718146912256,
+      "build_id": "tw-20261125-acfcc855",
+      "config_sha256": "4588b1c0543f1bd47480d47f54c13df6f7735dd612a57d90f7538239295b6713",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140718146912256,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140719254405120,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "e969642866c2195f16a0bd0e52ff8ffe87cad5b213fda9a62ca1564970e2fa26",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""Per-read provenance; never a cache of business values or input permission."""
+"""Per-read provenance."""
 from __future__ import annotations
 
 import time

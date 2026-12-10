@@ -1,0 +1,38 @@
+{
+  "schema": "life_loop.kr_unverified.v1",
+  "updated": "2026-08-15",
+  "in_plan": false,
+  "note": "非计划。计划只认已确认台服官方中文。",
+  "places": [
+    {
+      "kr": "콜헨",
+      "ocr_tw": "庫漢",
+      "legacy_plan": "台服名未收录（原 콜헨）",
+      "source": ["namu", "ocr"],
+      "use_as_destination": false
+    }
+  ],
+  "namu_gather_spots_not_in_right_panel": [
+    {"skill": "鋤地", "name": "高麗菜", "source": "namu"},
+    {"skill": "收割", "name": "大豆", "source": "namu"},
+    {"skill": "日常採集", "name": "茶樹", "source": "namu"},
+    {"skill": "釣魚", "name": "未知釣場", "source": "namu"}
+  ],
+  "calculator_craft_not_opened": [
+    {"skill": "輕甲製作", "name": "厚皮甲靴S", "source": "calculator", "exchange_name": true},
+    {"skill": "木工", "name": "平背魯特琴S", "source": "calculator", "exchange_name": true},
+    {"skill": "鍛造技術", "name": "圓形指虎S", "source": "calculator", "exchange_name": false},
+    {"skill": "魔法工藝", "name": "凱爾特魔杖S", "source": "calculator", "exchange_name": true}
+  ],
+  "namu_recipe_detail_unopened": [
+    {
+      "skill": "藥水調製",
+      "plan_name": "恢復藥水",
+      "ings": [["血紅藥草", 2], ["新芽蘑菇", 2]],
+      "source": "namu"
+    }
+  ],
+  "bag_item_not_gather_spot": [
+    {"name": "高麗菜", "source": "bag_snapshot.json", "qty": 1}
+  ]
+}

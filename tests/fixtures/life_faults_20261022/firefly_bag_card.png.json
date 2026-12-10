@@ -1,0 +1,6 @@
+{
+  "source": "logs/life_fail_shots/insect_refresh_unknown_20261022T005916Z.png",
+  "fixture": "tests\\fixtures\\life_faults_20261022\\firefly_bag_card.png",
+  "sha256": "cda7fbf04e79e5fb85d4d9c3e5522f6bf63ac8762c11c9f943af84f635adb5a4",
+  "transform": "original game_frame; no crop or resize"
+}

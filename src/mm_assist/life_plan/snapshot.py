@@ -1,4 +1,4 @@
-"""内存快照：背包 + 工具耐久 + 设施队列。失败不降 OCR。点开始不限时；核对可限 3 秒。"""
+"""内存快照：背包、仓库、工具耐久及设施队列。失败不降 OCR。点开始不限时；核对可限 3 秒。"""
 
 from __future__ import annotations
 
@@ -13,13 +13,12 @@ from typing import Callable
 from mm_assist.life_plan.types import LifeSnapshot, SkillGrowth
 from mm_assist.memory.process import close_handle, find_game_pid, open_process, read_identity
 from mm_assist.memory.evidence import ReadEvidence, bind_evidence
-from mm_assist.memory.readers.consumable import read_consumable_counts
+from mm_assist.memory.readers.consumable import read_consumable_counts, read_storage_counts
 from mm_assist.memory.readers.equip_tools import read_equipped_tools
 from mm_assist.memory.readers.facility_queue import read_facility_queues, read_facility_slot_caps
 from mm_assist.memory.readers.living_skill import read_living_skills
 from mm_assist.memory.component_hints import prepare_hints
 
-SNAP_VERIFY_S = 3.0
 _SCAN_LOCK = threading.Lock()
 heavy_read_lock = threading.Lock()
 log = logging.getLogger(__name__)
@@ -44,9 +43,8 @@ def refresh_items(*, budget_s: float = 0.25) -> dict[str, int] | None:
             if not _SCAN_LOCK.acquire(timeout=remaining()):
                 raise ItemsReadBusy('snapshot')
             cleanup.callback(_SCAN_LOCK.release)
-            # A watch tick can own heavy_read_lock while awaiting a heap scan.
-            # Yield only background scans, after any full snapshot has finished.
-            # Preserve snapshot -> heavy -> heap; never acquire heap first.
+
+
             cleanup.enter_context(ui_memory_read_request())
             if not heavy_read_lock.acquire(timeout=remaining()):
                 raise ItemsReadBusy('heavy')
@@ -120,7 +118,8 @@ def _snapshot_body(ts: float, *, include_tools: bool = True, include_skills: boo
         if queues is None:
             return fail("facility_unreadable")
         slot_caps = read("facility_slot_caps", read_facility_slot_caps)
-        # 工具耐久读不到不挡必要物品 / 开 10h；十分钟扫仍可补 tools。
+        storage = read("storage", read_storage_counts)
+
         err = ""
         if tools is None:
             tools = ()
@@ -149,6 +148,8 @@ def _snapshot_body(ts: float, *, include_tools: bool = True, include_skills: boo
             taken_at=ts,
             evidence=evidence.to_dict(),
             facility_slot_caps=slot_caps or {},
+            storage_items=storage,
+            storage_error='storage_unreadable' if storage is None else '',
         )
     except Exception as exc:
         from mm_assist.memory.client_build import BuildRejected

@@ -1,4 +1,3 @@
-"""Free processing slots with gatherable shortages must precede skill batches."""
 from mm_assist.life_plan import controller, planner
 from mm_assist.life_plan.types import LifeSnapshot, QueueSlot
 
@@ -34,8 +33,6 @@ def test_supply_batch_end_requires_new_snapshot_then_feeds_empty_wood_slots(monk
         st = controller.get_controller()
         assert not st.queue and st.refresh_requested
         assert st.running and st.current is None
-        # Still short after a batch: fill another ten supply actions,
-        # without trusting expected output or adding skill placeholders.
         still_short = LifeSnapshot(ok=True, items={**have, '高級原木': 1}, taken_at=1002)
         monkeypatch.setattr(controller, 'take_snapshot', lambda **kwargs: still_short)
         st = controller.tick_facility_progress(now=1002)
@@ -52,12 +49,13 @@ def test_supply_batch_end_requires_new_snapshot_then_feeds_empty_wood_slots(monk
         controller.reset_controller_for_tests()
 
 
-def test_processing_full_or_manual_only_shortage_does_not_stall_training():
+def test_full_processing_still_prepares_remaining_necessary_materials():
     have = missing_stock()
     full = {fac: tuple(QueueSlot(recipe, False) for _ in range(5)) for fac, recipe in
             [('wood', '高級木材'), ('cloth', '高級布料')]}
     plan = planner.plan_life(LifeSnapshot(ok=True, items=have, facilities=full))
-    assert any(p.gather_mode == 'skill' for p in plan)
+    assert plan and all(p.gather_mode=='process_mat' for p in plan)
+    assert all(p.kind!='feed' for p in plan)
 
 
 def test_supply_padding_groups_materials_preserving_feed_priority():
@@ -65,7 +63,7 @@ def test_supply_padding_groups_materials_preserving_feed_priority():
         'wood': (QueueSlot('高級木材', False),),
         'cloth': (QueueSlot('高級布料', False),),
     })
-    plan = planner.plan_life(snap, start_id=21)
+    plan = planner.plan_life(snap, start_id=21, gather_yields={'高級原木': 1, '羊毛': 1})
     assert len(plan) == 10
     assert [p.id for p in plan] == [f'p{i}' for i in range(21, 31)]
     supply = [p for p in plan if p.gather_mode == 'process_mat']
@@ -82,13 +80,14 @@ def test_filtered_supply_groups_padding_with_each_remaining_material():
     have = dict(missing_stock(), 合金鋼錠=0)
     snap = LifeSnapshot(ok=True, items=have, taken_at=1000)
     state = controller.LifeController(snapshot=snap, running=True, seq=21,
-                                     unsupported={'gather|高級原木'})
+                                     unsupported={'gather|高級原木'},
+                                     gather_yields={'鐵礦石': 20, '高級原木': 20, '羊毛': 10})
     controller._top_up(state, snap)
-    assert len(state.queue) == 10
+    assert len(state.queue) == 6
     assert all(p.kind == 'gather' for p in state.queue)
-    assert [p.recipe for p in state.queue] == ['鐵礦石'] * 6 + ['羊毛'] * 4
+    assert [p.recipe for p in state.queue] == ['鐵礦石'] * 3 + ['羊毛'] * 3
     assert [int(p.id[1:]) for p in state.queue] == sorted(int(p.id[1:]) for p in state.queue)
-    assert len({p.id for p in state.queue}) == 10
+    assert len({p.id for p in state.queue}) == 6
     assert state.current == state.queue[0]
 
 
@@ -97,10 +96,11 @@ def test_filtered_supply_replenishes_only_remaining_supported_material():
     state = controller.LifeController(snapshot=snap, running=True, seq=21,
                                      unsupported={'gather|高級原木'})
     controller._top_up(state, snap)
-    assert len(state.queue) == 10
+    assert len(state.queue) == 5
     assert [p.id for p in state.queue] == sorted([p.id for p in state.queue], key=lambda x: int(x[1:]))
-    assert len(set(p.id for p in state.queue)) == 10
+    assert len(set(p.id for p in state.queue)) == 5
     assert all(p.recipe != '高級原木' for p in state.queue)
+    assert all(p.recipe == '羊毛' and p.gather_mode == 'process_mat' for p in state.queue)
     assert not any(p.gather_mode == 'skill' for p in state.queue)
 
 

@@ -1,0 +1,20 @@
+{
+  "craft": {
+    "source_text_sha256": "415e8367d774114a48fae93aa1916ff32588a4d274f14966eabd652c6e7d6ae6",
+    "source_json_sha256": "c8c14fcb73ddebc844a16a7c135fe35c5739bf82f0248acc4bfd9b7ec6ede3cc",
+    "validated_rows": 487,
+    "duplicates": 0,
+    "missing": [],
+    "extra": [],
+    "mismatches": []
+  },
+  "process": {
+    "source_text_sha256": "d65aa636a53c5e67e1ddcc2ee17e71575712a085df4603fde5bec5f6cd77bba9",
+    "source_json_sha256": "66620ec1df53dbf1a636a6c4fb12d1f551e1f9395f0d8b1d18a108bbf1aca590",
+    "validated_rows": 88,
+    "duplicates": 0,
+    "missing": [],
+    "extra": [],
+    "mismatches": []
+  }
+}

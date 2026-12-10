@@ -1,4 +1,4 @@
-"""Bounded active MMML facility widgets; no heap search, cached UI or input."""
+"""活动 MMML 窗口与控件读取。"""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ import time
 from functools import lru_cache
 from mm_assist.knowledge_paths import ui_config
 from mm_assist.memory.il2cpp import parse_int, resolve_klass
-from mm_assist.memory.process import read_mem
+from mm_assist.memory.process import MemorySnapshot, read_mem
 
 FACILITIES = {0: ('metal','金屬加工'), 1: ('wood','木材加工'), 2: ('cloth','布料加工'),
               3: ('leather','皮革加工'), 4: ('medicine','藥品加工'), 5: ('food','食材加工')}
@@ -16,7 +16,6 @@ LABELS = {'go_equip':'前往設備', 'claim_all':'全部領取'}
 
 
 def _element_tree(render):
-    """One window, one connected root, and one owner per native control."""
     elements=render['elements']; by={e['ptr']:e for e in elements}
     if not elements or len(by)!=len(elements):return None
     roots=[]; controls=set()
@@ -30,8 +29,8 @@ def _element_tree(render):
             control=e['control']
             if type(control) is not int or control<=0 or control in controls:return None
             controls.add(control)
-    if len(roots)!=1:return None
-    connected={roots[0]}
+    if not roots or (len(roots)!=1 and not render.get('multiple_roots')):return None
+    connected=set(roots)
     for e in elements:
         current=e['ptr']; path=set()
         while current not in connected:
@@ -63,6 +62,37 @@ def _model_flags(items):
         if value['aux_high']!=0 or value['aux_low']!=0 or value['i32'] not in (1,2):return None
         flags[kind]=value['i32']==1
     return flags
+
+
+def _recipe_scrolls(render, named):
+    if not named:return {}
+    by,_=_element_tree(render);result={};ambiguous=set()
+    def rect(element):
+        x,w,y,h=element['layout']
+        for parent in _stable_ancestors(element,by,render['window'])[1:]:
+            if parent['class']=='MMMLScrollElement':
+                dx,dy=parent.get('scroll_offset',(0,0));x+=dx;y+=dy
+        return x,y,w,h
+    for text in by.values():
+        label=text.get('text')
+        if label not in named['positions'] or label!=text.get('raw_text'):continue
+        chain=_stable_ancestors(text,by,render['window'])
+        if chain is None:continue
+        scrolls=[e for e in chain if e['class']=='MMMLScrollElement']
+        button=next((e for e in chain if e['class']=='MMMLButtonElement'),None)
+        if not scrolls or button is None:continue
+        clip=[0,0,*named['screen_size']]
+        for scroll in scrolls:
+            x,y,w,h=rect(scroll)
+            clip=[max(clip[0],x),max(clip[1],y),min(clip[2],x+w),min(clip[3],y+h)]
+        x,y,right,bottom=clip
+        if right-x<8 or bottom-y<8:continue
+        row={'element':scrolls[0]['ptr'],'target_element':button['ptr'],
+             'viewport':[x,y,right-x,bottom-y],'position':named['positions'][label],
+             'offset':scrolls[0].get('scroll_offset',[0,0])}
+        if label in result and result[label]!=row:ambiguous.add(label)
+        result[label]=row
+    return {k:v for k,v in result.items() if k not in ambiguous}
 
 
 def select_facility_view(render: dict, facility_type: int) -> dict | None:
@@ -105,7 +135,10 @@ def select_facility_view(render: dict, facility_type: int) -> dict | None:
             if kind=='claim_all':usable=usable and button['can_execute']=='0101' and flags[kind]
             buttons[kind]={'present':True,'usable':usable,'rect':[x,y,w,h],
                            'element':button['ptr'],'control':button['control']}
+        from mm_assist.memory.readers.mmml_ui import select_buttons
+        named=select_buttons(render)
         return {'facility':facility,'screen_size':list(screen),'buttons':buttons,
+                'named_buttons':named['buttons'] if named else {},'recipe_scrolls':_recipe_scrolls(render,named),
                 'window':render['window'],'view_root':list(render['view_root'])}
     except (KeyError,TypeError,ValueError,struct.error,IndexError):return None
 
@@ -115,74 +148,53 @@ def _config():
     return json.loads(ui_config('il2cpp_facility_ui.json').read_text('utf-8'))
 
 
-def _recheck_fields(handle, checked, spans, deadline, diagnostics=None):
-    """Coalesce only previously read ranges; compare every actual sampled field.
-
-    Prefetch padding can share a read, but never becomes a validation signal.
-    No new address gap is crossed and no chunk exceeds the original raw cap.
-    """
-    ranges=[(a,a+n,None) for a,n in spans]
-    ranges.extend((a,a+n,(a,n,data)) for (a,n),data in checked.items())
-    groups=[]
-    for start,end,field in sorted(ranges,key=lambda r:(r[0],r[1])):
-        if (groups and start<=groups[-1][1]
-                and max(end,groups[-1][1])-groups[-1][0]<=32768):
-            groups[-1][1]=max(end,groups[-1][1])
-            if field is not None:groups[-1][2].append(field)
-        else:
-            groups.append([start,end,[] if field is None else [field]])
-    for start,end,fields in groups:
-        if time.perf_counter()>deadline:
-            if diagnostics is not None:diagnostics['error']='budget:recheck'
-            return False
-        current=read_mem(handle,start,end-start)
-        if current is None or len(current)!=end-start:
-            if diagnostics is not None:diagnostics['error']=f'unreadable:recheck:{start:#x}/{end-start}'
-            return False
-        for a,n,old in fields:
-            if current[a-start:a-start+n]!=old:
-                if diagnostics is not None:diagnostics['error']=f'changed:{a:#x}/{n}'
-                return False
-    return time.perf_counter()<=deadline
-
-
 def read_active_craft_render(handle, ga: int, uiapi_rva: int, *, budget_s: float=0.18, diagnostics=None) -> dict | None:
-    """Diagnostic render/selector only: not a page or click permission.
-
-    CraftingFacilityPopupUIInstance.handle@0x50 is verified in dump.cs
+    """CraftingFacilityPopupUIInstance.handle@0x50: dump.cs
     537979-537982; VM and component fields share 0x58/0x60 with Altering.
     Selector links/struct: 687755, 689494, 687957-60, 3492409-13.
-    Raw subgroup IDs/dropdown indices have no registered label mapping.
     """
     return read_active_facility(handle, ga, uiapi_rva, budget_s=budget_s,
         diagnostics=diagnostics, _craft_render=True)
 
 
+def read_owned_mmml_render(snapshot,ga,ui,vm,*,diagnostics=None,root_controls_only=False,controls=None,_validate=True):
+    return read_active_facility(snapshot.handle,ga,0,diagnostics=diagnostics,
+        _owned_model=(ui,vm),_snapshot=snapshot,_root_controls_only=root_controls_only,_validate=_validate,
+        **({'_controls':controls} if controls is not None else {}))
+
+
+def _parent_return(snapshot,ga,parent,child_ui,craft):
+    from mm_assist.memory.readers.living_skill_ui import _Objects
+    config=_config();o=_Objects(snapshot)
+    try:
+        o.typed(parent,'CraftingFacilityPopupUIInstance' if craft else 'AlteringFacilityPopupUIInstance')
+        fields=config['profiles']['craft']['fields'] if craft else {
+            key:config['offsets']['Facility.'+key] for key in ('handle','vm')}
+        ui=o.typed(o.ptr(parent+parse_int(fields['handle'])),'MMMLUIHandle')
+        vm=o.typed(o.ptr(parent+parse_int(fields['vm'])),'MMMLUIViewModel`2')
+        service=parse_int(config['offsets']['Handle.service'])
+        if o.ptr(ui+service)!=o.ptr(child_ui+service):return None
+        view=read_owned_mmml_render(snapshot,ga,ui,vm,root_controls_only=True,_validate=False,
+            controls={'roots':None,'events':{'返回':['backButtonClick']}})
+        if not view:return None
+        schema=config['profiles']['craft']['schema'] if craft else config['semantic_model']['schema']
+        if sorted((a['name'],a['type']) for a in view['render']['root_attributes'])!=sorted(map(tuple,schema)):return None
+        return view if '返回' in view['buttons'] else None
+    except (OSError,ValueError,KeyError,TypeError,struct.error):return None
+
+
 def read_active_facility(handle, ga: int, uiapi_rva: int, *, budget_s: float=0.18, diagnostics=None,
-        _craft_render: bool=False) -> dict | None:
+        _craft_render: bool=False, _profile: str | None=None, _owned_model=None, _snapshot=None,_root_controls_only=False,_controls=None,_validate=True) -> dict | None:
     """Read and recheck all sampled links/content within one bounded serial call."""
     off={k:parse_int(v) for k,v in _config()['offsets'].items()}
+    profiles=_config().get('profiles', {})
+    profile=profiles.get(_profile) if _profile else None
+    if _profile and _profile!='auto' and profile is None:return None
     started=time.perf_counter();deadline=started+budget_s; checked={}; class_names={}
     stage='players';valid=False
     if diagnostics is not None:diagnostics.clear()
-    slabs=[];spans=[]
-    def raw(addr,size):
-        if not addr or size<0 or size>32768 or time.perf_counter()>deadline:raise ValueError('budget/address')
-        if (addr,size) in checked:return checked[(addr,size)]
-        data=None
-        for start,block in slabs:
-            if start<=addr and addr+size<=start+len(block):
-                data=block[addr-start:addr-start+size];break
-        if data is None:data=read_mem(handle,addr,size)
-        if data is None or len(data)!=size:raise ValueError(f'unreadable {addr:#x} size={size}')
-        old=checked.setdefault((addr,size),data)
-        if old!=data:raise ValueError('changed')
-        return data
-    def prefetch(obj,end):
-        if not obj or not 0<end<=32768 or time.perf_counter()>deadline:raise ValueError('budget/address')
-        block=read_mem(handle,obj,end)
-        if block is None or len(block)!=end:raise ValueError('unreadable object')
-        slabs.append((obj,block));spans.append((obj,end))
+    snapshot=_snapshot if _snapshot is not None else MemorySnapshot(handle,deadline=deadline,reader=read_mem)
+    raw=snapshot.read;checked=snapshot.checked
     def p(obj,field):return struct.unpack('<Q',raw(obj+off[field],8))[0] if obj else 0
     def u(obj,field):return struct.unpack('<I',raw(obj+off[field],4))[0] if obj else None
     def b(obj,field):return raw(obj+off[field],1)[0] if obj else None
@@ -239,41 +251,134 @@ def read_active_facility(handle, ga: int, uiapi_rva: int, *, budget_s: float=0.1
         if len(set(ks))!=count:raise ValueError('dict keys')
         return list(zip(ks,vs))
     try:
-        api=resolve_klass(handle,ga,uiapi_rva); sf=p(api,'klass.static_fields')
-        stacking=p(sf,'UIAPI.Stacking')
-        if name(stacking)!='UIStackingService':return None
-        players=p(stacking,'Stacking.players');arr=p(players,'MMList.items');size=u(players,'MMList.size')
-        u(players,'MMList.version')
-        if size is None or not 0<size<=8 or (u(arr,'Array.length') or 0)<size:return None
-        ps=struct.unpack('<'+'Q'*size,raw(arr+off['Array.data'],size*8))
-        instances=[]
-        target_class='CraftingFacilityPopupUIInstance' if _craft_render else 'AlteringFacilityPopupUIInstance'
-        for player in ps:
-            if name(player)!='UIStackingPlayer':return None
-            inst=p(player,'Player.instance');nm=name(inst)
-            if nm not in ('CraftingHubPopupUIInstance',target_class):return None
-            if nm==target_class:instances.append(inst)
-        if len(instances)!=1:return None
-        stage='instance'
-        inst=instances[0];ft=None if _craft_render else u(inst,'Facility.type')
-        ui=p(inst,'Crafting.handle' if _craft_render else 'Facility.handle')
-        vmc=p(inst,'Facility.vmc');vm=p(inst,'Facility.vm')
-        vmc_class='CraftingFacilityPopupUIViewModelComponent' if _craft_render else 'AlteringFacilityPopupUIViewModelComponent'
-        if (name(ui)!='MMMLUIHandle' or name(vmc)!=vmc_class
-                or name(vm)!='MMMLUIViewModel`2' or p(vmc,'VMC.handle')!=ui
-                or p(inst,'Facility.base_handle')!=ui or p(ui,'Handle.vm')!=vm or b(ui,'Handle.active')!=1):return None
+        if _owned_model is None:
+            api=resolve_klass(handle,ga,uiapi_rva); sf=p(api,'klass.static_fields')
+            stacking=p(sf,'UIAPI.Stacking')
+            if name(stacking)!='UIStackingService':return None
+            players=p(stacking,'Stacking.players');arr=p(players,'MMList.items');size=u(players,'MMList.size')
+            u(players,'MMList.version')
+            if size is None or not 0<size<=8 or (u(arr,'Array.length') or 0)<size:return None
+            ps=struct.unpack('<'+'Q'*size,raw(arr+off['Array.data'],size*8))
+            active=[];senders=0
+            for player in ps:
+                kind=name(player)
+                if kind=='SizeAdjustmentSender':senders+=1
+                elif kind=='UIStackingPlayer':active.append(player)
+                else:return None
+            if senders>1:return None
+            ps=active
+            names=[name(p(player,'Player.instance')) for player in ps]
+            def matching_parents(spec):
+                return [parents for parents in spec.get('parent_sets',[spec['parents']])
+                        if sorted(names)==sorted([*parents,spec['class']])]
+            if _profile=='auto':
+                matches=[(key,spec) for key,spec in profiles.items()
+                         if matching_parents(spec)]
+                if len(matches)!=1:return None
+                _profile,profile=matches[0]
+            if profile:
+                off.update({f'Facility.{k}':parse_int(v) for k,v in profile['fields'].items()})
+                off.update({f'VMC.{k}':parse_int(v) for k,v in profile.get('vmc_fields',{}).items()})
+            instances=[];parent_instances=[];observed=[];return_parent=0
+            target_class=profile['class'] if profile else ('CraftingFacilityPopupUIInstance' if _craft_render else 'AlteringFacilityPopupUIInstance')
+            if profile:
+                matches=matching_parents(profile)
+                if len(matches)!=1:return None
+                parents=matches[0]
+            else:parents=['CraftingHubPopupUIInstance']
+            for player in ps:
+                if name(player)!='UIStackingPlayer':return None
+                inst=p(player,'Player.instance');nm=name(inst)
+                observed.append(nm)
+                if nm not in (*parents,target_class):return None
+                if nm==target_class:instances.append(inst)
+                if nm=='AlteringFacilityPopupUIInstance':parent_instances.append(inst)
+                if nm==('CraftingFacilityPopupUIInstance' if _profile=='craft_recipe' else 'AlteringFacilityPopupUIInstance'):
+                    return_parent=inst
+            if len(instances)!=1:return None
+            if profile and sorted(observed)!=sorted([*parents,target_class]):return None
+            stage='instance'
+            inst=instances[0];ft=None if _craft_render or profile else u(inst,'Facility.type')
+            ui=p(inst,'Crafting.handle' if _craft_render else 'Facility.handle')
+            vmc=p(inst,'Facility.vmc')
+            vm=p(ui,'Handle.vm') if profile and profile.get('vm_from_handle') else p(inst,'Facility.vm')
+            vmc_class=profile['vmc_class'] if profile else ('CraftingFacilityPopupUIViewModelComponent' if _craft_render else 'AlteringFacilityPopupUIViewModelComponent')
+            if (name(ui)!='MMMLUIHandle' or name(vmc)!=vmc_class
+                    or name(vm)!='MMMLUIViewModel`2'
+                    or ((not profile or profile.get('vmc_handle',True)) and p(vmc,'VMC.handle')!=ui)
+                    or (profile and ('vmc_fields' in profile or not profile.get('vmc_handle',True))
+                        and p(vmc,'VMC.vm')!=vm)
+                    or p(inst,'Facility.base_handle')!=ui or p(ui,'Handle.vm')!=vm or b(ui,'Handle.active')!=1):return None
+        else:
+            ui,vm=_owned_model;inst=vm;parent_instances=[]
+            from mm_assist.memory.readers.living_skill_ui import _Objects
+            objects=_Objects(snapshot)
+            if (snapshot.handle!=handle or name(ui)!='MMMLUIHandle' or name(vm)!='MMMLUIViewModel`2'
+                    or p(ui,'Handle.vm')!=vm or b(ui,'Handle.active')!=1
+                    or raw(objects.field(vm,'<ViewModelRoot>k__BackingField'),16)
+                        !=raw(objects.field(ui,'<ViewModelRoot>k__BackingField'),16)):return None
         root=p(ui,'Handle.root');root_id=u(ui,'Handle.root_id');service=p(ui,'Handle.service')
         if name(root)!='XForest' or name(service)!='MMMLService':return None
         stage='attributes'
         attrs=p(root,'Forest.attributes');u(attrs,'Attrs.version')
         table=pairs(p(attrs,'Attrs.table'),4096);array=p(attrs,'Attrs.array')
-        lists=[v for k,v in table if k==root_id]
-        if len(lists)!=1:return None
-        offset,capacity,count=struct.unpack('<iHH',struct.pack('<Q',lists[0]))
-        if offset<0 or not 0<count<=capacity<=256 or offset+count>(u(array,'Array.length') or 0):return None
-        attributes=[]
-        for key,typ,high,low,value in struct.iter_unpack('<iBBHi',raw(array+off['Array.data']+12*offset,12*count)):
-            attributes.append({'name_id':key,'type':typ,'aux_high':high,'aux_low':low,'i32':value})
+        def attributes_for(element_id):
+            lists=[v for k,v in table if k==element_id]
+            if len(lists)!=1:raise ValueError('attribute list')
+            offset,capacity,count=struct.unpack('<iHH',struct.pack('<Q',lists[0]))
+            if offset<0 or not 0<count<=capacity<=256 or offset+count>(u(array,'Array.length') or 0):
+                raise ValueError('attribute bounds')
+            return [{'name_id':key,'type':typ,'aux_high':high,'aux_low':low,'i32':value}
+                    for key,typ,high,low,value in struct.iter_unpack('<iBBHi',
+                        raw(array+off['Array.data']+12*offset,12*count))]
+        attributes=attributes_for(root_id)
+        def material_events():
+            from mm_assist.memory.readers.living_skill_ui import _Objects
+            objects_view=_Objects(snapshot)
+            def attrs(key):
+                row=attributes_for(key);model_names(row)
+                if len({a['name'] for a in row})!=len(row):raise ValueError('material attribute names')
+                return {a['name']:a for a in row}
+            def ref(row,key):
+                a=row[key]
+                if a['type']!=7 or a['aux_high'] or a['aux_low'] or a['i32']<1:raise ValueError('material reference')
+                return a['i32']
+            data_id=ref(attrs(root_id),'uiData');data=attrs(data_id)
+            children=objects_view.link(root,'childrenInfo');u(children,'Attrs.version')
+            lists=pairs(p(children,'Attrs.table'),4096)
+            packed=[value for key,value in lists if key==ref(data,'requiredIngredients')]
+            if len(packed)!=1:raise ValueError('material list')
+            offset,capacity,count=struct.unpack('<iHH',struct.pack('<Q',packed[0]));array=p(children,'Attrs.array')
+            if offset<0 or not 1<=count<=capacity<=16 or offset+count>(u(array,'Array.length') or 0):raise ValueError('material bounds')
+            ids=struct.unpack('<'+'I'*count,raw(array+off['Array.data']+offset*4,count*4))
+            if len(set(ids))!=count:raise ValueError('material duplicates')
+            objects=objects_view.link(root,'xvalueObjects');n=u(objects,'Dict.count')
+            keys=p(objects,'Dict.keys');values=p(objects,'Dict.values')
+            if n is None or not 0<n<=4096 or min(u(keys,'Array.length') or 0,u(values,'Array.length') or 0)<n:raise ValueError('material strings')
+            ks=list(struct.iter_unpack('<II',raw(keys+off['Array.data'],n*8)))
+            vs=struct.unpack('<'+'Q'*n,raw(values+off['Array.data'],n*8))
+            if len(set(ks))!=n:raise ValueError('material string keys')
+            strings=dict(zip(ks,vs));events={};materials={};recipe_facility=None
+            if _profile=='recipe':
+                field=data['facilityText'];item=strings.get((data_id,field['name_id']),0)
+                if field['type']!=6 or field['aux_high'] or field['aux_low'] or name(item)!='String':raise ValueError('recipe facility field')
+                facility_text=text(item);title,separator,level=facility_text.rpartition('設備 Lv. ')
+                if not separator or not level.isascii() or not level.isdecimal():raise ValueError('recipe facility text')
+                facility,=[fid for fid,label in FACILITIES.values() if label==title]
+                recipe_facility=facility,facility_text
+            for key in ids:
+                row=attrs(key)
+                if sorted((k,a['type']) for k,a in row.items())!=[('inventoryCount',4),('itemData',7),('onclick',8),('requiredCount',3)]:raise ValueError('material schema')
+                icon=ref(row,'itemData');display=attrs(icon)['displayName']
+                item=strings.get((icon,display['name_id']),0)
+                label=text(item) if display['type']==6 and name(item)=='String' else None
+                event=row['onclick'];event=[event['i32'],((event['aux_high']<<16)|event['aux_low'])-1]
+                if (not label or label!=label.strip() or '材料:'+label in events or event[0]<1 or event[1]<1
+                        or event in events.values()):raise ValueError('material binding')
+                events['材料:'+label]=event
+                if row['requiredCount']['i32']<1:raise ValueError('material quantity')
+                materials[label]=row['requiredCount']['i32']
+            return events,materials,recipe_facility
         nullable=raw(ui+off['Handle.window_id'],8)
         stage='window'
         if nullable[0]!=1:return None
@@ -287,41 +392,134 @@ def read_active_facility(handle, ga: int, uiapi_rva: int, *, budget_s: float=0.1
                 'resource_class':name(scope),'resource_destroyed':b(scope,'Scope.destroyed'),
                 'screen_size':raw(service+off['Service.screen'],8).hex(),
                 'view_root':[root,root_id],'elements':[],'root_attributes':attributes}
-        common_end=max(off['Element.window']+8,off['Element.id']+4,
-            off['Element.parent']+8,off['Element.layout']+16,
-            off['Element.dirty']+1,off['Element.disposed']+1)
-        text_end=max(common_end,off['Text.raw']+8,off['Text.text']+8)
-        button_end=max(common_end,off['Button.control']+8,off['Button.enabled']+1)
         stage='elements'
-        for key,e in pairs(p(window,'Window.elements'),1024):
-            slabs.clear()
-            prefetch(e,common_end)
+        elements=pairs(p(window,'Window.elements'),1024)
+        if _controls is not None:
+            if (not isinstance(_controls,dict) or not {'roots','events'}<=set(_controls)
+                    or not set(_controls)<={'roots','events','texts','bounds','content'}):raise ValueError('root controls')
+            if 'content' in _controls:
+                if _controls['content']!=['MMMLFlowElement','MMMLButtonElement']:raise ValueError('root content classes')
+                render['element_classes']=sorted({name(e) for key,e in elements})
+            if _controls['roots'] is not None:render['fullscreen_roots']=list(_controls['roots'])
+            if 'bounds' in _controls:render['root_control_bounds']=_controls['bounds']
+            render['root_control_events']={}
+            for label,path in _controls['events'].items():
+                if not 1<=len(path)<=4:raise ValueError('root event path')
+                rows=attributes
+                for index,key in enumerate(path):
+                    model_names(rows)
+                    matches=[a for a in rows if a['name']==key]
+                    if len(matches)!=1:raise ValueError('root event binding')
+                    item=matches[0]
+                    if index+1<len(path):
+                        if item['type']!=7 or item['aux_high'] or item['aux_low'] or item['i32']<1:raise ValueError('root event reference')
+                        rows=attributes_for(item['i32'])
+                    else:
+                        event=[item['i32'],((item['aux_high']<<16)|item['aux_low'])-1]
+                        if item['type']!=8 or event[0]<0 or event[1]<1:raise ValueError('root event value')
+                        render['root_control_events'][label]=event
+            parents={e:p(e,'Element.parent') for key,e in elements}
+            if len(parents)!=len(elements):raise ValueError('duplicate root element')
+            needed={e for e,parent in parents.items() if not parent}
+            events=list(render['root_control_events'].values())
+            for key,e in elements:
+                cls=name(e)
+                selected=(cls=='MMMLButtonElement' and list(struct.unpack('<iI',raw(e+off['Button.click_event'],8))) in events)
+                selected|=cls in _controls.get('content',())
+                if cls=='MMMLUITextElement' and _controls.get('texts'):
+                    selected=text(p(e,'Text.text')) in _controls['texts']
+                if not selected:continue
+                current=e
+                while current and current not in needed:
+                    if current not in parents:raise ValueError('root ancestor binding')
+                    needed.add(current)
+                    current=parents[current]
+            elements=[(key,e) for key,e in elements if e in needed]
+        for key,e in elements:
             cls=name(e)
-            if not cls.startswith('MMML'):raise ValueError('element type')
-            # Common element fields are one bounded snapshot, rather than six
-            # separate RPM calls. The final check still compares each field.
-            if cls in {'MMMLUITextElement','MMMLButtonElement'}:
-                prefetch(e,text_end if cls=='MMMLUITextElement' else button_end)
+            if not cls.startswith('MMML') and cls not in (profile or {}).get('elements',[]):
+                raise ValueError(f'element type:{cls}')
             if u(e,'Element.id')!=key:raise ValueError('element key')
             row={'ptr':e,'class':cls,'window':p(e,'Element.window'),'parent':p(e,'Element.parent'),
                  'disposed':b(e,'Element.disposed'),'layout_dirty':b(e,'Element.dirty'),
                  'layout':list(struct.unpack('<ffff',raw(e+off['Element.layout'],16)))}
-            if cls=='MMMLUITextElement':
+            if cls=='MMMLUITextElement' and (_controls is None or _controls.get('texts')):
                 t=p(e,'Text.raw')
-                prefetch(t,off['UIText.text']+8)
                 if name(t)!='UIText':raise ValueError('text type')
                 row.update(text=text(p(e,'Text.text')),raw_text=text(p(t,'UIText.text')))
             if cls=='MMMLButtonElement':
                 ctrl=p(e,'Button.control')
-                prefetch(ctrl,max(off['Control.enabled']+1,off['Control.interactable']+1,off['Control.can_execute']+2))
                 ctrl_class=name(ctrl)
                 if ctrl_class!='ButtonControl':raise ValueError('control type')
                 row.update(control=ctrl,control_class=ctrl_class,enabled=b(e,'Button.enabled'),
                            control_enabled=b(ctrl,'Control.enabled'),interactable=b(ctrl,'Control.interactable'),
                            can_execute=raw(ctrl+off['Control.can_execute'],2).hex())
+                if 'Button.click_event' in off:
+                    row['click_event']=list(struct.unpack('<iI',raw(e+off['Button.click_event'],8)))
+            if cls=='MMMLScrollElement':
+                left=struct.unpack('<f',raw(e+off['Scroll.left'],4))[0]
+                top=struct.unpack('<f',raw(e+off['Scroll.top'],4))[0]
+                virtual=b(e,'Scroll.virtual')
+                if not all(math.isfinite(v) for v in (left,top)) or virtual not in (0,1):return None
+                row.update(scroll_offset=[left,-top],virtual=bool(virtual))
             render['elements'].append(row)
         stage='selector'
-        if _craft_render:
+        if profile:
+            from mm_assist.memory.readers.mmml_ui import select_buttons
+            model_names(attributes)
+            if sorted((a['name'],a['type']) for a in attributes)!=sorted(map(tuple,profile['schema'])):return None
+            render['multiple_roots']=profile.get('multiple_roots',False)
+            if 'fullscreen_roots' in profile:render['fullscreen_roots']=profile['fullscreen_roots']
+            materials=recipe_facility=None
+            if _profile in {'recipe', 'craft_recipe'}:
+                try:render['material_events'],materials,recipe_facility=material_events()
+                except (OSError,ValueError,KeyError,TypeError,struct.error) as exc:
+                    if _profile=='recipe':raise ValueError('recipe context') from exc
+                    render['material_events']={}
+            if schema:=profile.get('button_model_schema'):
+                from mm_assist.memory.readers.mmml_ui import model_button_permissions
+                rows=[attributes_for(key) for key,value in table]
+                for row in rows:model_names(row)
+                permissions=model_button_permissions(rows,schema)
+                if permissions is None:return None
+                render['button_permissions']=permissions
+            fact=select_buttons(render)
+            if fact is None:return None
+            fact.update(profile=_profile, texts=[e['text'] for e in render['elements'] if e.get('text')])
+            if _profile=='obtain':
+                from mm_assist.memory.readers.living_skill_ui import _Objects
+                from mm_assist.memory.readers.mmml_ui import read_obtain_close
+                try:fact['buttons']['關閉'],fact['outside_close_identity']=read_obtain_close(_Objects(snapshot),render,inst)
+                except (OSError,ValueError,KeyError,TypeError,struct.error):pass
+            if materials is not None:fact['materials']=materials
+            if model_spec:=profile.get('item_model'):
+                model=p(inst,'Facility.model')
+                item=struct.unpack('<Q',raw(model+parse_int(model_spec['name']),8))[0] if model else 0
+                if name(model)!=model_spec['class'] or name(item)!='String':return None
+                item_name=text(item)
+                if not item_name or item_name!=item_name.strip():return None
+                fact.update(item_name=item_name,item_identity=[model,item])
+            if _profile=='recipe':
+                if recipe_facility is None or recipe_facility[1] not in fact['texts']:return None
+                fact['facility']=recipe_facility[0]
+            elif parent_instances:
+                ft=struct.unpack('<I',raw(parent_instances[0]+parse_int(_config()['offsets']['Facility.type']),4))[0]
+                if ft not in FACILITIES:return None
+                fact['facility']=FACILITIES[ft][0]
+            if _profile in {'recipe','craft_recipe'} and return_parent:
+                parent_view=_parent_return(snapshot,ga,return_parent,ui,_profile=='craft_recipe')
+                if parent_view and parent_view['screen_size']==fact['screen_size']:
+                    fact['buttons']['返回']=parent_view['buttons']['返回']
+                    fact['return_parent_identity']=[return_parent,*parent_view['identity'][1:]]
+        elif _root_controls_only and _owned_model is not None:
+            from mm_assist.memory.readers.mmml_ui import select_buttons
+            render['multiple_roots']=True
+            model_names(attributes)
+            selected=select_buttons(render,root_controls_only=True)
+            if selected is None:return None
+            fact={**selected,'render':render,'diagnostic_only':True}
+        elif _craft_render or _owned_model is not None:
+            if _owned_model is not None:render['multiple_roots']=True
             if (render['closing']!=0 or render['resource_class']!='UIResourceScope'
                     or render['resource_destroyed']!=0):return None
             screen=struct.unpack('<ff',bytes.fromhex(render['screen_size']))
@@ -329,15 +527,30 @@ def read_active_facility(handle, ga: int, uiapi_rva: int, *, budget_s: float=0.1
             if any(e['window']!=window or e['disposed']!=0 or e['layout_dirty']!=0
                     for e in render['elements']):return None
             if _element_tree(render) is None:return None
-            # Keep unknown distinct from All/closed. This raw diagnostic does
-            # not identify a 強化 submenu or authorize a filter/potion click.
-            fact={'render':render,'category_state':craft_category(inst,vmc)}
+            if _owned_model is not None:
+                model_names(attributes)
+                fact={'render':render,'diagnostic_only':True}
+            else:fact={'render':render,'category_state':craft_category(inst,vmc)}
         else:
             model_names(attributes)
+            if not any(e.get('text')==e.get('raw_text')==FACILITIES[ft][1] for e in render['elements']):
+                from mm_assist.memory.readers.living_skill_ui import _Objects
+                field,=[a for a in attributes if a['name']=='uiTitle']
+                if field['type']!=6 or field['aux_high'] or field['aux_low']:return None
+                objects=_Objects(snapshot).link(root,'xvalueObjects');count=u(objects,'Dict.count')
+                keys=p(objects,'Dict.keys');values=p(objects,'Dict.values')
+                if count is None or not 0<count<=4096 or min(u(keys,'Array.length') or 0,u(values,'Array.length') or 0)<count:return None
+                ks=list(struct.iter_unpack('<II',raw(keys+off['Array.data'],count*8)))
+                vs=struct.unpack('<'+'Q'*count,raw(values+off['Array.data'],count*8))
+                if len(set(ks))!=count:return None
+                item=dict(zip(ks,vs)).get((root_id,field['name_id']),0)
+                if name(item)!='String':return None
+                title=text(item)
+                ft,=[kind for kind,(_,label) in FACILITIES.items() if label==title]
             fact=select_facility_view(render,ft)
         if fact is None:return None
         stage='recheck'
-        if not _recheck_fields(handle,checked,spans,deadline,diagnostics):return None
+        if _validate and not snapshot.validate(diagnostics):return None
         valid=True
         return {**fact,'identity':[inst,ui,root,root_id,window]}
     except (OSError,ValueError,TypeError,struct.error,UnicodeError) as exc:

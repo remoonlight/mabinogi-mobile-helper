@@ -1,8 +1,9 @@
 {
   "version": 1,
   "module": "GameAssembly.dll",
-    "note": "主链：堆扫 UIStateStack.stateList（System.List._size@0x18）。旁路：UIAPI.Stacking.players 与 listeners（MMList.version@0x18、size@0x1C）。地图 listener、活资源、当前选中组件与标题字段来自本仓 dump及2026-10-13三地图方法B配对；泛型Context.ComponentBuilder按il2cpp.h对象头核0x10；MapModel内联0x60+Meta0x10。MapType是通用类型，具体地区须资源与标题一致。Il2CppClass.name@0x10 是 C 字符串。製作当前分页链来自本仓dump的CraftingHubPopupUIInstance.component@48、CraftingHubUIComponent.uiKeeper@30、CraftingHubUIKeeper.currentTopCategory@1C；含MMML活窗口及VM反链复核，正向实机待验，开窗CategoryType只诊断。RVA 2026-09-10 dump。栏上中文见 labels。",
+  "note": "主链：PresentationSingleton当前实例的UIStateService → stackGroup → stackTable/apiTable，完整8层逐项核对后读取UIStateStack.stateList。PresentationSingleton RVA来自scratch/statusbar_20261125/dump/script.json的同名TypeInfo，2026-12-07实机只读配对见logs/life_verify_20261001/mmml_reduce_20261206_ui_roots_current_v2.json；字段使用当前运行时元数据。旁路仍为UIAPI.Stacking.players与listeners。其余登记字段及地图／製作分页证据见knowledge/ui/il2cpp_ui_stack.md。",
   "typeinfo_rva": {
+    "PresentationSingleton": "0x11b8a5a8",
     "UIAPI": "0x11da5380",
     "UIStackingService": "0x11de8518",
     "UIStackingPlayer": "0x11de7fd8",

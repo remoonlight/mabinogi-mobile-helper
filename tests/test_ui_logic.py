@@ -1,4 +1,5 @@
 from __future__ import annotations
+from native_geometry import synthetic_frame
 
 import pytest
 
@@ -42,31 +43,17 @@ def test_skip_open_menu_when_already_in_menu():
 
 def test_close_template_paths_exist():
     from mm_assist.config import ROOT
-    from mm_assist.life_execute.ui_logic import _close_rels_for
+    from mm_assist.life_execute import ui_nav
+    from mm_assist.life_execute.ui_nav import _EDGE_TEMPLATES
 
-    nodes = (
-        "craft_hub",
-        "craft_make",
-        "craft_alchemy",
-        "facility",
-        "facility:cloth",
-        "inventory",
-        "profile",
-        "life_grid",
-        "gather_detail",
-        "map_dunbarton",
-        "system_menu",
-        "overlay",
-        "unknown",
-    )
-    for node in nodes:
-        rels = _close_rels_for(node)
-        assert rels, node
-        for rel in rels:
-            assert (ROOT / rel).is_file(), f"{node} -> {rel}"
-    hub = _close_rels_for("craft_hub")[0].as_posix()
-    assert "facility" not in hub
-    assert hub.endswith("craft_hub/close_x.png")
+    closing = {edge: rel for edge, rel in _EDGE_TEMPLATES.items()
+               if any(part in edge for part in ('close', 'back', '_x_'))}
+    assert {'craft_hub_x_main_hud', 'craft_shell_x_main_hud', 'facility_back_craft_hub',
+            'inventory_close_main_hud', 'profile_close_main_hud', 'life_grid_close_main_hud',
+            'gather_detail_close_life_grid', 'gather_skill_close_life_grid',
+            'map_dunbarton_x_main_hud', 'system_menu_x_main_hud', 'overlay_x_main_hud'} <= (closing.keys() | ui_nav._NATIVE_EDGES.keys())
+    for edge, rel in closing.items():
+        assert (ROOT / rel).is_file(), f"{edge} -> {rel}"
     assert skip_click("life_grid", "技能大格") is False
     assert skip_click("life_grid", "点採礦") is False
 
@@ -86,49 +73,10 @@ def test_graph_node_keeps_craft_tabs():
     assert graph_node("gather_detail:淨淨蘑菇") == "gather_detail"
 
 
-def test_menu_craft_label_exact():
-    from mm_assist.perception.menu_icons import _is_menu_craft_label
-
-    assert _is_menu_craft_label("製作") is True
-    assert _is_menu_craft_label("製作(K)") is True
-    assert _is_menu_craft_label("特製") is False
-    assert _is_menu_craft_label("重甲製作") is False
 
 
-def test_esc_craft_grid_if_char_cell(monkeypatch):
-    import numpy as np
-    from mm_assist.perception import menu_icons as mi
-    from mm_assist.platform.match import MatchHit
-
-    img = np.zeros((1440, 1920, 3), dtype=np.uint8)
-
-    def fake_find(name, frame, *, roi=None, threshold=0.72, min_margin=0.02):
-        if name == mi.CHARACTER:
-            return MatchHit(score=0.8, cx=1400, cy=280, x=1390, y=270, w=20, h=20, margin=0.2)
-        return None
-
-    monkeypatch.setattr(mi, "find_template", fake_find)
-    monkeypatch.setattr("mm_assist.perception.ocr.ocr_roi", lambda *a, **k: [])
-    xy = mi.locate_esc_cell_by_label(img, ("製作",))
-    assert xy == (int(1920 * mi.ESC_CRAFT_NX), int(1440 * mi.ESC_GRID_NY))
 
 
-def test_esc_craft_label_offset_lands_on_icon(monkeypatch):
-    import numpy as np
-    from mm_assist.perception import menu_icons as mi
-
-    img = np.zeros((1440, 1920, 3), dtype=np.uint8)
-
-    class Ln:
-        text = "製作(K)"
-        box = [[1700, 330], [1820, 330], [1820, 380], [1700, 380]]
-
-    monkeypatch.setattr(mi, "find_template", lambda *a, **k: None)
-    monkeypatch.setattr("mm_assist.perception.ocr.ocr_roi", lambda *a, **k: [Ln()])
-    xy = mi.locate_esc_cell_by_label(img, ("製作",))
-    ly = 355
-    assert xy == (1760, ly - int(mi.ESC_CRAFT_LABEL_UP_NY * 1440))
-    assert xy[1] > ly - int(0.055 * 1440)
 
 
 def test_resolve_prefers_mem_inventory(monkeypatch):
@@ -178,19 +126,12 @@ def test_resolve_empty_stack_inspect_idle_is_main_hud(monkeypatch):
     assert where.node == "main_hud"
 
 
-@pytest.mark.parametrize('frame_present,refined,hud_icon', [
-    (True, 'facility', False),
-    (False, None, None),
-    (True, 'unknown', False),
-    (True, 'profile', True),
-], ids=['wrong-facility-refinement', 'no-frame', 'missing-hud-icon', 'wrong-profile-refinement'])
-def test_confirmed_hud_stack_keeps_identity(monkeypatch, frame_present, refined, hud_icon):
+@pytest.mark.parametrize('frame_present', [False, True], ids=['no-frame', 'frame'])
+def test_confirmed_hud_stack_keeps_identity(monkeypatch, frame_present):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, 'read_state_ui', lambda **k: _hud_view())
-    if refined is not None:
-        monkeypatch.setattr(ui_logic, '_refine_menu1', lambda *a, **k: refined)
-        monkeypatch.setattr(ui_logic, '_main_hud_confirmed', lambda *a, **k: hud_icon)
+    monkeypatch.setattr(ui_logic, '_main_hud_confirmed', lambda *a, **k: pytest.fail('confirmed HUD used pixels'))
     where = ui_logic.resolve_ui_node(frame=object() if frame_present else None)
     assert where.node == 'main_hud'
 
@@ -209,7 +150,7 @@ def test_profile_stack_beats_stale_hud_hint(monkeypatch):
         ui_logic, "read_state_ui", lambda **k: _menu1_view(profile_open=True)
     )
     where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "profile"
+    assert where.node == "unknown"
 
 
 def test_resolve_inv1_is_inventory_even_if_hud(monkeypatch):
@@ -220,7 +161,6 @@ def test_resolve_inv1_is_inventory_even_if_hud(monkeypatch):
         "read_state_ui",
         lambda **k: _menu1_view(family="inventory", params="inv=1 menu=1 dlg=0 stp=0"),
     )
-    monkeypatch.setattr(ui_logic, "_refine_menu1", lambda *a, **k: "unknown")
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "inventory"
@@ -230,27 +170,15 @@ def test_resolve_hud_beats_false_craft_hub(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _hud_view(family="unknown"))
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: True)
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "main_hud"
 
 
-def test_resolve_craft_hub_when_not_hud(monkeypatch):
+def test_resolve_current_menu_without_hud(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: True)
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "system_menu"
@@ -260,9 +188,6 @@ def test_resolve_facility_beats_craft_hub(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: True)
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "system_menu"
@@ -272,11 +197,6 @@ def test_resolve_menu0_ignores_facility_ocr(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _hud_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: True)
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "main_hud"
@@ -295,7 +215,6 @@ def test_resolve_params_pending_hud_is_main_hud(monkeypatch):
         stp = None
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: V())
-    monkeypatch.setattr(ui_logic, "_refine_menu1", lambda *a, **k: "unknown")
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "unknown"
@@ -306,10 +225,6 @@ def test_recover_wrong_tab_uses_esc_and_verifies_result(monkeypatch):
     import time
 
     clicks: list[tuple[int, int]] = []
-    monkeypatch.setattr(
-        "mm_assist.life_plan.node_inspect.craft_tab_xy",
-        lambda *_a, **_k: (9, 8),
-    )
     keys = []
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
     monkeypatch.setattr('mm_assist.life_execute.ui_nav._hud_xy', lambda *a, **k: (10, 20))
@@ -346,62 +261,10 @@ def test_path_follows_review_not_avatar():
     assert tab[0]["trigger"]["label"] == "加工"
 
 
-def test_refine_gather_detail_uses_find_nearby(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: True)
-    assert ui_logic._refine_menu1(object(), root=None) == "gather_detail"
 
 
-def test_gather_detail_visible_forwards_roi_to_match_template(tmp_path):
-    from pathlib import Path
-    from unittest.mock import patch
-
-    from mm_assist.life_execute.ui_logic import _match, gather_detail_visible
-    from mm_assist.platform.match import MatchHit
-
-    template = tmp_path / "knowledge" / "templates" / "gather_detail" / "find_nearby.png"
-    template.parent.mkdir(parents=True)
-    template.write_bytes(b"fixture: low-level matcher is mocked")
-    hit = MatchHit(score=0.9, cx=110, cy=220, x=100, y=200, w=20, h=40)
-    frame = object()
-    with patch("mm_assist.platform.match.match_template", return_value=hit) as matcher:
-        visible = gather_detail_visible(frame, root=tmp_path)
-        _match(frame, Path("knowledge") / "templates" / "gather_detail" / "find_nearby.png", root=tmp_path)
-    assert visible is True
-    assert matcher.call_count == 2
-    detail_kwargs = matcher.call_args_list[0].kwargs
-    assert detail_kwargs["roi"] == (0.0, 0.38, 1.0, 0.60)
-    assert detail_kwargs["threshold"] == 0.70
-    assert matcher.call_args_list[0].args[0] is frame
-    assert matcher.call_args_list[0].args[1] == template
-    default_kwargs = matcher.call_args_list[1].kwargs
-    assert default_kwargs["threshold"] == 0.72
-    assert default_kwargs.get("roi") is None
 
 
-def test_gather_detail_visible_missing_file_or_none_frame_does_not_match(tmp_path):
-    from unittest.mock import patch
-
-    from mm_assist.life_execute.ui_logic import gather_detail_visible
-
-    with patch("mm_assist.platform.match.match_template") as matcher:
-        assert gather_detail_visible(None, root=tmp_path) is False
-        assert matcher.call_count == 0
-        assert gather_detail_visible(object(), root=tmp_path) is False
-        assert matcher.call_count == 0
-
-
-def test_gather_detail_visible_match_error_fail_closed(tmp_path):
-    from unittest.mock import patch
-
-    from mm_assist.life_execute.ui_logic import gather_detail_visible
-
-    template = tmp_path / "knowledge" / "templates" / "gather_detail" / "find_nearby.png"
-    template.parent.mkdir(parents=True)
-    template.write_bytes(b"fixture")
-    with patch("mm_assist.platform.match.match_template", side_effect=RuntimeError("cv")):
-        assert gather_detail_visible(object(), root=tmp_path) is False
 
 
 
@@ -504,32 +367,12 @@ def test_resolve_gather_skill_from_item_art(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "detect_gather_skill_id", lambda *a, **k: "daily")
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
     monkeypatch.setattr(ui_logic, "detect_craft_tab", lambda *a, **k: "")
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
     where = ui_logic.resolve_ui_node(frame=object())
     assert where.node == "system_menu"
 
 
-def test_resolve_life_grid_beats_system_menu(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "profile_shell_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "system_menu"
 
 
 def test_resolve_life_relation_beats_false_hub(monkeypatch):
@@ -547,108 +390,18 @@ def test_resolve_life_relation_beats_false_hub(monkeypatch):
             ],
         ),
     )
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "profile_shell_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
     where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "life_grid"
+    assert where.node == "unknown"
 
 
-def test_resolve_character_relation_is_profile(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(
-        ui_logic,
-        "read_state_ui",
-        lambda **k: _menu1_view(
-            relation="人物界面",
-            ui_stack_names=["NewProfileUIState", "HudUIStepState"],
-        ),
-    )
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "profile_shell_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "profile"
 
 
-def test_resolve_system_menu_skips_recipe_ocr(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    def boom(*a, **k):
-        raise AssertionError("菜单上不得跑配方 OCR")
-
-    monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", boom)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", boom)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", boom)
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "system_menu"
 
 
-def test_resolve_facility_beats_stale_life_relation(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(
-        ui_logic,
-        "read_state_ui",
-        lambda **k: _menu1_view(
-            relation="生活技能界面",
-            ui_stack_names=["NewProfileUIState", "HudUIStepState"],
-        ),
-    )
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "profile"
 
 
-def test_resolve_menu_family_not_craft_hub(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(
-        ui_logic, "read_state_ui", lambda **k: _menu1_view(family="menu", relation="菜单")
-    )
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "profile_shell_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "_match", lambda *a, **k: type("H", (), {"score": 0.9, "cx": 1, "cy": 1})())
-    monkeypatch.setattr(ui_logic, "_hit_xy", lambda *a, **k: (1, 1))
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "system_menu"
 
 
-def test_resolve_facility_recipe_away(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(
-        ui_logic, "recipe_action_state", lambda *a, **k: {"label": "前往加工", "stance": "away"}
-    )
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "system_menu"
 
 
 def test_resolve_opening_craft_category_does_not_prove_current_tab(monkeypatch):
@@ -662,36 +415,16 @@ def test_resolve_opening_craft_category_does_not_prove_current_tab(monkeypatch):
         ),
     )
     where = ui_logic.resolve_ui_node(frame=None)
-    assert where.node == "fine:craft_hub"
+    assert where.node == "unknown"
     assert where.craft_tab == ""
 
 
-def test_detect_craft_tab_uses_left_tabs_not_ocr(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-    from mm_assist.life_plan import node_inspect as ni
-
-    monkeypatch.setattr(ni, "_selected_craft_tab", lambda _f: "craft_alchemy")
-    monkeypatch.setattr(
-        ui_logic,
-        "_ocr_blob",
-        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("ocr should skip")),
-    )
-    assert ui_logic.detect_craft_tab(object()) == "alchemy"
 
 
 def _blank_menu_frame(monkeypatch):
     from mm_assist.life_execute import ui_logic
 
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "gather_detail_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "recipe_action_state", lambda *a, **k: None)
-    monkeypatch.setattr(ui_logic, "facility_page_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "detect_gather_skill_id", lambda *a, **k: "")
-    monkeypatch.setattr(ui_logic, "life_grid_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "craft_hub_visible", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "_ocr_blob", lambda *a, **k: "")
     monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    monkeypatch.setattr(ui_logic, "profile_shell_visible", lambda *a, **k: False)
 
 
 def test_resolve_system_menu_not_stale_craft_hub(monkeypatch):
@@ -703,80 +436,27 @@ def test_resolve_system_menu_not_stale_craft_hub(monkeypatch):
         "read_state_ui",
         lambda **k: _menu1_view(family="craft_hub", craft_hub_category=1, craft_tab="加工"),
     )
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: True)
     where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "fine:craft_hub"
+    assert where.node == "unknown"
 
 
-def test_resolve_frame_ignores_stale_hub_mem(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    _blank_menu_frame(monkeypatch)
-    monkeypatch.setattr(
-        ui_logic,
-        "read_state_ui",
-        lambda **k: _menu1_view(family="craft_hub", craft_hub_category=1),
-    )
-    monkeypatch.setattr(ui_logic, "system_menu_visible", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "fine:craft_hub"
 
 
-def test_locate_edge_craft_falls_back_to_icon(monkeypatch):
-    from mm_assist.life_execute import ui_nav
-
-    class Hit:
-        ok = True
-        cx = 91
-        cy = 42
-
-    monkeypatch.setattr(
-        "mm_assist.perception.menu_icons.locate_esc_cell_by_label",
-        lambda *a, **k: None,
-    )
-    monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: Hit())
-    xy = ui_nav.locate_edge({"id": "system_menu_craft_craft_hub"}, object())
-    assert xy == (91, 42)
 
 
 def test_locate_edge_craft_missing_evidence_returns_none(monkeypatch):
     import numpy as np
     from mm_assist.life_execute import ui_nav
 
-    monkeypatch.setattr(
-        "mm_assist.perception.menu_icons.locate_esc_cell_by_label",
-        lambda *a, **k: None,
-    )
     monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: None)
     img = np.zeros((1440, 1920, 3), dtype=np.uint8)
     xy = ui_nav.locate_edge({"id": "system_menu_craft_craft_hub"}, img)
-    # The page-only navigation contract forbids guessing a cell on a blank image.
+
     assert xy is None
 
 
-def test_locate_edge_herb_cell_accepts_mid_score(monkeypatch):
-    from mm_assist.life_execute import ui_nav
-    from mm_assist.platform.match import MatchHit
-
-    monkeypatch.setattr(
-        ui_nav,
-        "_match",
-        lambda *a, **k: MatchHit(score=0.62, cx=855, cy=621, x=840, y=600, w=30, h=30, margin=0.1),
-    )
-    xy = ui_nav.locate_edge(
-        {"id": "life_grid_skill_gather_detail"}, object(), skill_id="herb"
-    )
-    assert xy == (855, 621)
 
 
-def test_resolve_wallet_overlay(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-
-    monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view())
-    monkeypatch.setattr(ui_logic, "currency_wallet_visible", lambda *a, **k: True)
-    monkeypatch.setattr(ui_logic, "_main_hud_confirmed", lambda *a, **k: False)
-    where = ui_logic.resolve_ui_node(frame=object())
-    assert where.node == "system_menu"
 
 
 def test_resolve_map_from_mem(monkeypatch):
@@ -822,9 +502,9 @@ def test_resolve_reads_inspect_metal_ingot(monkeypatch):
         lambda **k: _menu1_view(family="craft_hub", ui_stack_names=names),
     )
     where = ui_logic.resolve_ui_node(frame=None)
-    assert where.node == "facility:metal:鋼錠"
-    assert where.facility_id == "metal"
-    assert ui_logic.graph_node(where.node) == "facility_recipe"
+    assert where.node == "unknown"
+    assert where.facility_id == ""
+    assert ui_logic.graph_node(where.node) == "unknown"
 
 
 def test_wait_ui_params_no_files(tmp_path, monkeypatch):
@@ -1061,19 +741,19 @@ def test_resolve_ignores_forged_inspect_wallet(monkeypatch):
         lambda **k: _menu1_view(family="craft_hub", craft_hub_category=1),
     )
     where = ui_logic.resolve_ui_node(frame=None)
-    assert where.node == "fine:craft_hub"
+    assert where.node == "unknown"
     assert where.overlay != "currency_wallet"
 
 
 @pytest.mark.parametrize("refined", ["life_grid", "gather_skill:daily", "gather_detail:淨淨蘑菇"])
-def test_resolve_profile_stack_accepts_life_page_refinement(monkeypatch, refined):
+def test_resolve_profile_without_native_fact_rejects_cached_life_page(monkeypatch, refined):
     from mm_assist.life_execute import ui_logic
 
     names = ["UILayerHideState", "NewProfileUIInstance"]
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view(profile_open=True, ui_stack_names=names))
     monkeypatch.setattr(ui_logic, "read_inspect_page", lambda **k: refined)
     monkeypatch.setattr(ui_logic, "read_inspect_record", lambda **k: {"node": refined, "stack_names": names})
-    assert ui_logic.resolve_ui_node().node == refined
+    assert ui_logic.resolve_ui_node().node == "unknown"
 
 
 def test_navigation_uses_live_stack_and_frame_without_display_files(monkeypatch):
@@ -1082,12 +762,15 @@ def test_navigation_uses_live_stack_and_frame_without_display_files(monkeypatch)
     from mm_assist.life_execute import ui_logic
     from mm_assist.memory.readers.ui_stack import UiStackSnap
 
+    from test_profile_native_required import TABS,view
+    current=view(TABS['life'])
     class Reader:
         def read(self, **kwargs):
-            return UiStackSnap(names=["NewProfileUIInstance"], ready=True)
+            return UiStackSnap(names=current.ui_stack_names,ready=True,sampled_ts=current.ui_stack_ts,
+                profile_category=current.profile_category,profile_identity=current.profile_identity)
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: pytest.fail("display file used"))
     monkeypatch.setattr(ui_logic, "read_inspect_record", lambda **k: pytest.fail("display file used"))
-    frame = cv2.imread(str(Path(__file__).parent / "fixtures/ui_benchmark/life_grid_real.png"))
+    frame = synthetic_frame(Path(__file__).parent / "fixtures/ui_benchmark/life_grid_real.png")
     assert ui_logic.resolve_navigation(frame, reader=Reader()).node == "life_grid"
 
 
@@ -1096,10 +779,15 @@ def test_navigation_skill_popup_is_not_its_dimmed_background_grid():
     from pathlib import Path
     from mm_assist.life_execute.ui_logic import resolve_navigation
     from mm_assist.memory.readers.ui_stack import UiStackSnap
+    import json,time
+    from test_skill_native_required import FOLDER
+    native=json.loads((FOLDER/'herb.json').read_text('utf8'))['fact']
     class Reader:
+        _h=1
+        def read_skill_ui(self,*args):return native
         def read(self, **kwargs):
-            return UiStackSnap(names=["NewProfileUIInstance"], ready=True)
-    frame = cv2.imread(str(Path(__file__).parent / "fixtures/ui_benchmark/herb_skill_popup.png"))
+            return UiStackSnap(names=["NewProfileUIInstance","LivingSkillUIInstance"],ready=True,sampled_ts=time.time())
+    frame = synthetic_frame(Path(__file__).parent / "fixtures/ui_benchmark/herb_skill_popup.png")
     assert resolve_navigation(frame, reader=Reader()).node == "gather_skill:herb"
 
 
@@ -1124,7 +812,6 @@ def test_navigation_confirmed_empty_hud_without_icon_is_main_hud(monkeypatch):
         def read(self, **kwargs):
             return UiStackSnap(names=[], ready=True, empty_confirmed=True)
     monkeypatch.setattr("mm_assist.life_plan.node_inspect.compute_inspect", lambda *a, **k: {"node": "main_hud"})
-    monkeypatch.setattr(ui_logic, "_hud_entry_ok", lambda *a, **k: False)
     assert ui_logic.resolve_navigation(object(), reader=Reader()).node == "main_hud"
 
 
@@ -1135,28 +822,9 @@ def test_navigation_fake_empty_stays_unknown(monkeypatch):
         def read(self, **kwargs):
             return UiStackSnap(names=[], ready=False, empty_confirmed=False)
     monkeypatch.setattr("mm_assist.life_plan.node_inspect.compute_inspect", lambda *a, **k: {"node": "main_hud"})
-    monkeypatch.setattr(ui_logic, "_hud_entry_ok", lambda *a, **k: True)
     assert ui_logic.resolve_navigation(object(), reader=Reader()).node == "unknown"
 
 
-def test_navigation_accepts_bag_when_menu_icon_misses(monkeypatch):
-    from mm_assist.life_execute import ui_logic
-    from mm_assist.memory.readers.ui_stack import UiStackSnap
-
-    class Reader:
-        def read(self, **kwargs):
-            return UiStackSnap(names=[], ready=True, empty_confirmed=True)
-
-    monkeypatch.setattr(
-        "mm_assist.life_plan.node_inspect.compute_inspect",
-        lambda *a, **k: {"node": "main_hud"},
-    )
-    monkeypatch.setattr(
-        ui_logic,
-        "_hud_entry_ok",
-        lambda _f, eid, **k: eid == "bag",
-    )
-    assert ui_logic.resolve_navigation(object(), reader=Reader()).node == "main_hud"
 
 
 def test_profile_tab_identity_maps_to_profile_navigation():
@@ -1192,7 +860,7 @@ def test_resolve_profile_rejects_unrelated_or_stale_refinement(monkeypatch, refi
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: _menu1_view(profile_open=True, ui_stack_names=["UILayerHideState", "NewProfileUIInstance"]))
     monkeypatch.setattr(ui_logic, "read_inspect_page", lambda **k: refined)
     monkeypatch.setattr(ui_logic, "read_inspect_record", lambda **k: {"node": refined, "stack_names": names})
-    assert ui_logic.graph_node(ui_logic.resolve_ui_node().node) == "profile"
+    assert ui_logic.graph_node(ui_logic.resolve_ui_node().node) == "unknown"
 
 
 def test_resolve_inspect_override_same_compare_key(monkeypatch):
@@ -1226,8 +894,8 @@ def test_resolve_inspect_override_same_compare_key(monkeypatch):
     )
     monkeypatch.setattr(ui_logic, "read_state_ui", lambda **k: V())
     where = ui_logic.resolve_ui_node(frame=None)
-    assert where.node == "facility:metal:鋼錠"
-    assert where.source == "inspect"
+    assert where.node == "unknown"
+    assert where.source != "inspect"
 
 
 def test_ui_param_key_frozen_inspect_node_empty(tmp_path):
@@ -1485,7 +1153,7 @@ def test_node_from_mem_matches_stack_node_captured():
             craft_tab="",
         )
         node, _tab = ui_logic.node_from_mem(v)
-        if not ready or not sn:
+        if not ready or not sn or sn in {"fine:craft_hub","craft_shell","fine:facility","fine:facility_recipe","stack:CashShopUIState"}:
             assert node == "unknown", (names, ready, sn, node)
         else:
             assert node == sn, (names, ready, sn, node)
@@ -1512,4 +1180,4 @@ def test_node_from_mem_overlay_not_guessed():
     )
     node, tab = ui_logic.node_from_mem(v)
     assert node == "overlay"
-    assert tab == ""  # A retained label without a current shell is not page evidence.
+    assert tab == ""

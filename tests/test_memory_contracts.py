@@ -1,4 +1,3 @@
-"""Offline contracts for client versions, read provenance and diagnostics."""
 import json
 from types import SimpleNamespace
 
@@ -6,7 +5,6 @@ import pytest
 
 
 def test_repository_configuration_matches_explicit_registration():
-    """Checkout formatting must preserve the already verified byte fingerprint."""
     from mm_assist.memory import client_build as build
 
     registry = json.loads(build.ui_config('il2cpp_client_builds.json').read_text(encoding='utf-8'))
@@ -18,7 +16,7 @@ def test_layout_config_checkout_preserves_registered_bytes():
     from mm_assist.config import ROOT
 
     relative = 'knowledge/ui/config/il2cpp_layout_checks.json'
-    # Exercise Git's real checkout conversion, including core.autocrlf=true.
+
     checked_out = subprocess.check_output(
         ['git', '-c', 'core.autocrlf=true', 'cat-file', '--filters', f'HEAD:{relative}'],
         cwd=ROOT,
@@ -111,8 +109,8 @@ def test_scan_diagnostic_retained_but_hidden_from_statusbar():
     snap = SimpleNamespace(mem_status='resolving', mem_xy=None, ui_params='',
         memory_diagnostic={'reason': 'coverage_incomplete', 'scan': {'bytes_read': 1048576, 'regions_visited': 2, 'candidate_count': 3, 'coverage_complete': False}})
     text = format_mem_panel(snap)
-    # User requested hiding scan telemetry from the status bar. The retained
-    # diagnostic still describes incomplete coverage; presentation cannot gate.
+
+
     assert snap.memory_diagnostic['reason'] == 'coverage_incomplete'
     assert snap.memory_diagnostic['scan'] == {'bytes_read': 1048576,
         'regions_visited': 2, 'candidate_count': 3, 'coverage_complete': False}
@@ -369,12 +367,20 @@ def test_audit_cli_layout_is_offline_and_does_not_change_config(tmp_path, monkey
     assert report['ok'] and not report['client_build_verified']
 
 
-@pytest.mark.parametrize('failure', ['missing', 'changed', 'budget'])
-def test_runtime_layout_invalid_or_unready_evidence_is_never_input_permission(failure):
+@pytest.mark.parametrize('failure,error', [
+    pytest.param('missing', 'runtime_audit_short_read', id='missing'),
+    pytest.param('uninitialized', 'typeinfo_uninitialized', id='uninitialized'),
+    pytest.param('budget', 'runtime_audit_budget_or_range', id='budget')])
+def test_runtime_layout_invalid_or_unready_evidence_is_never_input_permission(failure, error):
     from mm_assist.memory.layout_audit import audit_runtime
     check = [{'type': 'A.Foo', 'field': 'count', 'offset': 16, 'typeinfo_rva': 0x100}]
-    read = (lambda *a: None) if failure == 'missing' else lambda *a: bytes(8)
+    reads = []
+    def read(address, size):
+        reads.append((address, size))
+        return None if failure == 'missing' else bytes(8)
     report = audit_runtime(read, 0x10000, check, max_wall_s=0 if failure == 'budget' else 2)
+    assert report['error'] == error and report['checks'] == []
+    assert reads == ([] if failure == 'budget' else [(0x10100, 8)])
     assert not report['ok'] and not report['ready_for_input'] and not report['client_build_verified']
 
 
@@ -416,7 +422,7 @@ def test_configuration_reregistration_still_requires_reopening_the_reader_proces
     cfg.write_text('{"fixture":99}')
     registry.write_text(json.dumps({'builds': [{'id': 'fixture', 'files': build.fingerprint_files(files),
         'config_sha256': build.configuration_digest(), 'evidence': 'new-fixture'}]}))
-    # Existing reader objects still hold their old parsed configuration.
+
     with pytest.raises(build.BuildRejected, match='client_session_changed'):
         build.verify_client(8, 123)
 
@@ -450,26 +456,25 @@ def test_rejected_candidate_cannot_poison_an_otherwise_valid_snapshot():
     from mm_assist.memory.evidence import ReadEvidence, bind_evidence, root_observation
     evidence = ReadEvidence({'pid': 123, 'birth': 1})
     with bind_evidence(evidence), root_observation('tools', 7, 0x10000, (0, 0x10), reader=lambda *a: None) as candidate:
-        candidate.accepted = False  # A ghost/empty optional tools component is not a returned fact.
+        candidate.accepted = False
     assert evidence.error == '' and evidence.roots == []
 
 
 def _mock_modules(monkeypatch, rows):
     from mm_assist.memory import process
-    source = iter(rows)
     closed = []
-    def advance(handle, entry):
-        row = next(source, None)
-        if row is None:
-            return False
-        name, base, path = row
-        entry._obj.szModule = name
-        entry._obj.modBaseAddr = base
-        entry._obj.szExePath = path
+    def opened(access, inherit, pid):
+        assert access == process.PROCESS_QUERY_INFORMATION | process.PROCESS_VM_READ
+        assert inherit is False and pid == 123
+        return 77
+    def enumerate_modules(handle, callback, context):
+        assert handle == 77 and context is None
+        for name, base, path in rows:
+            if not callback(path, base, 0, None):
+                break
         return True
-    monkeypatch.setattr(process.kernel32, 'CreateToolhelp32Snapshot', lambda *a: 77)
-    monkeypatch.setattr(process.kernel32, 'Module32FirstW', advance)
-    monkeypatch.setattr(process.kernel32, 'Module32NextW', advance)
+    monkeypatch.setattr(process.kernel32, 'OpenProcess', opened)
+    monkeypatch.setattr(process, '_ENUMERATE_MODULES', enumerate_modules)
     monkeypatch.setattr(process.kernel32, 'CloseHandle', closed.append)
     return process, closed
 
@@ -483,7 +488,7 @@ def test_unrelated_duplicate_dll_does_not_block_exact_client_module_binding(monk
     modules = process.process_modules(123)
     assert modules['GameAssembly.dll'] == (0x10000, 'D:/game/GameAssembly.dll')
     assert modules['UnityPlayer.dll'] == (0x40000, 'D:/game/UnityPlayer.dll')
-    assert modules['MachineIdLib.dll'] == (0, '')  # Neither duplicate is silently selected.
+    assert modules['MachineIdLib.dll'] == (0, '')
     assert closed == [77]
 
 

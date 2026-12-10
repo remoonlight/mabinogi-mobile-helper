@@ -1,0 +1,17 @@
+{
+  "id": "unit_src",
+  "status": "idle",
+  "args": { "pair_role": "source", "edge_id": "system_menu_role_profile" },
+  "result": {
+    "ui_params": "inv=0 menu=1 dlg=0",
+    "icons": [{ "name": "Character", "x": 1400, "y": 300 }],
+    "icon_errors": [],
+    "panel_probe": {
+      "menu_open": true,
+      "inventory_open": false,
+      "dialog_active": false,
+      "map_open": false,
+      "profile_open": false
+    }
+  }
+}

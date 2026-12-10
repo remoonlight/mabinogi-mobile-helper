@@ -1,0 +1,24 @@
+{
+  "watch_pid": 9684,
+  "run_started_at": 1791449853.8672833,
+  "coordinate_space": "game_frame client pixels",
+  "transform": "unaltered client failure screenshots, no resize or crop",
+  "frames": [
+    {
+      "file": "herb_list_failed_20261008.png",
+      "retained_original": "logs/life_fail_shots/item_not_visible_20261008T090339Z.png",
+      "sha256": "143a6914bd2ca0d99cd3c84cc9a47730cf011a94f6de53c4bf391e3d7b3750b3",
+      "dimensions": [1920, 1440],
+      "visible_anchor": "knowledge/templates/gather_skill/herb/藥草.png",
+      "expected": "咻咻蘑菇 absent from viewport; full 藥草 row provides downward catalog evidence"
+    },
+    {
+      "file": "shear_list_failed_20261008.png",
+      "retained_original": "logs/life_fail_shots/item_not_visible_20261008T090436Z.png",
+      "sha256": "f1177bb9460c8bac02c8800d9d39cd8666e6254ff3ab8af0583a2c178a36f3c4",
+      "dimensions": [1920, 1440],
+      "visible_anchor": "knowledge/templates/gather_skill/shear/捲毛羊.png",
+      "expected": "visible complete 捲毛羊 row independently matches existing icon + full-name anchor"
+    }
+  ]
+}

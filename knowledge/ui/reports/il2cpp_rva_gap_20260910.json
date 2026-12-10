@@ -1,0 +1,1781 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-09-10",
+  "kind": "historical_typeinfo_diff",
+  "current_offsets": false,
+  "source_text_sha256": "ce0d123b4f3765e2e8f62ad3670238953396a73233cddbc0e7b9d3a1fca3f7f0",
+  "summary": {
+    "AMBIGUOUS": 13,
+    "CHANGED": 132,
+    "MISSING": 2
+  },
+  "typeinfo": [
+    {
+      "config": "il2cpp_button_hits.json",
+      "type_name": "ButtonControl",
+      "old_rva": 128002432,
+      "new_candidates": [
+        277331888,
+        277333152
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 37
+    },
+    {
+      "config": "il2cpp_button_hits.json",
+      "type_name": "TweeningButtonControl",
+      "old_rva": 128766632,
+      "new_candidates": [
+        276483528
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 38
+    },
+    {
+      "config": "il2cpp_button_hits.json",
+      "type_name": "TweeningToggleButtonControl",
+      "old_rva": 128768384,
+      "new_candidates": [
+        276486064
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 39
+    },
+    {
+      "config": "il2cpp_char.json",
+      "type_name": "ControlObjectActorParameterComponent",
+      "old_rva": 129216256,
+      "new_candidates": [
+        275849968
+      ],
+      "status": "CHANGED",
+      "deferred": "char",
+      "source_line": 40
+    },
+    {
+      "config": "il2cpp_char.json",
+      "type_name": "TitleComponent",
+      "old_rva": 128158208,
+      "new_candidates": [
+        275583728
+      ],
+      "status": "CHANGED",
+      "deferred": "char",
+      "source_line": 41
+    },
+    {
+      "config": "il2cpp_char.json",
+      "type_name": "TitleSheetData",
+      "old_rva": 128185488,
+      "new_candidates": [
+        275623160
+      ],
+      "status": "CHANGED",
+      "deferred": "char",
+      "source_line": 42
+    },
+    {
+      "config": "il2cpp_consumable.json",
+      "type_name": "ConsumableInventoryComponent",
+      "old_rva": 129116160,
+      "new_candidates": [
+        275699880
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 43
+    },
+    {
+      "config": "il2cpp_consumable.json",
+      "type_name": "ConsumableStack",
+      "old_rva": 129134384,
+      "new_candidates": [
+        275727864
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 44
+    },
+    {
+      "config": "il2cpp_consumable.json",
+      "type_name": "ConsumableSheetData",
+      "old_rva": 129129176,
+      "new_candidates": [
+        275720232
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 45
+    },
+    {
+      "config": "il2cpp_consumable.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 46
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "ClientStaticDataHolder",
+      "old_rva": 128245592,
+      "new_candidates": [
+        274421408
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 47
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "CraftingRecipeSheetData",
+      "old_rva": 127094496,
+      "new_candidates": [
+        276244424
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 48
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "CraftingRecipeSheetDataHolder",
+      "old_rva": 127095368,
+      "new_candidates": [
+        276245688
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 49
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "CraftingRecipeSheetLoader",
+      "old_rva": 127098856,
+      "new_candidates": [
+        276250760
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 50
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "ConsumableSheetData",
+      "old_rva": 129129176,
+      "new_candidates": [
+        275720232
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 51
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "EquipmentSheetData",
+      "old_rva": 127219464,
+      "new_candidates": [
+        276541416
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 52
+    },
+    {
+      "config": "il2cpp_craft_recipe.json",
+      "type_name": "EquipmentToolSheetData",
+      "old_rva": 127294440,
+      "new_candidates": [
+        276654200
+      ],
+      "status": "CHANGED",
+      "deferred": "craft_recipe",
+      "source_line": 53
+    },
+    {
+      "config": "il2cpp_dye_palette.json",
+      "type_name": "DyePalette",
+      "old_rva": 128890688,
+      "new_candidates": [
+        275477736
+      ],
+      "status": "CHANGED",
+      "deferred": "dye",
+      "source_line": 54
+    },
+    {
+      "config": "il2cpp_dye_palette.json",
+      "type_name": "DyeMaterialColorPaletteHolder",
+      "old_rva": 128887184,
+      "new_candidates": [
+        275472648
+      ],
+      "status": "CHANGED",
+      "deferred": "dye",
+      "source_line": 55
+    },
+    {
+      "config": "il2cpp_dye_palette.json",
+      "type_name": "DyeingPaletteFragmentData",
+      "old_rva": 128937960,
+      "new_candidates": [
+        275546408
+      ],
+      "status": "CHANGED",
+      "deferred": "dye",
+      "source_line": 56
+    },
+    {
+      "config": "il2cpp_dye_palette.json",
+      "type_name": "DyeingPaletteColorPickerColorControlData",
+      "old_rva": 128933576,
+      "new_candidates": [
+        275540048
+      ],
+      "status": "CHANGED",
+      "deferred": "dye",
+      "source_line": 57
+    },
+    {
+      "config": "il2cpp_dye_palette.json",
+      "type_name": "DyeingColorItemControlData",
+      "old_rva": 128918688,
+      "new_candidates": [
+        275518424
+      ],
+      "status": "CHANGED",
+      "deferred": "dye",
+      "source_line": 58
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 59
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "Equipment",
+      "old_rva": 127053808,
+      "new_candidates": [
+        276301856
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 60
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentTool",
+      "old_rva": 127279616,
+      "new_candidates": [
+        276630104
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 61
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentSlotComponent",
+      "old_rva": 127224696,
+      "new_candidates": [
+        276549024
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 62
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentToolInventoryComponent",
+      "old_rva": 127286592,
+      "new_candidates": [
+        276641520
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 63
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentInventoryComponent",
+      "old_rva": 127142736,
+      "new_candidates": [
+        276427304
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 64
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentSheetData",
+      "old_rva": 127219464,
+      "new_candidates": [
+        276541416
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 65
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "EquipmentToolSheetData",
+      "old_rva": 127294440,
+      "new_candidates": [
+        276654200
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 66
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "MagicEffectSheetData",
+      "old_rva": 129157256,
+      "new_candidates": [
+        276414632
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 67
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "SocketableSheetData",
+      "old_rva": 128957248,
+      "new_candidates": [
+        276578208
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 68
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "RuneSheetData",
+      "old_rva": 127170368,
+      "new_candidates": [
+        277395944
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 69
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "JewelSheetData",
+      "old_rva": 128252056,
+      "new_candidates": [
+        275091656
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 70
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "RuneOptionSheetData",
+      "old_rva": 127138104,
+      "new_candidates": [
+        277347912
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 71
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "MagicEffectRuneParameterSheetData",
+      "old_rva": 129153776,
+      "new_candidates": [
+        276409560
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 72
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "MagicEffectJewelParameterSheetData",
+      "old_rva": 129148568,
+      "new_candidates": [
+        276401960
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 73
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "ConstParameter",
+      "old_rva": 129016504,
+      "new_candidates": [
+        275551064,
+        275552336
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 74
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "JewelTableParameter",
+      "old_rva": 128256456,
+      "new_candidates": [
+        275097976,
+        275099240
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 75
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "RuneTableParameter",
+      "old_rva": 127180832,
+      "new_candidates": [
+        277411112,
+        277412376
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 76
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "ClientActionParameter_ModifyParameter",
+      "old_rva": 128222712,
+      "new_candidates": [
+        274386016
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 77
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "NewMarketUIViewModelComponent",
+      "old_rva": 128750856,
+      "new_candidates": [
+        276135056
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 78
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "NewMarketUIInstance",
+      "old_rva": 128745600,
+      "new_candidates": [
+        276127448
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 79
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "MarketItemKindId",
+      "old_rva": 127139256,
+      "new_candidates": [
+        276961464
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 80
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionUIViewModelComponent",
+      "old_rva": 127410712,
+      "new_candidates": [
+        274573056
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 81
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionComponent",
+      "old_rva": 127326128,
+      "new_candidates": [
+        274450504
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 82
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionKindId",
+      "old_rva": 127352288,
+      "new_candidates": [
+        274488416
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 83
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionUIInstance",
+      "old_rva": 127404608,
+      "new_candidates": [
+        274564208
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 84
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionBoardAsk",
+      "old_rva": 127306088,
+      "new_candidates": [
+        274421432
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 85
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionBuyItemSelectionPopupUIInstance",
+      "old_rva": 127318296,
+      "new_candidates": [
+        274439128
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 86
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "WecaAuctionBuyItemSelectionPopupUIViewModelComponent",
+      "old_rva": 127319168,
+      "new_candidates": [
+        274440392
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 87
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "CostumeSheetData",
+      "old_rva": 126983768,
+      "new_candidates": [
+        276082232
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 88
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "CostumeSetInfoSheetData",
+      "old_rva": 126980280,
+      "new_candidates": [
+        276077176
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 89
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "ConsumableSheetData",
+      "old_rva": 129129176,
+      "new_candidates": [
+        275720232
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 90
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "EquipmentSheetData",
+      "old_rva": 127219464,
+      "new_candidates": [
+        276541416
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 91
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "EquipmentToolSheetData",
+      "old_rva": 127294440,
+      "new_candidates": [
+        276654200
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 92
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "SocketableSheetData",
+      "old_rva": 128957248,
+      "new_candidates": [
+        276578208
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 93
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "CGRpcSuccess_WECAAUCTION_ListWecaAuctionBoardSummary",
+      "old_rva": 129112392,
+      "new_candidates": [
+        275596424
+      ],
+      "status": "CHANGED",
+      "deferred": "exchange",
+      "source_line": 94
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "MMDictionary_KindId_Summary",
+      "old_rva": 127880704,
+      "new_candidates": [],
+      "status": "MISSING",
+      "deferred": "exchange",
+      "source_line": 95
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "MMList_BoardSummary",
+      "old_rva": 128937064,
+      "new_candidates": [],
+      "status": "MISSING",
+      "deferred": "exchange",
+      "source_line": 96
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": "exchange",
+      "source_line": 97
+    },
+    {
+      "config": "il2cpp_facility.json",
+      "type_name": "FacilityComponent",
+      "old_rva": 127835256,
+      "new_candidates": [
+        277511368
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 98
+    },
+    {
+      "config": "il2cpp_facility.json",
+      "type_name": "AlteringFacilityQueueComponent",
+      "old_rva": 129094736,
+      "new_candidates": [
+        275320392
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 99
+    },
+    {
+      "config": "il2cpp_facility.json",
+      "type_name": "AlteringComponent",
+      "old_rva": 129090368,
+      "new_candidates": [
+        275314072
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 100
+    },
+    {
+      "config": "il2cpp_facility.json",
+      "type_name": "AlteringWorkStatus",
+      "old_rva": 129121648,
+      "new_candidates": [
+        275360840
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 101
+    },
+    {
+      "config": "il2cpp_inventory_weight.json",
+      "type_name": "InventoryWeightComponent",
+      "old_rva": 127919448,
+      "new_candidates": [
+        270486040,
+        274591160
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 102
+    },
+    {
+      "config": "il2cpp_inventory_weight.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 103
+    },
+    {
+      "config": "il2cpp_living_skill.json",
+      "type_name": "CharacterLivingSkillComponent",
+      "old_rva": 127626072,
+      "new_candidates": [
+        276969376
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 104
+    },
+    {
+      "config": "il2cpp_living_skill.json",
+      "type_name": "LivingSkillSheetData",
+      "old_rva": 128679600,
+      "new_candidates": [
+        275714312
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 105
+    },
+    {
+      "config": "il2cpp_market_item_name.json",
+      "type_name": "ConsumableSheetData",
+      "old_rva": 129129176,
+      "new_candidates": [
+        275720232
+      ],
+      "status": "CHANGED",
+      "deferred": "market",
+      "source_line": 106
+    },
+    {
+      "config": "il2cpp_market_item_name.json",
+      "type_name": "SocketableSheetData",
+      "old_rva": 128957248,
+      "new_candidates": [
+        276578208
+      ],
+      "status": "CHANGED",
+      "deferred": "market",
+      "source_line": 107
+    },
+    {
+      "config": "il2cpp_market_item_name.json",
+      "type_name": "EquipmentToolSheetData",
+      "old_rva": 127294440,
+      "new_candidates": [
+        276654200
+      ],
+      "status": "CHANGED",
+      "deferred": "market",
+      "source_line": 108
+    },
+    {
+      "config": "il2cpp_market_item_name.json",
+      "type_name": "EquipmentTool",
+      "old_rva": 127279616,
+      "new_candidates": [
+        276630104
+      ],
+      "status": "CHANGED",
+      "deferred": "market",
+      "source_line": 109
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 110
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "MapComponent",
+      "old_rva": 129331656,
+      "new_candidates": [
+        276669424
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 111
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "ControlObjectTransformComponent",
+      "old_rva": 129248520,
+      "new_candidates": [
+        275897032
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 112
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "ControlObjectLocationInaccurateUpTo1mComponent",
+      "old_rva": 129232824,
+      "new_candidates": [
+        275874136
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 113
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "sources.map_component (MapComponent)",
+      "old_rva": 129331656,
+      "new_candidates": [
+        276669424
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 114
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "sources.transform_xz (ControlObjectTransformComponent)",
+      "old_rva": 129248520,
+      "new_candidates": [
+        275897032
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 115
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "sources.inaccurate (ControlObjectLocationInaccurateUpTo1mComponent)",
+      "old_rva": 129232824,
+      "new_candidates": [
+        275874136
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 116
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "CurrentViewingMapUIComponent",
+      "old_rva": 127195640,
+      "new_candidates": [
+        276401528
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 117
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "ChannelIdentifierComponent",
+      "old_rva": 127435976,
+      "new_candidates": [
+        276687584
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 118
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "MapUIVisibleComponent",
+      "old_rva": 127108736,
+      "new_candidates": [
+        276915144
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 119
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "MinimapUIVisibleComponent",
+      "old_rva": 127514176,
+      "new_candidates": [
+        274266816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 120
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "InventoryVisibleDataComponent",
+      "old_rva": 127918568,
+      "new_candidates": [
+        274589896
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 121
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "DialoguePlayerComponent",
+      "old_rva": 128338920,
+      "new_candidates": [
+        274661936
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 122
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "RadioDialoguePlayerComponent",
+      "old_rva": 128515512,
+      "new_candidates": [
+        275825816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 123
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "EquipmentRepairUIComponent",
+      "old_rva": 127210744,
+      "new_candidates": [
+        276528736
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 124
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "EquipmentRepairListUIComponent",
+      "old_rva": 127203768,
+      "new_candidates": [
+        276518592
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 125
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "CombatUIComponent",
+      "old_rva": 128699448,
+      "new_candidates": [
+        275082376
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 126
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "ControlCharacterStatesComponent",
+      "old_rva": 129195328,
+      "new_candidates": [
+        275819440
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 127
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "ChannelSheetData",
+      "old_rva": 127456032,
+      "new_candidates": [
+        276716744
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 128
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "GameSpaceSheetData",
+      "old_rva": 128585288,
+      "new_candidates": [
+        275199504
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 129
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "GameSpaceAPI",
+      "old_rva": 128583536,
+      "new_candidates": [
+        275196976
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 130
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "SkillButtonsUI",
+      "old_rva": 128548216,
+      "new_candidates": [
+        275962336
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 131
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 132
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "SkillButtonsUIComponent",
+      "old_rva": 128549968,
+      "new_candidates": [
+        275964880
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 133
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "HudUIVisibleComponent",
+      "old_rva": 127903312,
+      "new_candidates": [
+        274411304
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 134
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "ChattingUIStoredDataComponent",
+      "old_rva": 127899784,
+      "new_candidates": [
+        277368960
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 135
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "ChatDisplayDataComponent",
+      "old_rva": 127847864,
+      "new_candidates": [
+        277294392
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 136
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "CraftingHubUIState",
+      "old_rva": 127081424,
+      "new_candidates": [
+        276225432
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 137
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "SideNavigationUIState",
+      "old_rva": 128294288,
+      "new_candidates": [
+        275589664
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 138
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "NewProfileUIState",
+      "old_rva": 128763120,
+      "new_candidates": [
+        276152808
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 139
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "SocketableInventoryComponent",
+      "old_rva": 128948488,
+      "new_candidates": [
+        276565528
+      ],
+      "status": "CHANGED",
+      "deferred": "socketable",
+      "source_line": 140
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "SocketableStack",
+      "old_rva": 128962504,
+      "new_candidates": [
+        276585800
+      ],
+      "status": "CHANGED",
+      "deferred": "socketable",
+      "source_line": 141
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "SocketableSheetData",
+      "old_rva": 128957248,
+      "new_candidates": [
+        276578208
+      ],
+      "status": "CHANGED",
+      "deferred": "socketable",
+      "source_line": 142
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "RuneSheetData",
+      "old_rva": 127170368,
+      "new_candidates": [
+        277395944
+      ],
+      "status": "CHANGED",
+      "deferred": "socketable",
+      "source_line": 143
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "JewelSheetData",
+      "old_rva": 128252056,
+      "new_candidates": [
+        275091656
+      ],
+      "status": "CHANGED",
+      "deferred": "socketable",
+      "source_line": 144
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": "socketable",
+      "source_line": 145
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "CombatUIComponent",
+      "old_rva": 128699448,
+      "new_candidates": [
+        275082376
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 146
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "CurrentViewingMapUIComponent",
+      "old_rva": 127195640,
+      "new_candidates": [
+        276401528
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 147
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "DialoguePlayerComponent",
+      "old_rva": 128338920,
+      "new_candidates": [
+        274661936
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 148
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "EquipmentRepairListUIComponent",
+      "old_rva": 127203768,
+      "new_candidates": [
+        276518592
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 149
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "EquipmentRepairUIComponent",
+      "old_rva": 127210744,
+      "new_candidates": [
+        276528736
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 150
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "HudUIVisibleComponent",
+      "old_rva": 127903312,
+      "new_candidates": [
+        274411304
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 151
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "HudActionUIComponent",
+      "old_rva": 127883952,
+      "new_candidates": [
+        274383496
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 152
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "InventoryButtonUIComponent",
+      "old_rva": 127842888,
+      "new_candidates": [
+        274481248
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 153
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MainMenuButtonUIComponent",
+      "old_rva": 129264512,
+      "new_candidates": [
+        276570592
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 154
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MainHudLeftBottomButtonUIComponent",
+      "old_rva": 129227888,
+      "new_candidates": [
+        276517336
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 155
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MainHudTopRightButtonSetUIComponent",
+      "old_rva": 129239224,
+      "new_candidates": [
+        276533816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 156
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MainHudModularUIComponent",
+      "old_rva": 129233992,
+      "new_candidates": [
+        276526208
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 157
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MainHudButtonControl",
+      "old_rva": 129217424,
+      "new_candidates": [
+        276502120
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 158
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ObjectRectService",
+      "old_rva": 128933008,
+      "new_candidates": [
+        276406192
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 159
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ObjectRectTable",
+      "old_rva": 128933880,
+      "new_candidates": [
+        276407456
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 160
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ObjectRectKeys",
+      "old_rva": 128932128,
+      "new_candidates": [
+        276404920
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 161
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "BasicHudActionButtonControl",
+      "old_rva": 127414752,
+      "new_candidates": [
+        276412080
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 162
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "BaseHudActionButtonControl",
+      "old_rva": 127392952,
+      "new_candidates": [
+        276380408
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 163
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "CombatHudActionButtonControl",
+      "old_rva": 128583824,
+      "new_candidates": [
+        274914280
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 164
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "InventoryVisibleDataComponent",
+      "old_rva": 127918568,
+      "new_candidates": [
+        274589896
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 165
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MapUIVisibleComponent",
+      "old_rva": 127108736,
+      "new_candidates": [
+        276915144
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 166
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "MinimapUIVisibleComponent",
+      "old_rva": 127514176,
+      "new_candidates": [
+        274266816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 167
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "RadioDialoguePlayerComponent",
+      "old_rva": 128515512,
+      "new_candidates": [
+        275825816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 168
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "SkillButtonsUIComponent",
+      "old_rva": 128549968,
+      "new_candidates": [
+        275964880
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 169
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ChannelIdentifierComponent",
+      "old_rva": 127435976,
+      "new_candidates": [
+        276687584
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 170
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ControlCharacterStatesComponent",
+      "old_rva": 129195328,
+      "new_candidates": [
+        275819440
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 171
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ChannelSheetData",
+      "old_rva": 127456032,
+      "new_candidates": [
+        276716744
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 172
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "GameSpaceSheetData",
+      "old_rva": 128585288,
+      "new_candidates": [
+        275199504
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 173
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "GameSpaceAPI",
+      "old_rva": 128583536,
+      "new_candidates": [
+        275196976
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 174
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "SkillButtonsUI",
+      "old_rva": 128548216,
+      "new_candidates": [
+        275962336
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 175
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "SystemContainers",
+      "old_rva": 127583944,
+      "new_candidates": [
+        274730616,
+        274731872
+      ],
+      "status": "AMBIGUOUS",
+      "deferred": null,
+      "source_line": 176
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ChattingUIStoredDataComponent",
+      "old_rva": 127899784,
+      "new_candidates": [
+        277368960
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 177
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "ChatDisplayDataComponent",
+      "old_rva": 127847864,
+      "new_candidates": [
+        277294392
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 178
+    },
+    {
+      "config": "il2cpp_ui_stack.json",
+      "type_name": "UIAPI",
+      "old_rva": 128824432,
+      "new_candidates": [
+        276568488
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 179
+    },
+    {
+      "config": "il2cpp_ui_stack.json",
+      "type_name": "UIStackingService",
+      "old_rva": 129002216,
+      "new_candidates": [
+        276825816
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 180
+    },
+    {
+      "config": "il2cpp_ui_stack.json",
+      "type_name": "UIStackingPlayer",
+      "old_rva": 129001344,
+      "new_candidates": [
+        276824552
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 181
+    },
+    {
+      "config": "il2cpp_ui_stack.json",
+      "type_name": "UIStateStack",
+      "old_rva": 129034632,
+      "new_candidates": [
+        276872736
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 182
+    },
+    {
+      "config": "il2cpp_ui_stack.json",
+      "type_name": "UIStateService",
+      "old_rva": 129033752,
+      "new_candidates": [
+        276871464
+      ],
+      "status": "CHANGED",
+      "deferred": null,
+      "source_line": 183
+    }
+  ],
+  "ambiguities": [
+    {
+      "config": "il2cpp_button_hits.json",
+      "type_name": "ButtonControl",
+      "candidate_types": [
+        "MM.Client.Framework.UICommon.Buttons.ButtonControl_TypeInfo",
+        "UnityEngine.InputSystem.Controls.ButtonControl_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_consumable.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "ConstParameter",
+      "candidate_types": [
+        "MM.Client.PluginLeaf.SheetDatas.Definitions.ClientMagicEffectActionParameter.ClientContextDependentParameter.ConstParameter_TypeInfo",
+        "Shared.GameLogic.MagicEffect.ContextDependentParameter.ConstParameter_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "JewelTableParameter",
+      "candidate_types": [
+        "MM.Client.PluginLeaf.SheetDatas.Definitions.ClientMagicEffectActionParameter.ClientContextDependentParameter.JewelTableParameter_TypeInfo",
+        "Shared.GameLogic.MagicEffect.ContextDependentParameter.JewelTableParameter_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_equip.json",
+      "type_name": "RuneTableParameter",
+      "candidate_types": [
+        "MM.Client.PluginLeaf.SheetDatas.Definitions.ClientMagicEffectActionParameter.ClientContextDependentParameter.RuneTableParameter_TypeInfo",
+        "Shared.GameLogic.MagicEffect.ContextDependentParameter.RuneTableParameter_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_exchange.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_inventory_weight.json",
+      "type_name": "InventoryWeightComponent",
+      "candidate_types": [
+        "MM.Client.Game.Logic.Components.InventoryWeightComponent_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_inventory_weight.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_position.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_scene.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_socketable.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    },
+    {
+      "config": "il2cpp_ui_priority.json",
+      "type_name": "SystemContainers",
+      "candidate_types": [
+        "Client.CodeGenerated.SystemContainers_TypeInfo"
+      ]
+    }
+  ],
+  "method_rvas_not_reverified": [
+    {
+      "key": "nxp_get_mouse_button_down",
+      "method": "NPA.InputControl.NXPInput::GetMouseButtonDown",
+      "old_rva": 101896384,
+      "verified_new_rva": null
+    },
+    {
+      "key": "nxp_get_mouse_button",
+      "method": "NPA.InputControl.NXPInput::GetMouseButton",
+      "old_rva": 101896640,
+      "verified_new_rva": null
+    },
+    {
+      "key": "nxp_get_mouse_button_up",
+      "method": "NPA.InputControl.NXPInput::GetMouseButtonUp",
+      "old_rva": 101896512,
+      "verified_new_rva": null
+    },
+    {
+      "key": "nxp_get_mouse_position",
+      "method": "NPA.InputControl.NXPInput::get_mousePosition",
+      "old_rva": 101898064,
+      "verified_new_rva": null
+    },
+    {
+      "key": "ue_get_mouse_button_down",
+      "method": "UnityEngine.Input::GetMouseButtonDown",
+      "old_rva": 105523504,
+      "verified_new_rva": null
+    },
+    {
+      "key": "ue_get_mouse_button",
+      "method": "UnityEngine.Input::GetMouseButton",
+      "old_rva": 105523632,
+      "verified_new_rva": null
+    },
+    {
+      "key": "ue_get_mouse_button_up",
+      "method": "UnityEngine.Input::GetMouseButtonUp",
+      "old_rva": 105523568,
+      "verified_new_rva": null
+    }
+  ]
+}

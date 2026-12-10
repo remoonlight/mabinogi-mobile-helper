@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import struct
+import time
 from typing import Any
 
 from mm_assist.knowledge_paths import ui_config
@@ -11,10 +12,11 @@ from mm_assist.memory.il2cpp import (
     module_base,
     parse_int,
     read_il2cpp_string,
+    read_unique_string,
     resolve_klass,
     scan_klass_objects,
 )
-from mm_assist.memory.process import read_mem, read_ptr
+from mm_assist.memory.process import MemorySnapshot, read_mem, read_ptr, read_signed
 from mm_assist.memory.readers.mm_dict import iter_ptr_values
 from mm_assist.memory.readers.system_containers import read_sc_component
 from mm_assist.memory.component_hints import load_hint, save_hint
@@ -26,10 +28,7 @@ def _cfg() -> dict[str, Any]:
 
 
 def _i64(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 8)
-    if not raw or len(raw) < 8:
-        return None
-    return int(struct.unpack("<q", raw)[0])
+    return read_signed(hproc, addr, 8, read_mem)
 
 
 def _plausible_name(name: str) -> bool:
@@ -39,14 +38,7 @@ def _plausible_name(name: str) -> bool:
 
 
 def _read_unique(hproc, obj: int, field_off: int) -> str:
-    us = read_ptr(hproc, obj + field_off)
-    if not us:
-        return ""
-    direct = read_il2cpp_string(hproc, us, max_chars=64)
-    if direct:
-        return direct
-    inner = read_ptr(hproc, us)
-    return read_il2cpp_string(hproc, inner, max_chars=64) or "" if inner else ""
+    return read_unique_string(hproc,obj,field_off,64,read_ptr,read_il2cpp_string)
 
 
 def _decode_bag(hproc, comp: int, off: dict[str, int], stack_klass: int | None) -> dict[str, int]:
@@ -163,3 +155,62 @@ def read_consumable_counts(hproc, pid: int, *, allow_scan: bool = True) -> dict[
     _BAG_COMP = best_comp
     save_hint(pid, "bag", _BAG_COMP)
     return best
+
+
+def read_storage_counts(hproc, pid: int) -> dict[str, dict[str, int]] | None:
+    from mm_assist.memory.readers.living_skill_ui import _Objects
+    from mm_assist.memory.readers.system_containers import current_components
+    from mm_assist.memory.readers.ui_tree import default_priority_path, load_priority
+
+    try:
+        cfg = _cfg()
+        ga = module_base(pid, str(cfg.get('module') or 'GameAssembly.dll'))
+        if not ga:
+            return None
+        off = {k: parse_int(v) for k, v in cfg['offsets'].items()}
+        snapshot = MemorySnapshot(hproc, deadline=time.perf_counter() + .5, reader=read_mem)
+        o = _Objects(snapshot)
+        _, components, _ = current_components(snapshot, ga,
+            load_priority(default_priority_path())['FrameworkSingleton'], ('ConsumableInventoryComponent',))
+        comp = components['ConsumableInventoryComponent']
+        fields = {key: off['ConsumableInventoryComponent.ConsumableStacksIn' + kind + 'Storage']
+                  for key, kind in [('account', 'Account'), ('character', 'Character')]}
+        bag_offset = off['ConsumableInventoryComponent.ConsumableStacks']
+        with root_observation('storage', hproc, comp, (0, bag_offset, *fields.values()), accepted=False) as root:
+            result = {}
+            dictionaries = {o.typed(o.ptr(comp + bag_offset), 'MMDictionary`2')}
+            seen = set()
+            for key, offset in fields.items():
+                bag = o.typed(o.ptr(comp + offset), 'MMDictionary`2')
+                if bag in dictionaries:
+                    return None
+                dictionaries.add(bag)
+                count = o.integer(bag + off['MMDictionary.count'])
+                if not 0 <= count <= 4096:
+                    return None
+                stock = {}
+                if count:
+                    values = o.ptr(bag + off['MMDictionary.values'])
+                    if not values or not count <= o.integer(values + 0x18) <= 8192:
+                        return None
+                    for i in range(count):
+                        stack = o.ptr(values + 0x20 + i * 8)
+                        if not stack:
+                            continue
+                        if stack in seen:
+                            return None
+                        seen.add(stack)
+                        o.typed(stack, 'ConsumableStack')
+                        sheet = o.typed(o.ptr(stack + off['ConsumableStack.SheetData']), 'ConsumableSheetData')
+                        name = o.text(o.ptr(sheet + off['ConsumableSheetData.DisplayName']))
+                        amount = struct.unpack('<q', o.raw(stack + off['ConsumableStack.Count'], 8))[0]
+                        if not _plausible_name(name) or not 0 < amount <= 10**12:
+                            return None
+                        stock[name] = stock.get(name, 0) + amount
+                result[key] = stock
+            if not snapshot.validate():
+                return None
+            root.accepted = True
+            return result
+    except (OSError, ValueError, KeyError, TypeError, struct.error):
+        return None

@@ -1,0 +1,26 @@
+{
+  "source": "user supplied 2026-10-06 full window",
+  "source_window": "tests/fixtures/process_stance/go_facility_bankor_20261006_window.png",
+  "source_window_sha256": "01d6243a8400427f963a693089d0b4cfc28fdae0937c2b243b2477f01cdc393f",
+  "source_frame": "tests/fixtures/process_stance/go_facility_bankor_20261006.png",
+  "source_sha256": "baf047860be1ef91f891cd6bd58887adf18dc9887eeec2922e9769850335b5d5",
+  "client_from_window_px": [
+    2,
+    58,
+    1912,
+    1442
+  ],
+  "source_dimensions": [
+    1912,
+    1442
+  ],
+  "expected_confirm_rect_px": [
+    963,
+    1251,
+    325,
+    95
+  ],
+  "coordinate_source": "green confirm button component from original client pixels; offline expectation only, not runtime fallback",
+  "visible_text": "這附近沒有金屬加工設備。要前往班克爾嗎？",
+  "policy": "user requests confirm this travel popup regardless of destination; no live input"
+}

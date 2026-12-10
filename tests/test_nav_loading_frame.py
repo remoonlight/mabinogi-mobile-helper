@@ -1,5 +1,7 @@
-"""Internal navigation must observe loading without attempting HUD input."""
-import cv2
+import time
+from native_geometry import recorded_geometry
+from synthetic_hud_facts import install_hud
+from mm_assist.memory.readers import ui_stack
 import pytest
 from mm_assist.config import ROOT
 from mm_assist.life_execute import ui_nav, ui_act
@@ -17,30 +19,18 @@ def isolated_navigation():
 
 
 def setup_navigation(monkeypatch, recover_at):
-    loading = cv2.imread(str(ROOT/'tests/fixtures/process_stance/claim_loading.png'))
-    hud = cv2.imread(str(ROOT/'tests/fixtures/process_stance/map_open_stale_point.png'))
+    loading = recorded_geometry(ROOT/'tests/fixtures/process_stance/claim_loading.png')
+    hud = recorded_geometry(ROOT/'tests/fixtures/process_stance/map_open_stale_point.png')
     assert loading is not None and hud is not None
-    loading.setflags(write=False)
-    hud.setflags(write=False)
-    # These tests replay immutable source frames hundreds of times to exercise
-    # the real navigation timeout/cancel loop. Match each source once using the
-    # real locator; fresh/changed production frames never use this test cache.
-    locate_hud = ui_nav._hud_xy
-    locations = {}
-    def static_hud_xy(image, entry_id, *, root=None):
-        if image is None or image.flags.writeable:
-            return locate_hud(image, entry_id, root=root)
-        key = (id(image), entry_id, root)
-        record = locations.get(key)
-        if record is None or record[0] is not image:
-            record = (image, locate_hud(image, entry_id, root=root))
-            locations[key] = record
-        return record[1]
-    monkeypatch.setattr(ui_nav, '_hud_xy', static_hud_xy)
     clock, clicks = [0.0], []
     monkeypatch.setattr(ui_nav.time, 'monotonic', lambda: clock[0])
-    monkeypatch.setattr(ui_nav, 'resolve_navigation', lambda _: UiWhere(
-        'system_menu' if clicks else 'main_hud', 0, 0, 0, 'fixture'))
+    install_hud(monkeypatch,lambda:clock[0]>=recover_at)
+    reader=ui_stack.shared_ui_stack_reader()
+    def resolve(image,**kwargs):
+        native=reader.read_hud_ui(image.shape[1],image.shape[0]) if not clicks else None
+        return UiWhere('system_menu' if clicks else 'main_hud',0,0,0,'direct+mem',
+            mmml_view=native,stack_names=('HudUIStepState',),stack_ready=True,stack_sampled_ts=time.time())
+    monkeypatch.setattr(ui_nav, 'resolve_navigation', resolve)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **k: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda: False)
     monkeypatch.setattr('mm_assist.tool_repair.op_cancelled', lambda: False)
@@ -77,12 +67,11 @@ def test_loading_navigation_cancel_stops_read_only_wait(monkeypatch):
 
 @pytest.mark.parametrize('recover_at', [4.0, 100.0])
 def test_prepare_to_live_resolver_waits_for_hud_controls(monkeypatch, recover_at):
-    # prepare_to supplies its own live resolver to ensure_node. That production
-    # path must retain the same read-only loading wait as direct navigation.
+
+
     clock, clicks, grab, sleep, click = setup_navigation(monkeypatch, recover_at)
-    cinematic = cv2.imread(str(ROOT/'tests/fixtures/process_stance/mushroom_region_cinematic.png'))
+    cinematic = recorded_geometry(ROOT/'tests/fixtures/process_stance/mushroom_region_cinematic.png')
     assert cinematic is not None
-    cinematic.setflags(write=False)
     monkeypatch.setattr(ui_act, 'resolve_navigation', ui_nav.resolve_navigation, raising=False)
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation', ui_nav.resolve_navigation)
     monkeypatch.setattr(ui_act, 'promote_true_hud', lambda where: where)

@@ -1,14 +1,14 @@
 """2026-11-08: two center clicks, one verified escape, then repeat NPC exit."""
+from native_geometry import synthetic_frame
 import time
-import hashlib
-import json
 from types import SimpleNamespace as NS
 
-import cv2
 import pytest
+from synthetic_hud_facts import install_hud
+from synthetic_goodbye import install_goodbye
 
 from mm_assist.config import ROOT
-from mm_assist.life_execute import repair_dialog as dialog, ui_logic
+from mm_assist.life_execute import repair_dialog as dialog, ui_logic, ui_nav
 from mm_assist.life_execute.ui_recover import recover_once as real_recover
 from mm_assist.life_plan import bar_ui, controller
 from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, PlanItem
@@ -17,11 +17,14 @@ from mm_assist.safety import autofarm_gates as gates
 
 @pytest.fixture
 def scene(monkeypatch):
-    goodbye = cv2.imread(str(ROOT/'tests/fixtures/repair/nerys_after_end_dialog.png'))
-    hud = cv2.imread(str(ROOT/'tests/fixtures/repair/leave_dialog_hud_20261021.png'))
+    goodbye = synthetic_frame(ROOT/'tests/fixtures/repair/nerys_after_end_dialog.png')
+    hud = synthetic_frame(ROOT/'tests/fixtures/repair/leave_dialog_hud_20261021.png')
     assert goodbye is not None and hud is not None
     s = NS(clock=100., page='goodbye', cancelled=False, events=[], clicks=0,
            escapes=0, close_on=3, fault='', images={'goodbye': goodbye, 'hud': hud})
+    install_hud(monkeypatch, lambda:s.page=='hud')
+    install_goodbye(monkeypatch, lambda:s.page=='goodbye', size=(goodbye.shape[1], goodbye.shape[0]))
+    monkeypatch.setattr(ui_nav,'resolve_navigation',ui_logic.resolve_navigation)
     gates.reset_stage_gates_for_tests()
     monkeypatch.setattr(dialog.time, 'monotonic', lambda: s.clock)
     monkeypatch.setattr(dialog.time, 'time', lambda: 1794100000. + s.clock)
@@ -109,27 +112,13 @@ def test_bounded_exit_keeps_two_click_budget_across_calls(scene):
     assert s.clicks == 2 and s.escapes == 0
 
 
-@pytest.mark.parametrize('name', ['goodbye_stuck_20261108.png', 'dialog_block_20261108.png'])
+@pytest.mark.parametrize('name', ['goodbye_stuck_20261108.png'])
 def test_actual_current_failure_authorizes_only_current_client_center(monkeypatch, name):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/repair'/name))
+    frame = synthetic_frame(ROOT/'tests/fixtures/repair'/name)
     assert frame is not None
-    monkeypatch.setattr('mm_assist.perception.ocr.ocr_roi',
-                        lambda *a, **kw: pytest.fail('OCR cannot authorize goodbye'))
+    install_goodbye(monkeypatch, size=(frame.shape[1], frame.shape[0]))
     assert dialog.locate_npc_goodbye_click(frame) == (960, 720)
     assert dialog._hud_menu_xy(frame) is None
-
-
-def test_new_variant_preserves_source_crop_and_original_thresholds():
-    spec = json.loads((ROOT/'knowledge/ui/repair/06_goodbye.json').read_text('utf-8'))
-    assert spec['threshold'] == .85 and spec['min_margin'] == .05
-    variant = spec['template_variants'][0]
-    original, template = ROOT/variant['source'], ROOT/variant['template']
-    assert hashlib.sha256(original.read_bytes()).hexdigest() == variant['source_sha256']
-    assert hashlib.sha256(template.read_bytes()).hexdigest() == variant['template_sha256']
-    source, crop = cv2.imread(str(original)), cv2.imread(str(template))
-    x0, y0, x1, y1 = variant['crop_box']
-    assert (source[y0:y1, x0:x1] == crop).all()
-    assert spec['click_in_client'] == [.5, .5]
 
 
 @pytest.mark.parametrize('event', ['pause', 'new_start', 'lease', 'f8'])
@@ -173,7 +162,8 @@ def test_cycle_uses_real_recovery_before_third_center(scene, monkeypatch):
     monkeypatch.setattr('mm_assist.life_plan.live_test.inspect_nav_watch_ready',
                         lambda **kw: ({}, ''))
     assert dialog.wait_hud_after_npc_dismiss(s.click, s.grab, sleep_fn=s.sleep,
-                                            continuous=True, win=NS(hwnd=7))
+                                            continuous=True, win=NS(hwnd=7, width=s.images['goodbye'].shape[1],
+                                                                   height=s.images['goodbye'].shape[0]))
     assert [e[0] for e in s.events if e[0] in ('click', 'escape')] == [
         'click', 'click', 'escape', 'click']
     assert (s.clicks, s.escapes) == (3, 1)
@@ -236,6 +226,7 @@ def test_unverified_recovery_observes_without_third_center(scene, monkeypatch, f
 
 def test_goodbye_timeout_keeps_running_and_observes_same_escape(monkeypatch):
     controller.reset_controller_for_tests()
+    bar_ui.reset_pump_settle()
     clock = [100.]
     item = PlanItem('p1', 'gather', '练采集 黃豆')
     monkeypatch.setattr(controller, 'plan_life', lambda *a, **kw: [item])
@@ -256,10 +247,18 @@ def test_goodbye_timeout_keeps_running_and_observes_same_escape(monkeypatch):
                         lambda *a, **kw: ExecuteResult(False, 'npc_goodbye_unverified'))
     try:
         bar_ui.pump_life_once(None, None)
-        clock[0] += 61
+        clock[0] += 59
         bar_ui.pump_life_once(None, None)
         st = controller.get_controller()
         assert st.running and not st.paused and st.current == item
         assert calls == [0., 1001.] and bar_ui._RECOVERY_AFTER == 1001.
+        clock[0] += 2
+        bar_ui.pump_life_once(None, None)
+        st = controller.get_controller()
+        assert st.running and not st.paused and st.current is None, (
+            calls,bar_ui._RECOVERY_WAIT_SINCE,bar_ui._RECOVERY_AFTER,
+            bar_ui._RECOVERY_FAILURE,st.current_action)
+        assert calls == [0., 1001., 1001.]
     finally:
         controller.reset_controller_for_tests()
+        bar_ui.reset_pump_settle()

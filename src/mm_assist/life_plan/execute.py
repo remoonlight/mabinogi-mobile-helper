@@ -8,7 +8,7 @@ from mm_assist.life_execute.fill_bottle import WELL_DETAIL, execute_fill_bottle
 from mm_assist.life_execute.herb_mushroom import HERB_DETAIL, execute_herb_mushroom
 from mm_assist.life_execute.medicine_process import execute_facility_claim, execute_facility_feed
 from mm_assist.life_execute.ui_act import pump_aborted, wrap_progress
-from mm_assist.life_plan.types import ExecuteResult, PlanItem
+from mm_assist.life_plan.types import ExecuteResult, PlanItem, FACILITY_ORDER
 
 NOT_READY = "not_ready"
 NOT_READY_MSG = "采集/投领执行器未就绪（不点游戏）"
@@ -21,6 +21,7 @@ def try_execute(
     win: Any = None,
     items: dict[str, int] | None = None,
     facility_slot_caps: dict | None = None,
+    planning_snapshot=None,
     **kwargs: Any,
 ) -> ExecuteResult:
     if item is None:
@@ -50,8 +51,6 @@ def try_execute(
 
         mat = str(item.recipe or "").strip()
         from mm_assist.life_execute.insect_obtain import INSECT_MATS, execute_insect_obtain
-        if mat in INSECT_MATS:
-            return execute_insect_obtain(cfg, win, mat=mat, items=items, **kwargs)
         skill = str(item.skill or "").strip()
         name = str(item.detail or "").strip()
         if not mat:
@@ -65,6 +64,46 @@ def try_execute(
                 skill = sk
             if not name or name == mat:
                 name = det
+        out = SKILL_BAG_ITEM.get(name) or mat or name
+        if out == '魔力藥草':
+            skill, name = '採集藥草', out
+        if item.gather_mode != 'skill' or out == '魔力藥草':
+            kwargs['native_only'] = True
+        if item.gather_mode != 'skill' and not kwargs.get('observe_only'):
+            from mm_assist.life_plan.snapshot import refresh_items, ItemsReadBusy
+            try:
+                if kwargs.get('read_items'):
+                    stock = kwargs['read_items']()
+                elif win is not None and kwargs.get('do_click') is None:
+                    stock = refresh_items()
+                else:
+                    stock = items if items is not None else refresh_items()
+            except ItemsReadBusy:
+                return ExecuteResult(False, 'stock_read_wait', '等待读取物品栏库存')
+            except Exception:
+                return ExecuteResult(False, 'stock_read_wait', '物品栏库存未读就绪')
+            if (not isinstance(stock, dict) or any(type(v) is not int or v < 0 for v in stock.values())):
+                return ExecuteResult(False, 'stock_read_wait', '物品栏库存未知，不选择采集入口')
+            items = stock
+            if item.gather_mode == 'process_mat' and planning_snapshot is not None and planning_snapshot.ok:
+                from dataclasses import replace
+                from mm_assist.life_plan.planner import _virtual_have, necessary_desired
+                from mm_assist.life_plan.recipes import display_need_totals
+                current = _virtual_have(replace(planning_snapshot, items=stock, storage_items=None))
+                needs = display_need_totals(current, necessary_desired(current))
+                want = next((want for name, _, want in needs if name == out), 0)
+                if current.get(out, 0) >= want:
+                    return ExecuteResult(True, 'material_satisfied',
+                        f'{out}当前{stock.get(out, 0)}，必要用量{want}；已足量，本条未发出采集')
+            if name == WELL_DETAIL and stock.get('空瓶', 0) < 1:
+                return execute_fill_bottle(cfg, win, items=stock, **kwargs)
+            if stock.get(out, 0) > 0 and out != '魔力藥草':
+                from mm_assist.life_execute.inventory_gather import execute_inventory_gather
+                return execute_inventory_gather(cfg, win, mat=out, items=items, **kwargs)
+            from mm_assist.life_execute.menu_gather import execute_menu_gather
+            return execute_menu_gather(cfg, win, mat=out, skill=skill, detail=name, items=items, **kwargs)
+        if mat in INSECT_MATS:
+            return execute_insect_obtain(cfg, win, mat=mat, items=items, **kwargs)
         if name == WELL_DETAIL:
             return execute_fill_bottle(cfg, win, items=items, **kwargs)
         if name == HERB_DETAIL:
@@ -72,7 +111,6 @@ def try_execute(
         if mat in OBTAIN_MATS:
             return execute_obtain_gather(cfg, win, mat=mat, items=items, **kwargs)
         sid = skill_id_for(skill)
-        out = SKILL_BAG_ITEM.get(name) or mat or name
         if sid and name and out:
             return execute_skill_nearby(
                 cfg,
@@ -83,7 +121,7 @@ def try_execute(
                 items=items,
                 **kwargs,
             )
-    if item.kind == "claim" and item.facility in {"metal", "wood", "cloth", "medicine"}:
+    if item.kind == "claim" and item.facility in FACILITY_ORDER:
         return execute_facility_claim(
             cfg,
             win,
@@ -91,7 +129,7 @@ def try_execute(
             items=items,
             **kwargs,
         )
-    if item.kind == "feed" and item.facility in {"metal", "wood", "cloth", "medicine"}:
+    if item.kind == "feed" and item.facility in FACILITY_ORDER:
         return execute_facility_feed(
             cfg,
             win,

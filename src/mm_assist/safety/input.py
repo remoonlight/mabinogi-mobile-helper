@@ -14,10 +14,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Sequence
 
-from mm_assist.safety.click_policy import (
-    HitBox,
-)
-from mm_assist.config import AppConfig
 from mm_assist.platform.window import WindowInfo, focus_window, is_foreground
 
 log = logging.getLogger(__name__)
@@ -53,7 +49,6 @@ class _PointerTrace:
     def sample(self, phase, sx, sy):
         if not self.enabled:
             return
-        # A failed diagnostic read cannot suppress button release or authorize input.
         try:
             import win32gui
             px, py = win32gui.GetCursorPos()
@@ -421,7 +416,6 @@ INPUT_METHODS = frozenset(
         "sendmsg",
     }
 )
-TEST_CLICK_METHODS = frozenset({"sendinput", "si", "unity_hook", "hook"})
 
 
 def normalize_input_method(method: str | None, *, default: str = "sendinput") -> str:
@@ -465,7 +459,7 @@ def _guard_before_input(
     if cancel_requested():
         raise AbortRequested("user abort")
     from mm_assist.life_plan.game_stop import game_stop_interrupted, network_wait_seconds, network_input_unchanged
-    if game_stop_interrupted(force=True):
+    if game_stop_interrupted(force=True, allow_native_wait=True):
         raise AbortRequested("game_stop_paused")
     if network_wait_seconds() > 0 and not network_input_unchanged(client_xy):
         raise RuntimeError('click_ui_not_ready: 网络等待后页面或目标已变化，须重新认页定位')
@@ -518,8 +512,9 @@ def _guard_before_input(
                   stack.sampled_ts, ",".join(stack.names))
         if not stack.ready:
             raise RuntimeError("click_ui_not_ready: 当前界面栈未就绪")
-        from mm_assist.life_plan.game_stop import network_located_result_stack_current
-        if not network_located_result_stack_current(stack.names,client_xy,win.hwnd):
+        from mm_assist.life_plan.game_stop import network_located_result_stack_current, network_retry_input_stack_current, network_native_target_stack_current
+        if (not network_native_target_stack_current(stack,client_xy,win)
+                or not network_located_result_stack_current(stack.names,client_xy,win.hwnd)):
             raise RuntimeError('click_ui_not_ready: 网络等待后页面或目标已变化，须重新认页定位')
         blocked = input_blocking_layers(stack.names)
         permit = _FACILITY_CONFIRM_POINT.get()
@@ -530,10 +525,19 @@ def _guard_before_input(
             and 0 <= time.time() - permit[2] <= 2.0
             and 0 <= time.time() - stack.sampled_ts <= 2.0
             and facility_travel_popup_has_only_own_shield(stack.names))
-        if blocked and not own_popup:
+        own_retry = k == ACTION_CLICK and network_retry_input_stack_current(
+            stack.names, client_xy, win.hwnd, stack.sampled_ts)
+        if blocked and not (own_popup or own_retry):
             raise RuntimeError("click_ui_blocked: " + ",".join(blocked))
-        if permit is not None and not own_popup:
+        if permit is not None and not (own_popup or own_retry):
             raise RuntimeError("click_ui_blocked: 前往确认画面或落点已改变")
+
+
+def _note_life_input_dispatched():
+    module = sys.modules.get('mm_assist.life_plan.game_stop')
+    callback = getattr(module, 'note_input_dispatched', None)
+    if callback is not None:
+        callback()
 
 
 if sys.platform == "win32":
@@ -582,6 +586,8 @@ if sys.platform == "win32":
         extra = ctypes.c_ulong(0)
         mi = MOUSEINPUT(abs_x, abs_y, 0, flags, 0, ctypes.pointer(extra))
         inp = INPUT(INPUT_MOUSE, mi)
+        if flags & (MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_WHEEL):
+            _note_life_input_dispatched()
         sent = ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
         if sent != 1:
             raise RuntimeError(f"SendInput rejected flags={flags:#x}")
@@ -592,23 +598,23 @@ if sys.platform == "win32":
     def _makelparam(cx: int, cy: int) -> int:
         return (int(cy) << 16) | (int(cx) & 0xFFFF)
 
-    def _post_click(hwnd: int, cx: int, cy: int, hold_s: float = 0.02) -> None:
+    def _message_click(hwnd: int, cx: int, cy: int, hold_s: float, message: str) -> None:
         user32 = ctypes.windll.user32
         lp = _makelparam(cx, cy)
-        user32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lp)
+        getattr(user32,message)(hwnd, WM_MOUSEMOVE, 0, lp)
         time.sleep(0.01)
-        user32.PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp)
+        _note_life_input_dispatched()
+        getattr(user32,message)(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp)
         time.sleep(max(hold_s, 0.001))
-        user32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lp)
+        getattr(user32,message)(hwnd, WM_LBUTTONUP, 0, lp)
+
+
+    def _post_click(hwnd: int, cx: int, cy: int, hold_s: float = 0.02) -> None:
+        _message_click(hwnd,cx,cy,hold_s,'PostMessageW')
+
 
     def _sendmsg_click(hwnd: int, cx: int, cy: int, hold_s: float = 0.02) -> None:
-        user32 = ctypes.windll.user32
-        lp = _makelparam(cx, cy)
-        user32.SendMessageW(hwnd, WM_MOUSEMOVE, 0, lp)
-        time.sleep(0.01)
-        user32.SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp)
-        time.sleep(max(hold_s, 0.001))
-        user32.SendMessageW(hwnd, WM_LBUTTONUP, 0, lp)
+        _message_click(hwnd,cx,cy,hold_s,'SendMessageW')
 else:  # pragma: no cover
 
     def _send_mouse(flags: int, x: int = 0, y: int = 0) -> None:
@@ -696,6 +702,7 @@ def click_client(
         if m in ("unity_hook", "hook"):
             from mm_assist.unity_input_hook import click_client_unity_hook
 
+            _note_life_input_dispatched()
             click_client_unity_hook(win, cx, cy, hold_s=hold)
             return True
         if m in ("postmessage", "post", "background"):
@@ -979,22 +986,6 @@ def install_mouse_safety() -> None:
             pass
 
 
-def click_hitbox(
-    cfg: AppConfig,
-    win: WindowInfo,
-    hitbox: HitBox | Sequence[float],
-    *,
-    method: str = "sendinput",
-    refocus: bool = False,
-    use_center: bool = False,
-) -> tuple[float, float]:
-    del cfg, win, hitbox, method, refocus, use_center
-    from mm_assist.safety.readonly import deny_input
-
-    deny_input("click_hitbox")
-    return 0.0, 0.0
-
-
 def press_vk(vk: int, *, hwnd: int | None = None, win: WindowInfo | None = None) -> None:
     """SendInput 虚拟键（需前台焦点场景；如 Escape=0x1B）。"""
     from mm_assist.safety.readonly import deny_input
@@ -1079,6 +1070,7 @@ def _send_key(vk: int) -> None:
         INPUT_KEYBOARD, INPUT._U(KEYBDINPUT(vk, 0, KEYEVENTF_KEYUP, 0, ctypes.pointer(extra)))
     )
     user32 = ctypes.windll.user32
+    _note_life_input_dispatched()
     if user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(INPUT)) != 1:
         raise RuntimeError('click_key_failed: key down was not dispatched')
     try:
@@ -1106,11 +1098,6 @@ def drag_client(
     end_hold_s: float = 0.0,
     transition_id: str | None = None,
 ) -> bool:
-    """客户区拖动：按下 → 插值到终点 → 原地按住 end_hold_s → 松开。
-
-    返回 True=已拖；False=让行未拖（日志带 yield_focus）。调用方可忽略。
-    任意路径结束必 release_mouse_buttons。见 knowledge/ui/input_methods.md。
-    """
     from mm_assist.safety.readonly import deny_input
 
     deny_input("drag_client")
@@ -1157,57 +1144,37 @@ def drag_client(
         if m in ("unity_hook", "hook"):
             from mm_assist.unity_input_hook import drag_client_unity_hook
 
+            _note_life_input_dispatched()
             drag_client_unity_hook(
                 win, x0, y0, x1, y1, steps=n, duration_s=float(duration_s),
                 **({'end_hold_s': hold} if hold else {})
             )
             return True
 
-        if m in ("postmessage", "post", "background"):
+        if m in ("postmessage", "post", "background", "sendmessage", "sendmsg"):
             user32 = ctypes.windll.user32
+            message = "PostMessageW" if m in ("postmessage", "post", "background") else "SendMessageW"
             lp0 = _makelparam(x0, y0)
-            user32.PostMessageW(win.hwnd, WM_MOUSEMOVE, 0, lp0)
+            getattr(user32,message)(win.hwnd, WM_MOUSEMOVE, 0, lp0)
             time.sleep(0.02)
             cx, cy = x0, y0
             try:
-                user32.PostMessageW(win.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp0)
+                _note_life_input_dispatched()
+                getattr(user32,message)(win.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp0)
                 for i in range(1, n + 1):
                     check_drag()
                     t = i / n
                     cx = int(x0 + (x1 - x0) * t)
                     cy = int(y0 + (y1 - y0) * t)
-                    user32.PostMessageW(
+                    getattr(user32,message)(
                         win.hwnd, WM_MOUSEMOVE, MK_LBUTTON, _makelparam(cx, cy)
                     )
                     time.sleep(pause)
                 hold_endpoint()
             finally:
-                user32.PostMessageW(win.hwnd, WM_LBUTTONUP, 0, _makelparam(cx, cy))
+                getattr(user32,message)(win.hwnd, WM_LBUTTONUP, 0, _makelparam(cx, cy))
             return True
 
-        if m in ("sendmessage", "sendmsg"):
-            user32 = ctypes.windll.user32
-            lp0 = _makelparam(x0, y0)
-            user32.SendMessageW(win.hwnd, WM_MOUSEMOVE, 0, lp0)
-            time.sleep(0.02)
-            cx, cy = x0, y0
-            try:
-                user32.SendMessageW(win.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp0)
-                for i in range(1, n + 1):
-                    check_drag()
-                    t = i / n
-                    cx = int(x0 + (x1 - x0) * t)
-                    cy = int(y0 + (y1 - y0) * t)
-                    user32.SendMessageW(
-                        win.hwnd, WM_MOUSEMOVE, MK_LBUTTON, _makelparam(cx, cy)
-                    )
-                    time.sleep(pause)
-                hold_endpoint()
-            finally:
-                user32.SendMessageW(win.hwnd, WM_LBUTTONUP, 0, _makelparam(cx, cy))
-            return True
-
-        # sendinput / si
         install_mouse_safety()
         try:
             focus_deadline = _focus_for_dispatch(win)
@@ -1221,7 +1188,6 @@ def drag_client(
                 raise RuntimeError('click_focus_lost: game lost focus after preparation')
             current = _refresh_same_client_size(win)
             pointer_window = current
-            # Freeze one path for HUD checks, dispatch and diagnostic replay.
             points = tuple(_linear_client_screen_points(current.left, current.top, x0, y0, x1, y1, n))
             hud_suspend_for_input(points=points)
             sx0, sy0 = points[0]
@@ -1243,7 +1209,6 @@ def drag_client(
                 check_input_deadline(input_deadline)
                 _check_focus_deadline(focus_deadline)
                 _send_mouse(MOUSEEVENTF_LEFTDOWN)
-                # 列表/ScrollRect：按下后稍停再移，否则游戏常吃不到拖
                 _wait_input(after_down, check_drag)
                 for sx, sy in points[1:]:
                     check_drag()

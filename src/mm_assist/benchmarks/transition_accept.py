@@ -10,7 +10,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Callable
+from typing import Any, Callable
 
 ProgressFn = Callable[[str], None]
 
@@ -29,7 +29,7 @@ ALLOWED_SKILLS = frozenset(
     {"woodcut", "mine", "herb", "shear", "harvest", "hoe", "insect", "fish", "daily"}
 )
 
-# 状态栏 / on_progress 只用人话步骤名，不暴露 edge_id / locator / fail_tags。
+
 EDGE_STEP_ZH: dict[str, str] = {
     "main_hud_menu_system_menu": "打开菜单",
     "system_menu_role_profile": "打开角色",
@@ -103,7 +103,7 @@ def format_progress_fail_stop(edge_id: str, fail_tags: list[str] | None = None) 
         return "已停止：点击没有生效"
     return f"已停止：{zh_step_label(edge_id)}没有完成"
 
-# 界面动画/切页：宁慢勿抢（实机反馈切太快会导致 locator_reject）
+
 _SETTLE_S = 8.0
 _ARRIVE_S = 8.0
 _POST_CLICK_S = 0.85
@@ -152,6 +152,7 @@ def apply_inspect_arrival(
     key_before: tuple[str, str] | None,
     assess: dict[str, Any] | None = None,
     root: Path | None = None,
+    frame=None,
 ) -> dict[str, Any]:
     """到达主判：graph_node == edge['to']，且 ui_param_key 相对点击前有变化。"""
     from mm_assist.life_execute.ui_logic import ui_param_key
@@ -180,6 +181,8 @@ def apply_inspect_arrival(
     after = ui_param_key(root=root)
     if key_before is not None and after == key_before:
         return _fail("transition:no_change")
+    if not confirm_node_from_frame(frame, str(want_to), root=root):
+        return _fail("transition:native_page_pending")
     out["pair_ok"] = True
     out["fail_tags"] = []
     return out
@@ -229,55 +232,15 @@ def resolve_skill(skill: str | None, manifest: dict[str, Any]) -> str:
     return s
 
 
-def resolve_locator(
-    edge_id: str,
-    *,
-    skill: str,
-    manifest: dict[str, Any],
-    root: Path | None = None,
-) -> dict[str, Any]:
-    spec = (manifest.get("edges") or {}).get(edge_id)
+def resolve_locator(edge_id, *, skill, manifest, root=None):
+    spec = (manifest.get('edges') or {}).get(edge_id)
     if not isinstance(spec, dict):
-        raise TransitionAcceptError(f"manifest 无 edge={edge_id}")
-    loc = spec.get("locator") if isinstance(spec.get("locator"), dict) else {}
-    kind = str(loc.get("kind") or "").strip()
-    base = root or ROOT
-    required = [
-        str(x).replace("{skill}", skill).replace("\\", "/")
-        for x in (spec.get("required_templates") or [])
-    ]
-    if kind == "hud_entry":
-        return {
-            "kind": kind,
-            "entry_id": str(loc.get("entry_id") or "").strip(),
-            "template": None,
-            "threshold": None,
-            "required_templates": required,
-            "resolved": bool(str(loc.get("entry_id") or "").strip()),
-        }
-    tmpl = str(loc.get("template") or "").replace("{skill}", skill).replace("\\", "/")
-    path = Path(tmpl)
-    if not path.is_absolute():
-        path = base / tmpl
-    if kind == "skill_cell" and tmpl.endswith("skill_cell.png"):
-        raise TransitionAcceptError("禁止泛用 skill_cell.png 盲点")
-    if kind not in {"template", "skill_cell"}:
-        raise TransitionAcceptError(f"edge {edge_id} 未知 locator.kind={kind!r}")
-    fb = loc.get("fallback_client_px")
-    fallback_client_px = fb if isinstance(fb, dict) else None
-    return {
-        "kind": kind,
-        "entry_id": None,
-        "template": tmpl,
-        "template_path": str(path),
-        "template_exists": path.is_file(),
-        "threshold": float(loc.get("threshold") or 0.78),
-        "required_templates": required,
-        "skill": skill if kind == "skill_cell" else None,
-        "resolved": path.is_file(),
-        "roi": loc.get("roi"),
-        "fallback_client_px": fallback_client_px,
-    }
+        raise TransitionAcceptError(f'manifest 无 edge={edge_id}')
+    loc = spec.get('locator') if isinstance(spec.get('locator'), dict) else {}
+    kind = str(loc.get('kind') or '').strip()
+    if kind not in {'hud_entry', 'template', 'skill_cell', 'native_edge'}:
+        raise TransitionAcceptError(f'edge {edge_id} 未知 locator.kind={kind!r}')
+    return {'edge_id':edge_id, 'skill_id':skill, 'kind':'native_edge', 'resolved':True}
 
 
 def plan_suite(
@@ -332,30 +295,13 @@ def format_dry_run(plan: dict[str, Any]) -> str:
     ]
     for i, step in enumerate(plan.get("steps") or [], 1):
         loc = step.get("locator") if isinstance(step.get("locator"), dict) else {}
-        target = loc.get("entry_id") or loc.get("template")
+        target = loc.get("edge_id")
         lines.append(
             f"{i:02d} {step['edge_id']}  {step['from']}->{step['to']}  "
             f"click={step.get('label')}  locator={loc.get('kind')}:{target}  "
             f"resolved={loc.get('resolved')}"
         )
     return "\n".join(lines) + "\n"
-
-
-def _alias_locator(loc: dict[str, Any]) -> dict[str, Any]:
-    out = dict(loc)
-    if "detector" in out and "detector" not in out:
-        out["detector"] = out["detector"]
-    elif "detector" in out and "detector" not in out:
-        out["detector"] = out["detector"]
-    if "maturity" in out and "maturity" not in out:
-        out["maturity"] = out["maturity"]
-    elif "maturity" in out and "maturity" not in out:
-        out["maturity"] = out["maturity"]
-    if "min_margin" in out and "min_margin" not in out:
-        out["min_margin"] = out["min_margin"]
-    elif "min_margin" in out and "min_margin" not in out:
-        out["min_margin"] = out["min_margin"]
-    return out
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -392,96 +338,6 @@ def _job_from_probe(
     }
 
 
-def match_node_signals(probe: dict[str, Any], signals: dict[str, Any]) -> list[str]:
-    misses: list[str] = []
-    for key, want in (signals or {}).items():
-        got = probe.get(key)
-        if got is None or bool(got) is not bool(want):
-            misses.append(f"{key}:want={want!r} got={got!r}")
-    return misses
-
-
-def signals_match(probe: dict[str, Any], signals: dict[str, Any]) -> bool:
-    return not match_node_signals(probe, signals)
-
-
-def apply_visual_menu_open(
-    probe: dict[str, Any],
-    want: dict[str, Any],
-    template_hits: dict[str, bool],
-) -> dict[str, Any]:
-    """策略 B：模板命中不定四参，只原样返回探测值。"""
-    _ = want
-    _ = template_hits
-    return dict(probe)
-
-
-# 证明「已经在该节点」的可见模板（内存位滞后时用）
-_NODE_PRESENCE_TEMPLATES: dict[str, tuple[str, ...]] = {
-    "system_menu": ("knowledge/templates/menu/icon_close_x.png",),
-    "inventory": ("knowledge/templates/inventory/close.png",),
-    "profile": ("knowledge/templates/profile/close.png",),
-    "life_grid": ("knowledge/templates/life_grid/close.png",),
-    "gather_detail": ("knowledge/templates/gather_detail/close.png",),
-}
-_PRESENCE_ROI: dict[str, tuple[float, float, float, float]] = {
-    "system_menu": (0.88, 0.0, 0.12, 0.14),
-    "profile": (0.88, 0.0, 0.12, 0.14),
-    "inventory": (0.88, 0.0, 0.12, 0.14),
-    "life_grid": (0.88, 0.0, 0.12, 0.14),
-    "gather_detail": (0.88, 0.0, 0.12, 0.14),
-}
-_PROFILE_TAB_ROI = (0.0, 0.3, 0.12, 0.12)
-_LIFE_GRID_CELLS_ROI = (0.08, 0.15, 0.85, 0.75)
-_GATHER_DETAIL_ACTION_ROI = (0.0, 0.38, 1.0, 0.60)
-_GATHER_DETAIL_MARKER_TEMPLATES = (
-    "knowledge/templates/gather_detail/find_nearby.png",
-)
-_PROFILE_SHELL_VISUAL_ORDER = ("gather_detail", "profile", "life_grid")
-
-
-def _gather_detail_markers_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """详情页独有：须见「尋找附近位置」。不用 help（概览页会 fuzzy 误命中）。"""
-    if frame is None or getattr(frame, "size", 0) == 0:
-        return False
-    rel = _GATHER_DETAIL_MARKER_TEMPLATES[0]
-    if template_hit(
-        frame,
-        rel,
-        root=root,
-        roi=_GATHER_DETAIL_ACTION_ROI,
-        threshold=0.72,
-    ):
-        return True
-    try:
-        from mm_assist.perception.item_sense import locate_find_nearby
-
-        return bool(locate_find_nearby(frame, root=root).get("ok"))
-    except Exception:
-        return False
-
-
-def _skill_overview_panel_visible(
-    frame: Any,
-    *,
-    skill: str | None = None,
-    root: Path | None = None,
-) -> bool:
-    """点技能格后、未点详情物：右侧 tiers 列表已出（非纯九门格）。"""
-    if frame is None or _gather_detail_markers_visible(frame, root=root):
-        return False
-    sid = str(skill or "").strip()
-    if not sid:
-        return False
-    from mm_assist.perception.item_sense import items_for_skill, locate_skill_item
-
-    catalog = items_for_skill(sid, root=root)
-    for name in catalog[:5]:
-        if locate_skill_item(frame, skill_id=sid, name=name, root=root).get("ok"):
-            return True
-    return False
-
-
 def default_gather_item_for_skill(skill: str, *, root: Path | None = None) -> str:
     from mm_assist.perception.item_sense import default_gather_item_name
 
@@ -495,12 +351,13 @@ def _click_gather_item_entry(
     item_name: str | None = None,
     root: Path | None = None,
     screen_origin: tuple[int, int] = (0, 0),
+    memory_view=None,
 ) -> dict[str, Any]:
     """生活技能概览 → 点指定详情物进入详情页（只读定位坐标）。"""
     from mm_assist.perception.item_sense import locate_skill_item
 
     item = str(item_name or "").strip() or default_gather_item_for_skill(skill, root=root)
-    out = locate_skill_item(frame, skill_id=skill, name=item, root=root)
+    out = locate_skill_item(frame, skill_id=skill, name=item, root=root, memory_view=memory_view)
     if not out.get("ok"):
         return {
             "accepted": False,
@@ -524,59 +381,33 @@ def _click_gather_item_entry(
     }
 
 
-def _ensure_gather_detail_page(
-    win: Any,
-    *,
-    skill: str,
-    item_name: str | None = None,
-    method: str,
-    origin: tuple[int, int],
-    root: Path | None,
-    run_one_click: Any,
-    grab_client: Any,
-    stop_event: Any | None = None,
-    deadline_s: float | None = None,
-) -> bool:
-    """生活技能概览 → 点 tiers 详情物，直到「尋找附近」可见。"""
-    sk = str(skill or "woodcut").strip()
-    target_item = str(item_name or "").strip() or None
-    deadline = time.time() + float(deadline_s or _ARRIVE_S)
-    item_tried = False
-    while time.time() < deadline:
-        if _aborted(stop_event):
-            return False
-        frame_mid = grab_client(win)
-        if _gather_detail_markers_visible(frame_mid, root=root):
-            return True
-        if not item_tried and _skill_overview_panel_visible(
-            frame_mid, skill=sk, root=root
-        ):
-            item_loc = _click_gather_item_entry(
-                frame_mid,
-                skill=sk,
-                item_name=target_item,
-                root=root,
-                screen_origin=origin,
-            )
-            item_tried = True
-            if item_loc.get("accepted") and isinstance(item_loc.get("click"), dict):
-                ic = item_loc["click"].get("client") or [0, 0]
-                clicked = run_one_click(
-                    win,
-                    int(ic[0]),
-                    int(ic[1]),
-                    method=method,
-                    need_ui="life_grid",
-                    stage="ensure_gather_detail:item",
-                    fail_count=0,
-                )
-                if not clicked.get("ok"):
-                    return False
+def _ensure_gather_detail_page(win, *, skill, item_name=None, method, origin, root,
+                               run_one_click, grab_client, stop_event=None, deadline_s=None):
+    from mm_assist.life_execute.ui_logic import graph_node
+    sk=str(skill or 'woodcut').strip()
+    item=str(item_name or '').strip() or default_gather_item_for_skill(sk,root=root)
+    deadline=time.time()+(_ARRIVE_S if deadline_s is None else float(deadline_s))
+    item_tried=False
+    while time.time()<deadline:
+        if _aborted(stop_event):return False
+        frame=grab_client(win);where=_native_observation(frame)
+        native=getattr(where,'mmml_view',None) or {}
+        node=graph_node(where.node) if where else ''
+        if (node=='gather_detail' and native.get('profile')=='skill_detail'
+                and native.get('skill_id')==sk and native.get('item_name')==item):return True
+        if not item_tried and node=='gather_skill' and native.get('skill_id')==sk:
+            located=_click_gather_item_entry(frame,skill=sk,item_name=item,root=root,
+                screen_origin=origin,memory_view=native)
+            item_tried=True
+            if located.get('accepted') and isinstance(located.get('click'),dict):
+                x,y=located['click']['client']
+                clicked=run_one_click(win,x,y,method=method,need_ui='life_grid',
+                    stage='ensure_gather_detail:item',fail_count=0)
+                if not clicked.get('ok'):return False
                 time.sleep(_POST_CLICK_S)
                 continue
         time.sleep(_POLL_S)
-    frame_mid = grab_client(win)
-    return _gather_detail_markers_visible(frame_mid, root=root)
+    return False
 
 
 def recover_to_main_hud(
@@ -602,7 +433,10 @@ def recover_to_main_hud(
         probe = probe_from_state_ui(view)
         if confirm_node_from_frame(frame, "main_hud", root=root):
             return True
-        node = resolve_node_id(probe, frame, graph, root=root) or "main_hud"
+        node = resolve_node_id(probe, frame, graph, root=root)
+        if node is None:
+            time.sleep(_POLL_S)
+            continue
         if node == "main_hud":
             return True
         acted = False
@@ -636,163 +470,24 @@ def recover_to_main_hud(
     return confirm_node_from_frame(frame, "main_hud", root=root)
 
 
-def _life_grid_cells_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """生活技能九门大格区域是否可见。"""
-    if frame is None:
-        return False
-    for sid in sorted(ALLOWED_SKILLS):
-        rel = f"knowledge/templates/life_grid/{sid}.png"
-        if template_hit(
-            frame, rel, root=root, roi=_LIFE_GRID_CELLS_ROI, threshold=0.70
-        ):
-            return True
-    return False
+def _native_observation(frame):
+    from mm_assist.life_execute.ui_logic import resolve_navigation
+    if frame is None:return None
+    where=resolve_navigation(frame,native_only=True)
+    stamp=getattr(where,'stack_sampled_ts',0) or 0
+    return where if getattr(where,'stack_ready',False) and -.05<=time.time()-stamp<=1.5 else None
 
 
-def _profile_page_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """人物壳 · 我的資訊 Tab：九门格与详情均不可见。"""
-    if frame is None:
-        return False
-    if _gather_detail_markers_visible(frame, root=root):
-        return False
-    if _life_grid_cells_visible(frame, root=root):
-        return False
-    return template_hit(
-        frame,
-        "knowledge/templates/profile/close.png",
-        root=root,
-        threshold=0.72,
-    )
+def _native_node(frame):
+    from mm_assist.life_execute.ui_logic import graph_node
+    from mm_assist.jobs.transitions import NODE_IDS
+    where=_native_observation(frame)
+    node=graph_node(where.node) if where else None
+    return node if node in NODE_IDS else None
 
 
-def _gather_detail_page_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """技能详情：须见详情页动作控件，单靠右上 close 不够。"""
-    return _gather_detail_markers_visible(frame, root=root)
-
-
-def _life_grid_page_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """生活技能 Tab / 九门格；详情页动作控件可见则否。"""
-    if frame is None:
-        return False
-    if _gather_detail_markers_visible(frame, root=root):
-        return False
-    if _life_grid_cells_visible(frame, root=root):
-        return True
-    life_tab = template_hit(
-        frame,
-        "knowledge/templates/profile/life_tab.png",
-        root=root,
-        roi=_PROFILE_TAB_ROI,
-        threshold=0.72,
-    )
-    if not life_tab:
-        return False
-    return template_hit(
-        frame,
-        "knowledge/templates/profile/close.png",
-        root=root,
-        threshold=0.72,
-    )
-
-
-def confirm_node_from_frame(
-    frame: Any,
-    node_id: str,
-    *,
-    root: Path | None = None,
-) -> bool:
-    """可见模板佐证；避免内存滞后把主界面误判成系统菜单。"""
-    nid = str(node_id or "")
-    if nid == "system_menu":
-        return _system_menu_visible(frame, root=root)
-    if nid == "profile":
-        return _profile_page_visible(frame, root=root)
-    if nid == "life_grid":
-        return _life_grid_page_visible(frame, root=root)
-    if nid == "gather_detail":
-        return _gather_detail_page_visible(frame, root=root)
-    if nid == "gather_skill":
-        from mm_assist.life_execute.ui_logic import detect_gather_skill_id
-        return bool(detect_gather_skill_id(frame, root=root))
-    rels = _NODE_PRESENCE_TEMPLATES.get(nid) or ()
-    if not rels or frame is None:
-        if nid == "main_hud":
-            return not any(
-                confirm_node_from_frame(frame, other, root=root)
-                for other in _NODE_PRESENCE_TEMPLATES
-            )
-        return nid not in _NODE_PRESENCE_TEMPLATES
-    roi = _PRESENCE_ROI.get(nid)
-    return any(template_hit(frame, rel, root=root, roi=roi) for rel in rels)
-
-
-def _hud_menu_entry_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """主界面 ESC 三横条仍在 → 系统菜单未开。"""
-    _ = root
-    if frame is None:
-        return False
-    from mm_assist.platform.match import find_hamburger_bars
-
-    hit = find_hamburger_bars(frame, roi=(0.83, 0.0, 0.14, 0.12))
-    if hit is None:
-        return False
-    width = int(frame.shape[1])
-    return width > 0 and (float(hit.cx) / float(width)) >= 0.83
-
-
-def _esc_grid_icon_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """系统菜单四宫格：角色或背包图标（拒绝主界面左上头像）。"""
-    if frame is None:
-        return False
-    from mm_assist.perception.menu_icons import ROI_ESC_CHAR
-    from mm_assist.platform.match import match_icon_fuzzy, match_template
-
-    candidates = (
-        ("knowledge/templates/menu/icon_character.png", ROI_ESC_CHAR),
-        ("knowledge/templates/menu/icon_inventory.png", (0.68, 0.08, 0.28, 0.36)),
-    )
-    for rel, roi in candidates:
-        path = (root or ROOT) / rel
-        if not path.is_file():
-            continue
-        hit = match_template(frame, path, roi=roi, threshold=0.55, min_margin=0.02)
-        if hit is None:
-            hit = match_icon_fuzzy(frame, path, roi=roi, threshold=0.52)
-        if hit is None:
-            continue
-        width = int(frame.shape[1])
-        if width > 0 and (float(hit.cx) / float(width)) >= 0.62:
-            return True
-    return False
-
-
-def _system_menu_visible(frame: Any, *, root: Path | None = None) -> bool:
-    """系统菜单：关闭 X + 四宫格图标。仅关闭 X 不够（主界面也会误命中）。"""
-    if not _menu_close_visible(frame, root=root):
-        return False
-    if not _esc_grid_icon_visible(frame, root=root):
-        return False
-    # 三横条仍清晰可见 → 更像主界面假关闭钮
-    if _hud_menu_entry_visible(frame, root=root):
-        return False
-    return True
-
-
-def _menu_close_visible(frame: Any, *, root: Path | None = None) -> bool:
-    rel = "knowledge/templates/menu/icon_close_x.png"
-    path = (root or ROOT) / rel
-    if frame is None or not path.is_file():
-        return False
-    roi = _PRESENCE_ROI["system_menu"]
-    from mm_assist.platform.match import match_icon_fuzzy, match_template
-
-    hit = match_template(frame, path, roi=roi, threshold=0.72, min_margin=0.02)
-    if hit is None:
-        hit = match_icon_fuzzy(frame, path, roi=roi, threshold=0.62)
-    if hit is None:
-        return False
-    width = int(frame.shape[1])
-    return width > 0 and (float(hit.cx) / float(width)) >= 0.85
+def confirm_node_from_frame(frame, node_id, *, root=None):
+    return _native_node(frame)==node_id and bool(node_id)
 
 
 def _bridge_path(
@@ -924,7 +619,7 @@ def _execute_bridge_steps(
         deadline = time.time() + _BRIDGE_GOAL_S
         while time.time() < deadline:
             if _on_from_node(probe_src, frame, goal, graph, root=root):
-                time.sleep(_POST_CLICK_S * 0.5)  # 到位后再稳一拍再交给定位
+                time.sleep(_POST_CLICK_S * 0.5)
                 frame = grab_client(win)
                 view = read_state_ui(root=root)
                 probe_src = probe_from_state_ui(view)
@@ -934,20 +629,6 @@ def _execute_bridge_steps(
             probe_src = probe_from_state_ui(view)
             frame = grab_client(win)
     return frame, probe_src
-
-
-def enrich_probe_for_node(
-    probe: dict[str, Any],
-    frame: Any,
-    node_id: str,
-    *,
-    root: Path | None = None,
-) -> dict[str, Any]:
-    """策略 B：画面不定四参，探测值原样返回。"""
-    _ = frame
-    _ = node_id
-    _ = root
-    return dict(probe)
 
 
 def probe_from_state_ui(view: Any) -> dict[str, Any]:
@@ -977,346 +658,51 @@ def probe_from_state_ui(view: Any) -> dict[str, Any]:
     }
 
 
-def detect_node_id(
-    probe: dict[str, Any],
-    graph: dict[str, Any],
-    *,
-    prefer: str | None = None,
-) -> str | None:
-    """信号全中的节点；多节点同时中时优先 ``prefer``（边的 from），否则信号条数最多。
-
-    craft_hub 的 signals 是 system_menu 的超集（多一个 map_open=false），
-    不能单靠条数把系统菜单误判成製作枢纽。
-    """
-    hits: list[tuple[int, str]] = []
-    for node in graph.get("nodes") or []:
-        if not isinstance(node, dict):
-            continue
-        sig = node.get("signals") if isinstance(node.get("signals"), dict) else {}
-        if match_node_signals(probe, sig):
-            continue
-        nid = str(node.get("id") or "")
-        if prefer and nid == prefer:
-            return nid
-        hits.append((len(sig), nid))
-    if not hits:
-        return None
-    ids = {nid for _, nid in hits}
-    if prefer is None and "system_menu" in ids:
-        return "system_menu"
-    hits.sort(key=lambda x: x[0], reverse=True)
-    return hits[0][1]
+def resolve_node_id(probe, frame, graph, *, prefer=None, root=None):
+    node=_native_node(frame)
+    return node if node in {row['id'] for row in graph['nodes']} else None
 
 
-def resolve_node_id(
-    probe: dict[str, Any],
-    frame: Any,
-    graph: dict[str, Any],
-    *,
-    prefer: str | None = None,
-    root: Path | None = None,
-) -> str | None:
-    """策略 B：先画面节点，再四参粗族。不改写 probe。"""
-    if prefer and confirm_node_from_frame(frame, prefer, root=root):
-        return prefer
-    shell_prefer = prefer in _PROFILE_SHELL_VISUAL_ORDER
-    visual_order: tuple[str, ...] = _PROFILE_SHELL_VISUAL_ORDER + (
-        "inventory",
-        "system_menu",
-    )
-    visual: str | None = None
-    for nid in visual_order:
-        if nid == prefer and not shell_prefer:
-            continue
-        if confirm_node_from_frame(frame, nid, root=root):
-            visual = nid
-            break
-    if visual:
-        return visual
-    if probe.get("inventory_open"):
-        return "inventory"
-    if probe.get("dialog_active"):
-        return None
-    if not probe.get("menu_open") and not probe.get("profile_open"):
-        if confirm_node_from_frame(frame, "main_hud", root=root):
-            return "main_hud"
-        return "main_hud"
-    return detect_node_id(probe, graph, prefer=prefer or "system_menu")
+def _wait_target(win, want_to, *, grab_client, read_state_ui, root, stop_event):
+    deadline = time.monotonic() + _ARRIVE_S
+    frame, probe = None, {}
+    while time.monotonic() < deadline:
+        if _aborted(stop_event):
+            return frame, probe
+        time.sleep(_POLL_S)
+        if _aborted(stop_event):
+            return frame, probe
+        probe = probe_from_state_ui(read_state_ui(root=root))
+        frame = grab_client(win)
+        if confirm_node_from_frame(frame, want_to, root=root):
+            time.sleep(_POST_CLICK_S * .4)
+            if _aborted(stop_event):
+                return frame, probe
+            return grab_client(win), probe_from_state_ui(read_state_ui(root=root))
+    return (grab_client(win) if frame is None else frame), probe
 
 
-def node_signals(graph: dict[str, Any], node_id: str) -> dict[str, Any]:
-    for node in graph.get("nodes") or []:
-        if isinstance(node, dict) and str(node.get("id")) == node_id:
-            sig = node.get("signals")
-            return sig if isinstance(sig, dict) else {}
-    return {}
-
-
-def _locator_roi(loc: dict[str, Any], path: Path) -> tuple[float, float, float, float] | None:
-    raw = loc.get("roi")
-    if isinstance(raw, (list, tuple)) and len(raw) == 4:
-        return (float(raw[0]), float(raw[1]), float(raw[2]), float(raw[3]))
-    name = path.name.lower()
-    if "character" in name:
-        from mm_assist.perception.menu_icons import ROI_ESC_CHAR
-
-        return ROI_ESC_CHAR
-    if any(tok in name for tok in ("inventory", "bag", "craft", "exchange")):
-        return (0.68, 0.08, 0.28, 0.36)
-    return None
-
-
-def _ocr_esc_click(
-    frame: Any,
-    path: Path,
-    screen_origin: tuple[int, int],
-) -> dict[str, Any] | None:
-    """菜单四宫格文字辅判；只点已认出的格子中心。"""
-    name = path.name.lower()
-    if "character" not in name and "inventory" not in name and "bag" not in name:
-        return None
-    from mm_assist.perception.menu_icons import (
-        ESC_CHAR_NX,
-        ESC_GRID_COLS,
-        ESC_GRID_NY,
-        ROI_ESC_CHAR,
-        _ocr_blob,
-    )
-
-    h, w = frame.shape[:2]
-    if "character" in name:
-        cx = int(ESC_CHAR_NX * w)
-        cy = int(ESC_GRID_NY * h)
-        roi = ROI_ESC_CHAR
-        needles = ("角色", "人物")
-    else:
-        cx = int(ESC_GRID_COLS[1] * w)
-        cy = int(ESC_GRID_NY * h)
-        roi = (0.68, 0.08, 0.28, 0.36)
-        needles = ("背包", "物品")
-    blob, _conf = _ocr_blob(frame, roi)
-    if not any(n in (blob or "") for n in needles):
-        return None
-    sx, sy = screen_origin
-    return {
-        "accepted": True,
-        "feature_ok": True,
-        "status": "ocr_esc",
-        "click": {"client": [cx, cy], "screen": [int(sx + cx), int(sy + cy)]},
-        "score": 0.0,
-    }
-
-
-def _esc_grid_fallback_click(
-    path: Path,
-    frame: Any,
-    screen_origin: tuple[int, int],
-) -> dict[str, Any] | None:
-    """系统菜单已开但模板 miss 时，点四宫格网格中心。"""
-    if not _menu_close_visible(frame):
-        return None
-    name = path.name.lower()
-    from mm_assist.perception.menu_icons import ESC_CHAR_NX, ESC_GRID_COLS, ESC_GRID_NY
-
-    h, w = frame.shape[:2]
-    if "character" in name:
-        cx = int(ESC_CHAR_NX * w)
-    elif any(tok in name for tok in ("inventory", "bag")):
-        cx = int(ESC_GRID_COLS[1] * w)
-    else:
-        return None
-    cy = int(ESC_GRID_NY * h)
-    if cx / float(w) < 0.62:
-        return None
-    sx, sy = screen_origin
-    return {
-        "accepted": True,
-        "feature_ok": True,
-        "status": "esc_grid",
-        "click": {"client": [cx, cy], "screen": [int(sx + cx), int(sy + cy)]},
-        "score": 0.0,
-    }
-
-
-def _esc_icon_hit_ok(path: Path, hit: Any, frame: Any) -> bool:
-    """角色/背包在系统菜单右侧；拒绝主界面左上头像误匹配。"""
-    name = path.name.lower()
-    if not any(tok in name for tok in ("character", "inventory", "bag")):
-        return True
+def locate_click_point(loc, frame, *, root=None, screen_origin=(0, 0)):
+    from mm_assist.life_execute.ui_logic import graph_node
+    from mm_assist.life_execute.ui_nav import locate_edge
+    rejected = {'accepted':False, 'feature_ok':False, 'click':None, 'status':'native_edge_required'}
+    eid = loc.get('edge_id')
+    if not isinstance(eid, str) or not eid:
+        return rejected
     try:
-        width = int(frame.shape[1])
-        cx = int(getattr(hit, "cx", -1))
-    except Exception:
-        return False
-    return width > 0 and (cx / float(width)) >= 0.62
-
-
-def _profile_side_tab_hit_ok(path: Path, hit: Any, frame: Any) -> bool:
-    """人物页左侧 Tab；拒绝右上关闭钮等误匹配。"""
-    name = path.name.lower()
-    if not any(tok in name for tok in ("life_tab",)):
-        return True
-    try:
-        width = int(frame.shape[1])
-        height = int(frame.shape[0])
-        cx = int(getattr(hit, "cx", -1))
-        cy = int(getattr(hit, "cy", -1))
-    except Exception:
-        return False
-    if width <= 0 or height <= 0:
-        return False
-    if (cx / float(width)) >= 0.75:
-        return False
-    if (cy / float(height)) <= 0.12:
-        return False
-    return True
-
-
-def _client_px_fallback_click(
-    loc: dict[str, Any],
-    screen_origin: tuple[int, int],
-) -> dict[str, Any] | None:
-    """manifest 显式 fallback_client_px；仅在该边配置时启用。"""
-    raw = loc.get("fallback_client_px")
-    if not isinstance(raw, dict):
-        return None
-    try:
-        x = int(raw.get("x", 0))
-        y = int(raw.get("y", 0))
-        w = int(raw.get("w", 0))
-        h = int(raw.get("h", 0))
-    except (TypeError, ValueError):
-        return None
-    if w <= 0 or h <= 0:
-        return None
-    cx, cy = x + w // 2, y + h // 2
+        edge = require_allowed_edge(load_ui_transition_graph(root=root), eid)
+    except (KeyError, ValueError):
+        return rejected
+    where = _native_observation(frame)
+    if where is None or graph_node(where.node) != edge['from']:
+        return {**rejected, 'status':'native_page_pending'}
+    xy = locate_edge(edge, frame, skill_id=loc.get('skill_id') or '',
+                     memory_view=where.mmml_view, native_only=True, root=root)
+    if xy is None:
+        return {**rejected, 'status':'native_control_pending'}
     sx, sy = screen_origin
-    return {
-        "accepted": True,
-        "feature_ok": True,
-        "status": "client_px_fallback",
-        "click": {"client": [cx, cy], "screen": [int(sx + cx), int(sy + cy)]},
-        "score": 0.0,
-    }
-
-
-def template_hit(
-    frame: Any,
-    rel: str,
-    *,
-    root: Path | None = None,
-    threshold: float = 0.78,
-    roi: tuple[float, float, float, float] | None = None,
-) -> bool:
-    from mm_assist.platform.match import match_icon_fuzzy, match_template
-
-    path = Path(rel)
-    if not path.is_absolute():
-        path = (root or ROOT) / rel
-    if frame is None or not path.is_file():
-        return False
-    if match_template(
-        frame, path, roi=roi, threshold=threshold, min_margin=0.02
-    ) is not None:
-        return True
-    name = path.name.lower()
-    fuzzy_roi = roi
-    fuzzy_thr = min(0.65, float(threshold))
-    if name in {"find_nearby.png"}:
-        fuzzy_roi = roi or _GATHER_DETAIL_ACTION_ROI
-    elif "close" in name:
-        fuzzy_roi = roi or (0.88, 0.0, 0.12, 0.14)
-        fuzzy_thr = min(0.58, float(threshold))
-    else:
-        return False
-    return (
-        match_icon_fuzzy(frame, path, roi=fuzzy_roi, threshold=fuzzy_thr) is not None
-    )
-
-
-def locate_click_point(
-    loc: dict[str, Any],
-    frame: Any,
-    *,
-    root: Path | None = None,
-    screen_origin: tuple[int, int] = (0, 0),
-) -> dict[str, Any]:
-    kind = str(loc.get("kind") or "")
-    if kind == "hud_entry":
-        from mm_assist.jobs.hud_entries import entry_by_id, load_main_hud_catalog
-        from mm_assist.perception.hud_entry_locator import locate_hud_entry
-
-        catalog = load_main_hud_catalog(root=root)
-        entry = dict(entry_by_id(catalog, str(loc.get("entry_id") or "")))
-        raw_loc = entry.get("locator") if isinstance(entry.get("locator"), dict) else {}
-        entry["locator"] = _alias_locator(raw_loc)
-        return locate_hud_entry(
-            entry, frame, root=root or ROOT, screen_origin=screen_origin
-        )
-    if kind in {"template", "skill_cell"}:
-        from mm_assist.platform.match import match_icon_fuzzy, match_template
-
-        rel = str(loc.get("template_path") or loc.get("template") or "")
-        path = Path(rel)
-        if not path.is_absolute():
-            path = (root or ROOT) / rel
-        if not path.is_file():
-            return {
-                "accepted": False,
-                "feature_ok": False,
-                "click": None,
-                "status": "missing_template",
-            }
-        thr = float(loc.get("threshold") or 0.78)
-        roi = _locator_roi(loc, path)
-        hit = match_template(
-            frame,
-            path,
-            roi=roi,
-            threshold=thr,
-            min_margin=0.02,
-        )
-        if hit is None:
-            hit = match_icon_fuzzy(
-                frame, path, roi=roi, threshold=min(0.58, thr)
-            )
-        if hit is not None and not _esc_icon_hit_ok(path, hit, frame):
-            hit = None
-        if hit is not None and not _profile_side_tab_hit_ok(path, hit, frame):
-            hit = None
-        if hit is None:
-            ocr_hit = _ocr_esc_click(frame, path, screen_origin)
-            if ocr_hit is not None:
-                return ocr_hit
-            grid_hit = _esc_grid_fallback_click(path, frame, screen_origin)
-            if grid_hit is not None:
-                return grid_hit
-            fb_hit = _client_px_fallback_click(loc, screen_origin)
-            if fb_hit is not None:
-                return fb_hit
-            return {
-                "accepted": False,
-                "feature_ok": False,
-                "click": None,
-                "status": "no_match",
-            }
-        sx, sy = screen_origin
-        return {
-            "accepted": True,
-            "feature_ok": True,
-            "status": "matched",
-            "click": {
-                "client": [int(hit.cx), int(hit.cy)],
-                "screen": [int(sx + hit.cx), int(sy + hit.cy)],
-            },
-            "score": float(hit.score),
-        }
-    return {
-        "accepted": False,
-        "feature_ok": False,
-        "click": None,
-        "status": "unknown_kind",
-    }
+    return {'accepted':True, 'feature_ok':True, 'status':'memory',
+            'click':{'client':list(xy), 'screen':[sx+xy[0],sy+xy[1]]}}
 
 
 def new_run_id() -> str:
@@ -1520,6 +906,16 @@ def run_suite(
     prev_to: str | None = None
     steps = list(plan["steps"])
     run_skill = str(plan.get("skill") or "woodcut")
+    def _fail(tag, *, evidence_dir='', **extra):
+        out['edges'].append({'edge_id':eid,'pair_ok':False,'fail_tags':[tag],
+            **extra,'evidence_dir':evidence_dir})
+        out['stopped_on']=eid
+
+    def _bridge(bridge_steps, goal):
+        return _execute_bridge_steps(bridge_steps,win=win,graph=graph,method=method,
+            origin=origin,root=root,run_one_click=run_one_click,read_state_ui=read_state_ui,
+            grab_client=grab_client,_note=_note,goal=goal,skill=run_skill,stop_event=stop_event)
+
     boot_node, _boot_fine, _boot_zh, _boot_why = node_from_inspect(root=root)
     start_i = suite_start_index(boot_node, steps, graph)
     if start_i:
@@ -1552,29 +948,13 @@ def run_suite(
                 frame = grab_client(win)
             node = _infer_node(probe_src, frame, graph, root=root)
             if not _on_from_node(probe_src, frame, want_from, graph, root=root):
-                cur = node or "main_hud"
+                cur = node or "unknown"
                 if cur == want_from:
                     cur = "main_hud"
                 bridge_steps = _bridge_path(steps, graph, cur, want_from)
                 if bridge_steps:
-                    frame, probe_src = _execute_bridge_steps(
-                        bridge_steps,
-                        win=win,
-                        graph=graph,
-                        method=method,
-                        origin=origin,
-                        root=root,
-                        run_one_click=run_one_click,
-                        read_state_ui=read_state_ui,
-                        grab_client=grab_client,
-                        _note=_note,
-                        goal=want_from,
-                        skill=run_skill,
-                        stop_event=stop_event,
-                    )
-                    probe_src = enrich_probe_for_node(
-                        probe_src, frame, want_from, root=root
-                    )
+                    frame, probe_src = _bridge(bridge_steps,want_from)
+                    probe_src = dict(probe_src)
             if (
                 not _on_from_node(probe_src, frame, want_from, graph, root=root)
                 and want_from == "gather_detail"
@@ -1591,25 +971,15 @@ def run_suite(
                 ):
                     frame = grab_client(win)
                     view = read_state_ui(root=root)
-                    probe_src = enrich_probe_for_node(
-                        probe_from_state_ui(view), frame, want_from, root=root
-                    )
+                    probe_src = dict(probe_from_state_ui(view))
             if not _on_from_node(probe_src, frame, want_from, graph, root=root):
                 node = _infer_node(probe_src, frame, graph, root=root)
-                out["edges"].append(
-                    {
-                        "edge_id": eid,
-                        "pair_ok": False,
-                        "fail_tags": [f"transition:not_on_from:{node}"],
-                        "evidence_dir": "",
-                    }
-                )
-                out["stopped_on"] = eid
+                _fail(f'transition:not_on_from:{node}')
                 _note(
                     f"已停止：现在在{zh_node_label(node)}，这一步需要{zh_node_label(want_from)}"
                 )
                 break
-            # 系统菜单入口：再等一拍，避免动画未完就定位角色/背包
+
             if want_from == "system_menu":
                 time.sleep(_POST_CLICK_S)
                 frame = grab_client(win)
@@ -1617,15 +987,7 @@ def run_suite(
                 probe_src = probe_from_state_ui(view)
                 if not _on_from_node(probe_src, frame, want_from, graph, root=root):
                     node = _infer_node(probe_src, frame, graph, root=root)
-                    out["edges"].append(
-                        {
-                            "edge_id": eid,
-                            "pair_ok": False,
-                            "fail_tags": [f"transition:not_on_from:{node}"],
-                            "evidence_dir": "",
-                        }
-                    )
-                    out["stopped_on"] = eid
+                    _fail(f'transition:not_on_from:{node}')
                     _note("已停止：菜单还没稳定")
                     break
             ok, buf = cv2.imencode(".png", frame)
@@ -1633,7 +995,7 @@ def run_suite(
             located = locate_click_point(loc, frame, root=root, screen_origin=origin)
             click = located.get("click") if isinstance(located.get("click"), dict) else None
             accepted = bool(located.get("accepted") or located.get("feature_ok"))
-            # 主界面误判成菜单时：强制补开菜单再定位一次
+
             if (
                 (click is None or not accepted)
                 and want_from == "system_menu"
@@ -1642,21 +1004,7 @@ def run_suite(
                 _note("找不到入口，先打开菜单再试…")
                 bridge_steps = _bridge_path(steps, graph, "main_hud", want_from)
                 if bridge_steps:
-                    frame, probe_src = _execute_bridge_steps(
-                        bridge_steps,
-                        win=win,
-                        graph=graph,
-                        method=method,
-                        origin=origin,
-                        root=root,
-                        run_one_click=run_one_click,
-                        read_state_ui=read_state_ui,
-                        grab_client=grab_client,
-                        _note=_note,
-                        goal=want_from,
-                        skill=run_skill,
-                        stop_event=stop_event,
-                    )
+                    frame, probe_src = _bridge(bridge_steps,want_from)
                     time.sleep(_POST_CLICK_S)
                     frame = grab_client(win)
                     ok, buf = cv2.imencode(".png", frame)
@@ -1678,16 +1026,7 @@ def run_suite(
                     json.dumps(located, ensure_ascii=False, indent=2, default=str) + "\n",
                     encoding="utf-8",
                 )
-                out["edges"].append(
-                    {
-                        "edge_id": eid,
-                        "pair_ok": False,
-                        "fail_tags": ["transition:locator_reject"],
-                        "locator": located,
-                        "evidence_dir": str(evid.relative_to(root or ROOT)).replace("\\", "/"),
-                    }
-                )
-                out["stopped_on"] = eid
+                _fail('transition:locator_reject',locator=located,evidence_dir=str(evid.relative_to(root or ROOT)).replace('\\', '/'))
                 _note(format_progress_locator_stop(eid))
                 break
             client = click.get("client") or [0, 0]
@@ -1704,15 +1043,7 @@ def run_suite(
                 fail_count=0,
             )
             if not clicked.get("ok"):
-                out["edges"].append(
-                    {
-                        "edge_id": eid,
-                        "pair_ok": False,
-                        "fail_tags": ["transition:click_failed"],
-                        "evidence_dir": "",
-                    }
-                )
-                out["stopped_on"] = eid
+                _fail('transition:click_failed')
                 break
             time.sleep(_POST_CLICK_S)
             item_click: dict[str, Any] | None = None
@@ -1756,43 +1087,12 @@ def run_suite(
                     _note("已强制结束")
                     break
                 if not item_ready:
-                    out["edges"].append(
-                        {
-                            "edge_id": eid,
-                            "pair_ok": False,
-                            "fail_tags": ["transition:item_not_found"],
-                            "evidence_dir": "",
-                        }
-                    )
-                    out["stopped_on"] = eid
+                    _fail('transition:item_not_found')
                     _note("已停止：未能找到详情物")
                     break
-            deadline = time.time() + _ARRIVE_S
-            probe_dst = dict(probe_src)
-            frame2 = None
             want_to = str(edge["to"])
-            req = list(loc.get("required_templates") or [])
-            hits: dict[str, bool] = {}
-            dst_node: str | None = None
-            while time.time() < deadline:
-                if _aborted(stop_event):
-                    break
-                time.sleep(_POLL_S)
-                view2 = read_state_ui(root=root)
-                probe_dst = probe_from_state_ui(view2)
-                frame2 = grab_client(win)
-                hits = {rel: template_hit(frame2, rel, root=root) for rel in req}
-                dst_node, _fine, _zh, why = node_from_inspect(root=root)
-                if why == "inspect_not_ready":
-                    continue
-                if dst_node == want_to:
-                    time.sleep(_POST_CLICK_S * 0.4)
-                    frame2 = grab_client(win)
-                    hits = {rel: template_hit(frame2, rel, root=root) for rel in req}
-                    break
-            if frame2 is None:
-                frame2 = grab_client(win)
-                hits = {rel: template_hit(frame2, rel, root=root) for rel in req}
+            frame2, probe_dst = _wait_target(win, want_to, grab_client=grab_client,
+                read_state_ui=read_state_ui, root=root, stop_event=stop_event)
             if _aborted(stop_event):
                 out["stopped_on"] = "user_abort"
                 _note("已强制结束")
@@ -1813,18 +1113,19 @@ def run_suite(
                 edge_id=eid,
                 capture_id=capture_id,
                 probe=probe_dst,
-                template_hits=hits,
+                template_hits={},
                 raw_sha256=_sha256_bytes(raw2) if raw2 else "",
                 method="A",
             )
             assess = assess_transition_captures_v2(
-                edge, src_job, dst_job, graph=graph, required_templates=req
+                edge, src_job, dst_job, graph=graph
             )
             assess = apply_inspect_arrival(
                 want_to=want_to,
                 key_before=key_before,
                 assess=assess,
                 root=root,
+                frame=frame2,
             )
             dst_node = assess.get("node_id")
             evid = archive_dir(run_id, eid, root=root)

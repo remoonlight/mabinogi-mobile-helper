@@ -31,7 +31,6 @@ def scene(monkeypatch):
         return object()
     def resolve(_):
         events.append('recognize')
-        # The actual resolve_navigation contract deliberately leaves stp unset.
         return ui_logic.UiWhere(state['node'], 0, 0, None, 'direct',
             stack_ready=state['ready'], stack_sampled_ts=state['stamp'] or time.time())
     monkeypatch.setattr('mm_assist.platform.capture.grab_client', grab)
@@ -63,7 +62,6 @@ def test_actual_navigation_resolver_and_independent_action_reader_work_together(
             empty_confirmed=False, craft_category=None, sampled_ts=time.time())
     reader = SimpleNamespace(read=read)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader', lambda: reader)
-    # Use the actual immediate resolver, rather than an idealized UiWhere stp=0.
     monkeypatch.setattr(ui_logic, 'resolve_navigation', DIRECT_RESOLVER)
     monkeypatch.setattr('mm_assist.life_plan.node_inspect.compute_inspect',
                         lambda *a, **k: {'node': 'inventory'})
@@ -164,7 +162,6 @@ def test_post_input_verification_survives_wait_pause_and_exception(scene, monkey
         return
     if interrupt == 'pause':
         controller.resume_life()
-    # Still stale: no second Esc, no executor replay, no skip.
     monkeypatch.setattr(ui_recover.time, 'sleep', lambda sec: events.append(sec))
     bar_ui.pump_life_once(None, win)
     assert events.count('esc') == 1 and events.count('execute') == 1

@@ -1,11 +1,11 @@
 """Retained p2 loading title has a ready HUD shell, but no closable page."""
+from native_geometry import synthetic_frame
 import time
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
 import pytest
 
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.config import ROOT
 from mm_assist.life_execute import ui_act, ui_logic, ui_nav
 from mm_assist.life_plan import bar_ui, controller
@@ -17,20 +17,20 @@ from mm_assist.safety import autofarm_gates as gates
 
 @pytest.fixture
 def loading(monkeypatch):
-    image = cv2.imdecode(np.fromfile(ROOT / 'tests/fixtures/life_faults_20261024/loading_to_coal.png',
-                                    dtype=np.uint8), 1)
+    image = synthetic_frame(ROOT / 'tests/fixtures/life_faults_20261024/loading_to_coal.png')
     assert image is not None
     reader = SimpleNamespace(read=lambda **_: UiStackSnap(ready=True,
         names=['HudUIStepState', 'TutorialTooltipUIState'], sampled_ts=time.time()))
     native_resolve = ui_logic.resolve_navigation
-    resolve = lambda frame: native_resolve(frame, reader=reader)
+    resolve = lambda frame, **kwargs: native_resolve(frame, reader=reader, **kwargs)
     assert resolve(image).node == 'overlay'
     monkeypatch.setattr(ui_logic, 'resolve_navigation', resolve)
     monkeypatch.setattr('mm_assist.platform.capture.grab_client', lambda _: image)
+    monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client', lambda _: ClientGeometry(image.shape[:2]))
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'inspect_is_hud_idle', lambda **_: True)
     monkeypatch.setattr(ui_act, 'inspect_is_true_hud', lambda **_: True)
-    monkeypatch.setattr(ui_act, 'inspect_is_menu', lambda **_: True)  # stale display
+    monkeypatch.setattr(ui_act, 'inspect_is_menu', lambda **_: True)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **_: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda **_: False)
     controller.reset_controller_for_tests()
@@ -53,7 +53,6 @@ def test_loading_after_pump_gate_never_searches_for_close_or_clicks(loading, mon
     image, resolve = loading
     monkeypatch.setattr(ui_nav, 'resolve_navigation', resolve)
     monkeypatch.setattr(ui_nav, 'locate_edge', lambda *a, **k: pytest.fail('loading has no usable exit'))
-    # Keep any prior input facts charged while the new frame is loading.
     gates._stage_counts['main_hud_menu_system_menu'] = 1
     ui_nav.note_edge_clicked('main_hud_menu_system_menu', 'system_menu')
     before = dict(ui_nav._PENDING_EDGES)

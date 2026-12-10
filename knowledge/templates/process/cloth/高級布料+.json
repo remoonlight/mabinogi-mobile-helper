@@ -1,0 +1,22 @@
+{
+  "id": "process_cloth_高級布料+",
+  "name": "高級布料+",
+  "label": "高級布料+",
+  "file": "高級布料+.png",
+  "rel_dir": "knowledge/templates/process/cloth",
+  "source_frame": "tests/fixtures/process_stance/cloth_standalone.png",
+  "source_sha256": "940b3c1900b051b4dcd136ba97e6ffacf0cbc7a1aa884cebf880222c917029c6",
+  "source_dimensions": [
+    1912,
+    1442
+  ],
+  "crop_client_px": [
+    798,
+    706,
+    128,
+    38
+  ],
+  "transform": "exact crop; no resize",
+  "coordinate_source": "inspected retained game_frame full recipe label",
+  "template_sha256": "06138d155a26dbbb9c593824d88304481432ac22f2f18b6def5a194f24530a53"
+}

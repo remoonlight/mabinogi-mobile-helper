@@ -1,11 +1,9 @@
-"""A last authorized goodbye needs one independent read, never another input."""
-import hashlib
+from native_geometry import fixture_sha256, synthetic_frame
 import json
 import time
 from pathlib import Path
 from types import SimpleNamespace as NS
 
-import cv2
 import pytest
 
 from mm_assist.config import AppConfig
@@ -13,6 +11,9 @@ from mm_assist.life_execute import repair_dialog as dialog
 from mm_assist.memory.readers import ui_stack
 from mm_assist.platform.window import WindowInfo
 from mm_assist.safety import autofarm_gates as gates
+from mm_assist.perception.process_sense import _memory_facility_button
+from synthetic_goodbye import install_goodbye
+from synthetic_hud_facts import install_hud
 
 FIX = Path(__file__).parent / 'fixtures/repair'
 
@@ -20,7 +21,7 @@ FIX = Path(__file__).parent / 'fixtures/repair'
 @pytest.fixture
 def exit_scene(monkeypatch):
     row = json.loads((FIX/'leave_dialog_hud_20261021.json').read_text(encoding='utf-8'))
-    images = {name: cv2.imread(str(FIX/file)) for name, file in {
+    images = {name: synthetic_frame(FIX/file) for name, file in {
         'goodbye': 'nerys_after_end_dialog.png',
         'hud': 'leave_dialog_hud_20261021.png'}.items()}
     assert all(im is not None for im in images.values())
@@ -55,14 +56,22 @@ def exit_scene(monkeypatch):
             sampled_ts=time.time()-(10 if state.fault == 'stale' else 0)
                 +(10 if ((state.fault == 'future_first' and state.reads%2 == 1)
                          or (state.fault == 'future_second' and state.reads%2 == 0)) else 0),
-            error='stack_read_reused' if state.fault == 'reused' else '')
+            error='stack_read_reused' if state.fault == 'reused' else '',
+            process_identity=native_reader.identity)
     monkeypatch.setattr(dialog, '_grab_frame', grab)
     monkeypatch.setattr(dialog, 'click_client', click)
-    monkeypatch.setattr(ui_stack, 'shared_ui_stack_reader', lambda: NS(read=read))
+    install_hud(monkeypatch,lambda:state.page=='hud')
+    native_reader=ui_stack.shared_ui_stack_reader()
+    def hud_point(frame):
+        h,w=frame.shape[:2]
+        native=native_reader.read_hud_ui(w,h)
+        hit=_memory_facility_button(None,native,'選單','',client_size=(w,h)) if native else None
+        return tuple(hit['click_client']) if hit and hit['ok'] else None
+    monkeypatch.setattr(dialog,'_hud_menu_xy',hud_point)
+    monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:NS(_h=1,read=read,read_hud_ui=native_reader.read_hud_ui))
+    install_goodbye(monkeypatch,lambda:state.page=='goodbye',size=tuple(reversed(images['goodbye'].shape[:2])))
     monkeypatch.setattr(dialog, '_peek_dialog_active', lambda: True)
     gates.reset_stage_gates_for_tests()
-    # The end action was already dispatched by the caller; independent return
-    # evidence is required before either end/goodbye gate can be cleared.
     assert gates.stage_click('npc_end_dialog', lambda *a: True, 1, 1)
     yield state
     gates.reset_stage_gates_for_tests()
@@ -74,9 +83,11 @@ def wait(state):
     return dialog._wait_leave_dialog(AppConfig(), win, timeout_s=6)[1]
 
 
-def test_registered_current_failure_hud_remains_independent_evidence(exit_scene):
+def test_registered_failure_image_requires_declared_current_hud(exit_scene):
     s = exit_scene
-    assert hashlib.sha256((FIX/'leave_dialog_hud_20261021.png').read_bytes()).hexdigest() == s.row['sha256']
+    assert fixture_sha256(FIX/'leave_dialog_hud_20261021.png') == s.row['sha256']
+    assert dialog._hud_menu_xy(s.images['hud']) is None
+    s.page='hud'
     assert dialog._hud_menu_xy(s.images['hud']) is not None
     assert not dialog.npc_dialog_visible(s.images['hud'])
 
@@ -86,8 +97,8 @@ def test_last_in_budget_goodbye_gets_one_readonly_post_input_verification(exit_s
     assert wait(s)
     assert len(s.clicks) == 1 and s.clicks[0][0] < 106
     assert [page for page, _ in s.grabs] == ['goodbye', 'hud']
-    assert s.reads == 2  # Real resolve_navigation pairs the current stack.
-    assert 107 < s.clock < 108  # Includes the newly required one-second wait.
+    assert s.reads == 2
+    assert 107 < s.clock < 108
     assert gates._stage_counts['npc_goodbye_dismiss'] == 0
     assert gates._stage_counts['npc_end_dialog'] == 0
 
@@ -121,7 +132,7 @@ def test_final_read_never_accepts_unknown_or_old_stack_or_replays(exit_scene, fa
 
 
 @pytest.mark.parametrize('fault', ['dialog', 'blocked', 'stale', 'unready'])
-def test_hud_pixels_alone_never_clear_gates_before_stack_verification(exit_scene, fault):
+def test_declared_hud_point_never_clears_before_stack_verification(exit_scene, fault):
     s = exit_scene
     s.grab_cost, s.click_cost, s.fault = .1, .1, fault
     assert not wait(s)

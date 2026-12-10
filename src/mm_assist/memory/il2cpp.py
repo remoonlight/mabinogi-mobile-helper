@@ -11,8 +11,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Callable
+
+import numpy as np
 
 from mm_assist import prof
 from mm_assist.memory import client_build
@@ -72,23 +73,22 @@ def resolve_klass(hproc, ga_base: int, typeinfo_rva: int) -> int | None:
     return p
 
 
-# TypeInfo 已初始化后的 Il2CppClass 指针（x64 用户堆）；未初始化的 token 不缓存。
 _KLASS_HEAP_MIN = 0x1_0000_0000
 _KLASS_CACHE: dict[tuple, int] = {}
 _KLASS_LOCK = threading.Lock()
-# VirtualQuery 结果短缓存：同一 tick 里多个 reader 不必各走一遍地址空间。
+
 _REGION_TTL_S = 30.0
 _REGION_CACHE: dict[tuple, tuple[float, list[tuple[int, int, int, int]]]] = {}
 _REGION_LOCK = threading.Lock()
 _DEFAULT_CHUNK = 2 * 1024 * 1024
 
-# 命中过对象的堆区 base → 命中次数；按 PID 共享（多 OpenProcess 句柄同热区）
+
 _HOT_REGIONS: dict[int, dict[int, int]] = {}
 from mm_assist.config import ROOT as _REPO_ROOT
 
 _HOT_FILE = _REPO_ROOT / "logs" / "il2cpp_heap_hot.json"
 
-# 限时定位续扫，只保留位置，不复用旧对象或旧读取结果。
+
 _SCAN_CURSORS: dict[tuple, dict] = {}
 _SCAN_CURSOR_LOCK = threading.Lock()
 _SCAN_EPOCH = 0
@@ -138,7 +138,7 @@ def _hot_key(hproc) -> int:
 
 def _load_hot_regions(pid: int) -> None:
     """跨 state-watch 重启复用热区排序（同游戏 PID）。"""
-    # 单测假句柄多为小整数；只持久化真实 PID
+
     if pid < 256 or pid in _HOT_REGIONS:
         return
     try:
@@ -172,7 +172,7 @@ def _save_hot_regions(pid: int) -> None:
                 raw = {}
         if not isinstance(raw, dict):
             raw = {}
-        # 只留 top 热区，避免文件膨胀
+
         top = sorted(hot.items(), key=lambda kv: -kv[1])[:64]
         raw[str(pid)] = {hex(b): int(c) for b, c in top}
         tmp = _HOT_FILE.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
@@ -227,7 +227,7 @@ def _list_heap_regions(
     regions = [
         r
         for r in iter_regions(hproc, private_only=private_only, writable_only=writable_only, should_stop=should_stop)
-        if r[3] == 0x20000  # MEM_PRIVATE
+        if r[3] == 0x20000
     ]
     regions = coalesce_regions(regions)
     if should_stop is None or not should_stop():
@@ -300,7 +300,7 @@ def scan_klass_objects_multi(
             diagnostic['interrupted_by'] = 'caller'
             return True
         return False
-    # 所有 reader 共用一份堆读取；等待占用同一预算，超时不另开扫描。
+
     while True:
         remain = None if max_wall_s is None else max_wall_s - (time.perf_counter() - t0)
         stopped = stop_scan()
@@ -388,11 +388,11 @@ def _scan_multi(
     stats = {'bytes_read': 0, 'candidate_count': 0, 'rejected_candidates': 0, 'read_failures': 0}
     if threading.current_thread().name == "life-snap":
         log.info("life_scan pid=%s klasses=%s regions=%s enum_s=%.3f", pid, {k: hex(v) for k, v in klasses.items()}, len(regions), time.perf_counter() - t0)
-    # 热区优先；有热区时先只扫热区，剩余时间再扫冷区
+
     hot_regs = [r for r in regions if hot.get(r[0], 0) > 0]
     cold_regs = [r for r in regions if hot.get(r[0], 0) <= 0]
     hot_regs.sort(key=lambda r: -hot.get(r[0], 0))
-    # 冷区：大块优先（IL2CPP 托管堆通常更大）
+
     cold_regs.sort(key=lambda r: -r[1])
     cursor_key = None
     cursor = None
@@ -414,18 +414,18 @@ def _scan_multi(
                 break
         phases = [ordered]
     elif max_regions is not None and max_regions > 0:
-        # 截断时仍保留「热+冷」比例
+
         regions = (hot_regs + cold_regs)[: int(max_regions)]
         phases = [regions]
     elif hot_regs and max_wall_s is not None:
-        # 两阶段：热区最多用 40% 预算，剩余给冷区（避免陈旧热区吃光时间）
+
         phases = [hot_regs, cold_regs]
     else:
         phases = [hot_regs + cold_regs]
 
     lock = threading.Lock()
     workers = 1 if _resume else _heap_scan_workers()
-    # 当前阶段截止（热区 40% 预算）；并行 worker 共用
+
     phase_deadline_box: list[float | None] = [None]
 
     def _timed_stop(phase_deadline: float | None = None) -> bool:
@@ -481,20 +481,24 @@ def _scan_multi(
                 continue
             raw, got = payload
             if hit_filter is not None or on_first_hit is not None:
-                # read_chunk 返回线程复用缓冲；回调的 read_ptr/read_mem 会覆盖它。
+
                 raw = bytes(memoryview(raw)[:got])
             for name in sorted(local_pending):
                 needle = needles[name]
                 lim = limits[name]
                 start = starts.get(name, 0)
+                alignment=(-(base+read_off))%8
+                first=alignment+max(0,(start-alignment+7)//8)*8
+                values=np.frombuffer(raw,dtype='<u8',offset=min(first,got),count=max(0,(got-first)//8))
+                matches=iter(first+8*np.flatnonzero(values==int.from_bytes(needle,'little')))
                 while True:
-                    # 一块内可能有海量假命中；过滤器会继续读内存，块内也须检查预算。
+
                     if _timed_stop():
                         return
                     with lock:
                         if name not in pending:
                             break
-                    i = raw.find(needle, start, got)
+                    i = int(next(matches,-1))
                     if i < 0:
                         starts[name] = got
                         break
@@ -503,7 +507,7 @@ def _scan_multi(
                     if abs_addr % 8 == 0:
                         with lock:
                             stats['candidate_count'] += 1
-                        # 过滤在锁外：活体判定可能读内存，勿堵其它区
+
                         snapshot: list[int] | None = None
                         if hit_filter is not None:
                             try:
@@ -556,7 +560,7 @@ def _scan_multi(
                         break
                     _scan_one_region(base, size, prot, typ)
                 return
-            # 按区并行：同句柄只读；多 klass 仍一次匹配（比 warm 两轮串行扫堆快）
+
             log.debug(
                 "heap scan parallel workers=%d regions=%d types=%d",
                 workers,
@@ -576,7 +580,7 @@ def _scan_multi(
                             stats['read_failures'] += 1
                         log.debug("heap parallel region: %s", exc)
                     if _timed_stop():
-                        # 不 cancel：ReadProcessMemory 中途打断不稳；靠 _timed_stop 早退
+
                         break
         finally:
             phase_deadline_box[0] = None
@@ -594,7 +598,6 @@ def _scan_multi(
 
     _save_hot_regions(pid)
     if _diagnostic is not None:
-        # Slice statistics only. A resumed tail, hit limit or failed read cannot prove full coverage.
         full = (bool(all_regions) and bool(pending) and not enumeration_incomplete and not stats['read_failures']
                 and len(finished) == len(all_regions) and not _timed_stop()
                 and (not _resume or not cursor or not saved.get('base')))
@@ -607,7 +610,7 @@ def _scan_multi(
     if cursor_key is not None:
         stopped = _timed_stop()
         with _SCAN_CURSOR_LOCK:
-            # reset 后迟到的旧扫描不复活已清除的位置。
+
             if cursor_epoch == _SCAN_EPOCH:
                 if pending and stopped and cursor is not None:
                     _SCAN_CURSORS[cursor_key] = cursor
@@ -618,20 +621,6 @@ def _scan_multi(
 
 def module_base(pid: int, name: str = "GameAssembly.dll") -> int | None:
     return find_module_base(pid, name)
-
-
-def read_xy(hproc, addr: int) -> tuple[float, float] | None:
-    vals = read_floats(hproc, addr, 2)
-    if not vals:
-        return None
-    return float(vals[0]), float(vals[1])
-
-
-def read_xyz(hproc, addr: int) -> tuple[float, float, float] | None:
-    vals = read_floats(hproc, addr, 3)
-    if not vals:
-        return None
-    return float(vals[0]), float(vals[1]), float(vals[2])
 
 
 def plausible_xy(x: float, y: float) -> bool:
@@ -663,17 +652,26 @@ def read_il2cpp_string(hproc, addr: int, *, max_chars: int = 256) -> str | None:
     return decode_utf16_le(raw[: length * 2])
 
 
-# re-export
+def read_unique_string(hproc, obj: int, field_off: int, max_chars: int, read_pointer, read_string) -> str:
+    us = read_pointer(hproc, obj + field_off)
+    if not us:
+        return ""
+    direct = read_string(hproc, us, max_chars=max_chars)
+    if direct:
+        return direct
+    inner = read_pointer(hproc, us)
+    return read_string(hproc, inner, max_chars=max_chars) or "" if inner else ""
+
+
 __all__ = [
     "parse_int",
     "resolve_klass",
     "scan_klass_objects",
     "scan_klass_objects_multi",
     "module_base",
-    "read_xy",
-    "read_xyz",
     "plausible_xy",
     "read_il2cpp_string",
+    "read_unique_string",
     "read_ptr",
     "read_u8",
     "read_u32",

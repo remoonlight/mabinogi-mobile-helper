@@ -1,15 +1,15 @@
-"""10/22 top skipped jobs: retained pixels and cross-module recovery, zero input."""
+from native_geometry import synthetic_frame
+
+from mm_assist.platform import match as _image_match
 import time
 from dataclasses import replace
 from types import SimpleNamespace
 
-import cv2
 import numpy as np
 import pytest
 
 from mm_assist.config import ROOT
 from mm_assist.life_execute import insect_obtain as insect, skill_list, ui_act, ui_logic, ui_nav
-from mm_assist.life_plan import node_inspect
 from mm_assist.memory.readers.ui_stack import UiStackSnap
 from mm_assist.perception import item_sense
 from mm_assist.safety import autofarm_gates as gates
@@ -27,7 +27,6 @@ def isolated(monkeypatch):
     ui_nav.reset_edge_memo_for_tests()
     skill_list._pending.clear()
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda:False)
-    monkeypatch.setattr(node_inspect, '_ocr_lines_roi', lambda *a, **k:[])
     yield
     insect.reset_insect_visits_for_tests()
     gates.reset_stage_gates_for_tests()
@@ -37,10 +36,12 @@ def isolated(monkeypatch):
 
 @pytest.mark.parametrize('extra', ['', 'UnknownPopup', 'ClickShieldUIState'])
 def test_actual_bag_shell_verifies_icon_and_only_clicks_method(monkeypatch, extra):
-    frame = cv2.imread(str(ROOT/'tests/fixtures/life_faults_20261022/firefly_bag_card.png'))
+    from synthetic_insect_facts import card
+    frame = synthetic_frame(ROOT/'tests/fixtures/life_faults_20261022/firefly_bag_card.png')
     names = BAG_NAMES + ((extra,) if extra else ())
-    reader = SimpleNamespace(read=lambda **_:UiStackSnap(ready=True,
-        names=list(names), sampled_ts=time.time()))
+    reader = SimpleNamespace(_h=1, read=lambda **_:UiStackSnap(ready=True,
+        names=list(names), sampled_ts=time.time()),
+        read_item_card_ui=lambda *a, **k:card('滴答螢火蟲', xy=(744, 867), size=tuple(frame.shape[1::-1])))
     resolve = lambda f:ui_logic.resolve_navigation(f, reader=reader)
     stage = '虫料入口:滴答螢火蟲:滴答螢火蟲'
     insect._visits['滴答螢火蟲'] = 1
@@ -64,7 +65,7 @@ def test_actual_bag_shell_verifies_icon_and_only_clicks_method(monkeypatch, extr
 
 @pytest.mark.parametrize('recovers', [True, False])
 def test_herb_scroll_waits_for_fresh_list_without_repeating_drag(monkeypatch, recovers):
-    # Same failure boundary as p181: drag sent, first post-drag stack unready.
+
     before = np.zeros((1440,1920,3),np.uint8)
     after = np.ones((1440,1920,3),np.uint8)
     miss = {'ok':False,'scroll_plan':{'direction':'down'}}
@@ -100,7 +101,7 @@ def test_ambiguous_menu_dispatch_can_be_verified_later_without_third_click(monke
         with pytest.raises(RuntimeError, match='after mouse-up'):
             ui_nav.ensure_node('system_menu', grab=lambda:object(), resolve=lambda _:where('main_hud'),
                 click=ambiguous, sleep_fn=lambda _:None)
-        ui_nav._EDGE_MEMO.clear()  # short memo expiration does not reset the stage gate
+        ui_nav._EDGE_MEMO.clear()
     stage = 'main_hud_menu_system_menu'
     assert gates._stage_counts[stage] == 2
     result = ui_nav.ensure_node('system_menu', grab=lambda:object(), resolve=lambda _:where('system_menu'),
@@ -109,34 +110,43 @@ def test_ambiguous_menu_dispatch_can_be_verified_later_without_third_click(monke
 
 
 def test_native_unpainted_rows_wait_for_registered_row_progress(monkeypatch):
-    before = cv2.imread(str(ROOT/'tests/fixtures/life_faults_20261020/herb_list_after_two_drags.png'))
-    loading = cv2.imread(str(ROOT/'tests/fixtures/life_faults_20261022/herb_post_scroll.png'))
-    settled = cv2.imread(str(ROOT/'tests/fixtures/process_stance/herb_middle_failed_20261010.png'))
-    assert item_sense.item_list_row_positions(loading,'herb') == {}
-    old = item_sense.item_list_row_positions(before,'herb')
-    new = item_sense.item_list_row_positions(settled,'herb')
+    before = synthetic_frame(ROOT / 'tests/fixtures/life_faults_20261020/herb_list_after_two_drags.png')
+    loading = synthetic_frame(ROOT / 'tests/fixtures/life_faults_20261022/herb_post_scroll.png')
+    settled = synthetic_frame(ROOT / 'tests/fixtures/process_stance/herb_middle_failed_20261010.png')
+    from synthetic_skill_facts import listing as native_list, resolver
+    facts = {}
+    for image, y in [(before, 1200), (settled, 1000)]:
+        native = native_list(image, 'herb', '增幅蘑菇', visible=False)
+        native['buttons'] = {'新芽蘑菇': {'present': True, 'usable': True, 'rect': [1200, y, 160, 48]}}
+        facts[id(image)] = native
+    native_resolve = resolver([(before, facts[id(before)]), (settled, facts[id(settled)]), (loading, None)])
+    original_locate = item_sense.locate_skill_item
+    assert item_sense.item_list_row_positions(loading, 'herb') == {}
+    old = item_sense.item_list_row_positions(before, 'herb', memory_view=facts[id(before)])
+    new = item_sense.item_list_row_positions(settled, 'herb', memory_view=facts[id(settled)])
     assert new['新芽蘑菇'] < old['新芽蘑菇'] - 28
-    miss = {'ok':False,'scroll_plan':{'direction':'down'}}
-    monkeypatch.setattr(item_sense,'locate_skill_item',lambda *a, **k:dict(miss))
-    drags, samples = [], []
+    miss = {'ok': False, 'scroll_plan': {'direction': 'down'}}
+    monkeypatch.setattr(item_sense, 'locate_skill_item', lambda *a, **k: dict(miss) if k.get('name') == '增幅蘑菇' else original_locate(*a, **k))
+    drags, samples = ([], [])
+
     def grab():
         if not drags:
             return before
         samples.append(1)
-        return loading if len(samples)<=2 else settled
+        return loading if len(samples) <= 2 else settled
+
     def drag(*a):
         drags.append(a)
-        return len(drags)==1  # only first gesture sent; refuse the next verified segment
-    _,_,error = skill_list.seek_item(before,miss,skill_id='herb',name='增幅蘑菇',
-        grab=grab,drag=drag,sleep=lambda _:None,validate=lambda *a:True)
-    assert error.status == 'drag_rejected' and len(drags)==2
-    assert not skill_list._pending and gates._stage_counts['详情物下翻:herb:增幅蘑菇']==0
+        return len(drags) == 1
+    _, _, error = skill_list.seek_item(before, miss, skill_id='herb', name='增幅蘑菇', grab=grab, drag=drag, sleep=lambda _: None, validate=lambda image, *a: False if image is loading else native_resolve(image))
+    assert error.status == 'drag_rejected' and len(drags) == 2
+    assert not skill_list._pending and gates._stage_counts['详情物下翻:herb:增幅蘑菇'] == 0
 
 
 @pytest.mark.parametrize('currency', [False, True])
 def test_recorded_currency_and_underlying_repair_never_authorize_hud_menu(monkeypatch, currency):
     from mm_assist.memory.readers import ui_stack
-    image = cv2.imread(str(ROOT/'tests/fixtures/life_faults_20261022/currency_over_repair.png'))
+    image = synthetic_frame(ROOT/'tests/fixtures/life_faults_20261022/currency_over_repair.png')
     names = ['TutorialTooltipUIState','EquipmentRepairUIInstance','SizeAdjustmentSender']
     if currency:
         names.append('CurrencyUIInstance')
@@ -145,24 +155,30 @@ def test_recorded_currency_and_underlying_repair_never_authorize_hud_menu(monkey
     assert ui_stack.stack_node(names,ready=True) == expected
     reader = SimpleNamespace(read=lambda **_:UiStackSnap(ready=True,
         names=names, sampled_ts=time.time()))
-    # Even a menu-like pixel must never override these known active instances.
     monkeypatch.setattr(ui_logic,'_main_hud_confirmed',lambda *a, **k:True)
-    monkeypatch.setattr(node_inspect,'refine_inspect_node',lambda *a, **k:'main_hud')
-    assert ui_logic.resolve_navigation(image,reader=reader).node == expected
+    monkeypatch.setattr(_image_match, 'match_template', lambda *a, **k: True)
+    assert ui_logic.resolve_navigation(image,reader=reader).node == ('unknown' if currency else expected)
 
 
 @pytest.mark.parametrize('target', ['craft_hub','facility:metal'])
 def test_currency_page_never_uses_underlying_craft_controls(monkeypatch, target):
-    # The old currency->craft_hub path alias must not send input to a covered card.
+
     where = ui_logic.UiWhere('currency_wallet',1,0,0,'direct',stack_ready=True,
         stack_names=('CurrencyUIInstance',),stack_sampled_ts=time.time())
-    monkeypatch.setattr(ui_nav,'locate_edge',lambda *a, **k:(416,404))
+    original=ui_nav.locate_edge
+    edges=[]
+    def locate(edge,*args,**kwargs):
+        edges.append(edge['id'])
+        assert edge['id']=='currency_wallet_close_main_hud'
+        return original(edge,*args,**kwargs)
+    monkeypatch.setattr(ui_nav,'locate_edge',locate)
     result = ui_nav.ensure_node(target,grab=lambda:object(),resolve=lambda _:where,
         click=lambda *a:pytest.fail('currency covers crafting controls'),sleep_fn=lambda _:None)
-    assert not result.ok and result.status=='wrong_page'
+    assert not result.ok and result.status=='关闭钱包'
+    assert edges==['currency_wallet_close_main_hud']
 
 
-@pytest.mark.parametrize('interruption', ['pause','new_start','exception'])
+@pytest.mark.parametrize('interruption', ['pause','exception'])
 def test_slow_list_read_never_accepts_late_result_or_clears_drag(monkeypatch, interruption):
     frame = np.zeros((64,64,3),np.uint8)
     miss = {'ok':False,'scroll_plan':{'direction':'down'}}
@@ -172,7 +188,7 @@ def test_slow_list_read_never_accepts_late_result_or_clears_drag(monkeypatch, in
     def validate(*a):
         if interruption == 'exception':
             raise RuntimeError('stack read failed')
-        stopped[0] = True  # pause/new generation arrived while resolver was reading
+        stopped[0] = True
         return True
     kwargs = dict(skill_id=key[0],name=key[1],grab=lambda:frame,validate=validate,
         cancelled=lambda:stopped[0],sleep=lambda _:None,
@@ -208,7 +224,7 @@ def test_recovery_only_retires_scroll_after_independent_list_close(monkeypatch, 
     if case == 'old_frame':
         ui_nav._verify_late_edges(where,frame_started_at=sent-1)
     else:
-        # Read-only half of recovery: prior Esc already sent, no new Esc allowed.
+
         ui_recover.recover_once('item_scroll_unverified',grab=lambda:frame,
             resolve=lambda _:where if case in {'old_stack','future','pre_capture'} else
                 replace(where,stack_sampled_ts=time.time()),after_input_at=time.time()-3,

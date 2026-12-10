@@ -75,7 +75,8 @@ def log_life_anomaly(
 
 def cache_fail_shot(win: Any = None, *, tag: str = "", frame: Any = None) -> str:
     """失败画面进缓存目录，只留最近一天。没有窗就只返回空路径。"""
-    img = frame
+    from mm_assist.life_plan.game_stop import ClientGeometry
+    img = None if isinstance(frame,ClientGeometry) else frame
     if img is None and win is not None:
         try:
             from mm_assist.platform.capture import grab_client
@@ -107,3 +108,25 @@ def cache_fail_shot(win: Any = None, *, tag: str = "", frame: Any = None) -> str
     except OSError:
         pass
     return saved
+
+
+def backup_recognition_failure(win, *, item, run_started_at, action, reason, extra):
+    import os
+    from dataclasses import asdict
+    from pathlib import Path
+    from uuid import uuid4
+    from mm_assist.perception.state_ui import read_state_ui
+    image = cache_fail_shot(win, tag='recognition_exhausted')
+    filename = Path(image).stem if image else 'recognition_' + uuid4().hex
+    path = ROOT / SHOT_REL / (filename + '.json')
+    try:
+        view = read_state_ui()
+        observation = {'fresh': view.fresh, 'pid_alive': view.pid_alive, 'raw': view.raw} if view is not None else None
+    except Exception as exc:
+        observation = {'error': str(exc)}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({'ts': time.time(), 'watch_pid': os.getpid(),
+        'run_started_at': run_started_at, 'item': asdict(item), 'action': action,
+        'reason': reason, 'extra': extra, 'screenshot': image, 'observation': observation},
+        ensure_ascii=False, indent=2, default=str), encoding='utf8')
+    return str(path)

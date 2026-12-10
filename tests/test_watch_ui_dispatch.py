@@ -13,6 +13,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
     workers = []
     foreign_tk_calls = []
     ready = []
+    close_order = []
 
     class Widget:
         def __init__(self, *a, **k): pass
@@ -49,7 +50,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
             self.progress(3, 3)
             return SimpleNamespace()
         def warm_load_progress(self): return 3, 3
-        def _close_stop_pixel(self): pass
+        def _close_stop_sampler(self): close_order.append('sampler_close')
         def read_stop_sample(self): return {'stp': 1, 'timestamp': time.time(), 'generation': 7}
 
     real_thread = threading.Thread
@@ -67,8 +68,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
     monkeypatch.setattr(sw, 'ensure_game_frame', lambda *a, **k: None)
     monkeypatch.setattr('win32gui.GetAncestor', lambda *a: 0)
     monkeypatch.setattr('mm_assist.safety.input.register_input_hud', lambda *a: None)
-    monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
-    monkeypatch.setattr(sw, 'ClickMarkOverlay', lambda *a: SimpleNamespace(destroy=lambda: None))
+    monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: close_order.append('release'))
     monkeypatch.setattr('mm_assist.life_plan.node_inspect.attach_node_inspect', lambda *a, **k: None)
     monkeypatch.setattr('mm_assist.life_plan.bar_ui.attach_life_plan_controls', lambda *a, **k: None)
     monkeypatch.setattr(sw, 'JobWatcher', lambda *a, **k: SimpleNamespace(poll_once=lambda: None))
@@ -93,6 +93,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
             assert not t.is_alive()
     assert not foreign_tk_calls
     assert len(ready) >= 3
+    assert close_order.index('release') < close_order.index('sampler_close')
 
 
 def test_mailbox_latest_close_late_result_and_callback_error():
@@ -122,14 +123,13 @@ def test_mailbox_latest_close_late_result_and_callback_error():
     assert applied == []
     scheduled.pop(0)()
     assert applied == ['new', 'warm']
-    assert len(scheduled) == 1  # 异常不杀掉下一拍刷新。
+    assert len(scheduled) == 1
     box.post('frame', apply, 'pending at close')
     stop.set()
     box.post('frame', apply, 'late after close')
     scheduled.pop(0)()
     assert applied == ['new', 'warm']
     assert not scheduled
-    # 新窗口有独立停旗／邮箱，旧窗口的迟到结果不能进入新窗口。
     new_box = TkMailbox(SimpleNamespace(after=after), stop=threading.Event())
     box.post('frame', apply, 'old generation')
     new_box.post('frame', apply, 'new generation')
@@ -140,24 +140,13 @@ def test_mailbox_latest_close_late_result_and_callback_error():
 def test_inspect_worker_releases_read_lock_without_waiting_for_tk(monkeypatch):
     from mm_assist.life_plan import node_inspect as ni
     from mm_assist.life_plan.snapshot import heavy_read_lock
-    import tkinter.ttk as ttk
 
     owner = threading.get_ident()
     callbacks, workers, written = [], [], []
     stop = threading.Event()
-    class Widget:
-        def __init__(self, *a, **k): pass
-        def pack(self, *a, **k): pass
-        def __setitem__(self, *a): pass
-        def bind(self, *a): pass
-        def set(self, *a):
-            assert threading.get_ident() == owner
-        def configure(self, **k): pass
     def after(ms, fn):
         assert threading.get_ident() == owner, '工作线程不能等待Tk，尤其在持有读锁时'
         callbacks.append((ms, fn))
-    monkeypatch.setattr(ttk, 'Combobox', Widget)
-    monkeypatch.setattr('mm_assist.perception.ocr.ocr_roi', lambda *a, **k: [])
     monkeypatch.setattr(ni, '_view_or_state', lambda *a: None)
     monkeypatch.setattr(ni, 'compute_inspect', lambda *a, **k:
                         {'node': 'menu', 'stack_ready': True, 'stack_names': ['SystemMenuUIState']})
@@ -169,14 +158,13 @@ def test_inspect_worker_releases_read_lock_without_waiting_for_tk(monkeypatch):
         return t
     monkeypatch.setattr(ni.threading, 'Thread', thread)
     ni.attach_node_inspect(SimpleNamespace(after=after),
-                           tk_mod=SimpleNamespace(Frame=Widget, StringVar=Widget, Label=Widget),
-                           get_win=lambda: None, grab=lambda: None, mark=None, stop=stop)
+                                              get_win=lambda: None, grab=lambda: None, stop=stop)
     schedule = next(fn for ms, fn in callbacks if ms == 200)
     schedule()
     for t in workers:
         t.join(2)
         assert not t.is_alive()
-    assert not written  # UI尚未取队列，但读取锁已释放。
+    assert not written
     assert heavy_read_lock.acquire(timeout=.1)
     heavy_read_lock.release()
     drain = next(fn for ms, fn in callbacks if ms == 100)

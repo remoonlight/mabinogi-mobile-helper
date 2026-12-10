@@ -1,17 +1,16 @@
-"""Current four goals through real reserve math, display and planner; no game IO."""
 import pytest
 
 from mm_assist.life_plan import planner, bar_ui
 from mm_assist.life_plan.acquisition import acquisition_plan
-from mm_assist.life_plan.elixir_reserve import MOUNTAIN_NAME, mountain_targets
+from mm_assist.life_plan.elixir_reserve import MOUNTAIN_NAME, mountain_targets,FOOD_GOALS
 from mm_assist.life_plan.recipes import RECIPES, GATHER_NODE, display_need_rows
 from mm_assist.life_plan.types import LifeSnapshot, QueueSlot
 
 
-GOALS = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100, MOUNTAIN_NAME: 40}
+GOALS = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100, MOUNTAIN_NAME: 40, '卓越繃帶': 100,**FOOD_GOALS}
 
 
-def test_four_requested_goals_are_visible_even_with_finished_stock():
+def test_requested_goals_are_visible_even_with_finished_stock():
     text = bar_ui.format_need_items(status=True, have=GOALS)
     for name, amount in GOALS.items():
         assert f'{name} {amount}/{amount}' in text
@@ -21,7 +20,6 @@ def test_four_requested_goals_are_visible_even_with_finished_stock():
 
 
 def test_hundred_mountain_shared_demand_is_rounded_after_combining():
-    # Explicit larger batches remain supported after reducing the default goal.
     targets = mountain_targets(100)
     assert targets == {'強化秘藥乳化劑': 500, '生命的魔力石': 1250,
         '憤怒的碎片': 3000, '礦山的魔力石': 600, '鍊金術碎屑': 3680,
@@ -62,7 +60,7 @@ def test_finished_and_partially_crafted_elixirs_reduce_material_reserve():
 @pytest.mark.parametrize('stock', [0, 990, 1000])
 def test_cancelled_detonator_and_materials_leave_default_supply(finished_mountain, stock):
     DETONATOR = '魔力起爆劑'
-    MATERIAL_ROUTES = ('蘊含魔力的石頭', '魔力藥草', '閃閃發亮的苔蘚')
+    MATERIAL_ROUTES = ('蘊含魔力的石頭', '閃閃發亮的苔蘚')
     have = {**GOALS, MOUNTAIN_NAME: finished_mountain, DETONATOR: stock}
     excluded = {DETONATOR, *MATERIAL_ROUTES}
     desired = planner.necessary_desired(have)
@@ -75,7 +73,6 @@ def test_cancelled_detonator_and_materials_leave_default_supply(finished_mountai
     for stocked in (have, {**have, **dict.fromkeys(MATERIAL_ROUTES, 10000)}):
         plan = planner.plan_life(LifeSnapshot(ok=True, items=stocked))
         assert all(p.recipe not in excluded for p in plan)
-    # 2026-10-27 user retired the implementation as well as its default goal.
     assert DETONATOR not in RECIPES
     assert set(MATERIAL_ROUTES).isdisjoint(GATHER_NODE)
 
@@ -87,7 +84,7 @@ def test_legacy_queue_counts_observed_output_without_spending_unfinished_output(
     assert snap.items['魔力起爆劑'] == 990
 
 
-def test_complete_four_goals_remove_all_raw_gaps_without_hidden_juice_floor():
+def test_complete_goals_remove_all_raw_gaps_without_hidden_juice_floor():
     desired = planner.necessary_desired(GOALS)
     assert desired.get('淨淨蘑菇汁液', 0) == 0
     _, gaps = display_need_rows(GOALS, desired)

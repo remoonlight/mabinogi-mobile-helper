@@ -1,0 +1,14 @@
+{
+  "source_original": "logs\\life_fail_shots\\鍙充笂_X_20261023T175254Z.png",
+  "sha256": "e59901d4ad099785e66dc22a310e48ccd0cf6ac99e8bbf904c086ba9953687a1",
+  "watch_pid": 63940,
+  "run_started_at": 1792777942.9646661,
+  "plan_id": "p2",
+  "stack_names": [
+    "HudUIStepState",
+    "TutorialTooltipUIState"
+  ],
+  "major_action_issued": false,
+  "input_requests": 0,
+  "visible_scene": "萊爾特丘陵 loading title; no close or HUD menu"
+}

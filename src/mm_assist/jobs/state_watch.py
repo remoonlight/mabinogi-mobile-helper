@@ -1,11 +1,10 @@
-"""最小只读状态栏：界面名 + 可点位置红圈 + 生活调度。"""
+"""只读状态栏与生活调度。"""
 
 from __future__ import annotations
 
 import json
 import logging
 import os
-import queue
 import threading
 import time
 import tkinter as tk
@@ -31,85 +30,8 @@ from mm_assist.perception.state_ui import (
 )
 from mm_assist.platform.window import WindowInfo, refresh_window
 from mm_assist.platform.win_spawn import hide_own_console
-from mm_assist.platform.hint_overlay import ClickMarkOverlay, overlay_marker_from_job
 
 log = logging.getLogger(__name__)
-
-_ENTRY_LABELS = {
-    "menu": "菜单",
-    "bag": "背包",
-    "avatar": "头像",
-    "craft": "制作",
-    "map": "地图",
-    "combat": "战斗",
-    "stop": "停止",
-}
-_ROLE_LABELS = {"source": "源帧", "target": "目标帧"}
-_STATUS_LABELS = {
-    "idle": "已停止",
-    "await_start": "等待采集",
-    "await_capture": "等待采集",
-    "queued": "采集中",
-    "running": "采集中",
-    "ok": "已完成",
-    "fail": "失败",
-}
-
-
-def format_job_content(job: dict[str, Any] | None) -> str:
-    """测试内容：入口 / 帧角色 / 标题 / 需要的界面。"""
-    job = job if isinstance(job, dict) else {}
-    args = job.get("args") if isinstance(job.get("args"), dict) else {}
-    entry_id = str(args.get("entry_id") or "").strip()
-    role = str(args.get("pair_role") or "").strip()
-    title = str(job.get("title") or "").strip()
-    need_ui = str(job.get("need_ui") or "").strip()
-    action = str(job.get("action") or "").strip()
-    parts: list[str] = []
-    if entry_id:
-        parts.append(_ENTRY_LABELS.get(entry_id, entry_id))
-    if role:
-        parts.append(_ROLE_LABELS.get(role, role))
-    if title and title not in parts:
-        parts.append(title)
-    if need_ui and need_ui not in parts:
-        parts.append(need_ui)
-    if not parts and action:
-        parts.append(action)
-    if not parts:
-        return "无"
-    return " · ".join(parts)
-
-
-def format_job_status(
-    job: dict[str, Any] | None,
-    *,
-    overlay_available: bool = True,
-) -> str:
-    """实际状态：采集进度 + 红点确认，不暴露内部状态码。"""
-    job = job if isinstance(job, dict) else {}
-    st = str(job.get("status") or "idle")
-    base = _STATUS_LABELS.get(st, "已停止")
-    result = job.get("result") if isinstance(job.get("result"), dict) else {}
-    confirm = (
-        result.get("overlay_confirmation")
-        if isinstance(result.get("overlay_confirmation"), dict)
-        else {}
-    )
-    decision = str(confirm.get("decision") or "")
-    if decision == "correct":
-        return "位置正确"
-    if decision == "wrong":
-        return "位置错误"
-    marker = overlay_marker_from_job(job)
-    if marker.get("visible") is True:
-        if overlay_available is not True:
-            return "获取框不可用"
-        return "请拖动获取框后点确认"
-    if st == "fail":
-        err = str(job.get("error") or "").strip()
-        return f"失败：{err}" if err else "失败"
-    return base
 
 
 def _stp_token(params: str) -> str | None:
@@ -357,13 +279,6 @@ def run_state_watch(
 
     mon.set_warm_progress(_on_warm)
     mem_var = tk.StringVar(value="内存：等待首拍…")
-    job_updates: queue.SimpleQueue[tuple[str, dict[str, Any]]] = queue.SimpleQueue()
-    mark: ClickMarkOverlay | None = None
-    try:
-        mark = ClickMarkOverlay(root)
-    except Exception as exc:
-        log.warning("点位红圈初始化失败: %s", exc)
-
     def _life_game_win():
         current = refresh_window(win)
         try:
@@ -391,15 +306,13 @@ def run_state_watch(
 
         apply_inspect = attach_node_inspect(
             root,
-            tk_mod=tk,
             get_win=_life_game_win,
             grab=_grab_frame,
-            mark=mark,
             stop=stop,
             post_ui=ui_mailbox.post,
         )
     except Exception as exc:
-        log.warning("界面点位栏失败: %s", exc)
+        log.warning("界面采样启动失败: %s", exc)
 
     tk.Label(
         root,
@@ -421,26 +334,11 @@ def run_state_watch(
     except Exception as exc:
         log.warning("生活调度栏失败: %s", exc)
 
-    def _on_job(job: dict[str, Any]) -> None:
-        job_updates.put(("", dict(job)))
-
-    def _drain_job_updates() -> None:
-        if stop.is_set():
-            return
-        while True:
-            try:
-                job_updates.get_nowait()
-            except queue.Empty:
-                break
-        root.after(200, _drain_job_updates)
-
-    root.after(200, _drain_job_updates)
-
     def _ctx() -> JobContext:
         w = refresh_window(win) if win else win
         return JobContext(cfg=cfg, win=w, mon=mon)
 
-    watcher = JobWatcher(_ctx, on_status=_on_job)
+    watcher = JobWatcher(_ctx)
     try:
         watcher.poll_once()
         write_state_watch_heartbeat()
@@ -449,16 +347,14 @@ def run_state_watch(
         log.warning("state-watch 启动: %s", exc)
 
     def _on_close() -> None:
-        mon._close_stop_pixel()
+        stop.set()
         try:
             from mm_assist.safety.input import release_mouse_buttons
 
             release_mouse_buttons()
         except Exception:
             pass
-        stop.set()
-        if mark is not None:
-            mark.destroy()
+        mon._close_stop_sampler()
         try:
             clear_state_watch_heartbeat()
             clear_state_ui()
@@ -474,8 +370,6 @@ def run_state_watch(
         while not stop.is_set():
             t0 = time.perf_counter()
             try:
-                # 心跳先于重 tick：避免菜单页感知卡住时验收误判「过期」
-                write_state_watch_heartbeat()
                 from mm_assist.life_plan.snapshot import heavy_read_lock, snapshot_in_progress
 
                 if snapshot_in_progress():
@@ -486,8 +380,7 @@ def run_state_watch(
                 with heavy_read_lock:
                     snap = mon.tick_lean(w) if lean else mon.tick(w)
                 _loop.tick_ok = True
-                write_state_watch_heartbeat()
-                ms = getattr(mon, "last_ms", None) or getattr(mon, "last_ms", None)
+                ms = getattr(mon, "last_ms", None)
                 try:
                     def _ui(s=snap, m=ms):
                         mem_var.set(format_mem_panel(s, m))
@@ -538,7 +431,7 @@ def run_state_watch(
             root.mainloop()
         finally:
             stop.set()
-            mon._close_stop_pixel()
+            mon._close_stop_sampler()
     try:
         clear_state_watch_heartbeat()
         clear_state_ui()

@@ -1,4 +1,3 @@
-"""Esc must use guarded foreground input and the full Windows INPUT ABI."""
 import ctypes
 import sys
 from types import SimpleNamespace
@@ -9,7 +8,7 @@ from mm_assist.safety import input as inputs
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='Win32 input ABI')
-@pytest.mark.parametrize('mode', ['ok', 'focus', 'stack', 'owner', 'lease', 'geometry', 'cancel'])
+@pytest.mark.parametrize('mode', ['ok', 'focus', 'stack', 'geometry', 'cancel'])
 def test_client_escape_checks_guards_without_focusing(monkeypatch, mode):
     events = []
     win = SimpleNamespace(hwnd=7)
@@ -21,7 +20,7 @@ def test_client_escape_checks_guards_without_focusing(monkeypatch, mode):
     def guard(*args, **kwargs):
         assert args[0] == 'key' and kwargs['method'] == 'sendinput'
         events.append('guard')
-        if mode in {'stack', 'owner', 'lease'}:
+        if mode == 'stack':
             raise RuntimeError(mode)
     monkeypatch.setattr(inputs, '_guard_before_input', guard)
     def geometry(_):

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-import numpy as np
+from native_geometry import recorded_geometry
+from mm_assist.life_plan.game_stop import ClientGeometry
+from mm_assist.platform import match as _image_match
 import pytest
 
 from mm_assist.life_execute.gather_wait import GatherObservation
@@ -15,6 +17,12 @@ from mm_assist.life_plan.controller import (
 )
 from mm_assist.life_plan.types import ExecuteResult, PlanItem
 from test_life_plan import _snap
+
+@pytest.fixture(autouse=True)
+def forbid_pixels(monkeypatch):
+    monkeypatch.setattr(_image_match, 'match_template',
+        lambda *a, **k: pytest.fail('native gather scheduling used pixels'))
+
 
 RUN0 = 10.0
 RUN1 = 20.0
@@ -41,7 +49,7 @@ def _two_gathers(_snap, start_id=1, **_k):
             recipe="銅礦石",
             skill="採礦",
             detail="銅礦脈",
-            gather_mode="process_mat",
+            gather_mode="skill",
         ),
         PlanItem(
             id=f"p{i + 1}",
@@ -50,7 +58,7 @@ def _two_gathers(_snap, start_id=1, **_k):
             recipe="原木",
             skill="伐木",
             detail="樹木",
-            gather_mode="process_mat",
+            gather_mode="skill",
         ),
     ]
 
@@ -68,9 +76,6 @@ def _patch_skill_io(monkeypatch, *, stp_fn, page_fn, clock, clicks, bag=None, ab
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby as real_nearby
 
     from mm_assist.life_plan import action_finish
-    # Empty fake frames exercise scheduling, not the registered title pixels.
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:銅礦脈')
     monkeypatch.setattr('mm_assist.life_plan.bar_ui.time.monotonic',clock.now)
     monkeypatch.setattr(action_finish,'read_completion_stp',lambda:action_finish.StpSample(stp_fn(),clock.t,1,True))
     bag = bag if bag is not None else {"銅礦石": 3}
@@ -115,20 +120,19 @@ def _patch_skill_io(monkeypatch, *, stp_fn, page_fn, clock, clicks, bag=None, ab
     monkeypatch.setattr("mm_assist.life_execute.gather_wait.read_gather_observation", fake_obs)
 
     def wrapped(*a, **k):
-        monkeypatch.setattr("mm_assist.life_plan.node_inspect.gather_detail_for_target",
-                            lambda frame, target: f"gather_detail:{k['item_name']}")
         if k['item_name'] == '樹木':
-            # The second target begins on its own list, not a covered copper
-            # popup falsely reporting a freshly verified tree title.
             monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record',
                                 lambda **kw: {'node': 'gather_skill:woodcut', 'zh': '伐木'})
         k.setdefault("do_click", _click_fn(clicks))
-        k.setdefault("grab", lambda: np.zeros((16, 16, 3), dtype=np.uint8))
+        k.setdefault("grab", lambda: ClientGeometry((128, 128)))
         k.setdefault("read_stp", stp_fn)
         k.setdefault("read_page", page_fn)
         k.setdefault("now_fn", clock.now)
         k.setdefault("sleep_fn", clock.sleep)
         k.setdefault("read_items", lambda: dict(bag))
+        if k.get('resolve') is None:
+            from synthetic_skill_facts import transition_io
+            k['do_click'],k['resolve']=transition_io(k['skill_id'],k['item_name'],k['do_click'],start_detail=k['item_name']!='樹木')
         return real_nearby(*a, **k)
 
     monkeypatch.setattr(sn, "execute_skill_nearby", wrapped)
@@ -226,8 +230,6 @@ def test_pump_pending_then_idle_acks_once_and_next_clicks_once(monkeypatch):
     mode["busy"] = True
     assert not st.refresh_requested
     assert clicks == [(30, 40)]
-    # 本批尚有下一项：不刷新库存、不重复派发已完成动作。
-    from dataclasses import replace
     from mm_assist.life_plan import controller
     remaining = st.current
     monkeypatch.setattr(controller, "plan_life", lambda *a, **k: [remaining])
@@ -458,7 +460,6 @@ def test_pause_during_first_wait_keeps_issued_action(monkeypatch,seen_busy):
         clicks.append((x,y))
         if (x,y)==(30,40):pause_life()
         return True
-    # _patch_skill_io obtains this factory at dispatch, so retain the real executor.
     monkeypatch.setattr(__import__(__name__), '_click_fn', lambda _:click)
     pump_life_once(None,None)
     st=get_controller()
@@ -472,13 +473,10 @@ def test_pause_during_first_wait_keeps_issued_action(monkeypatch,seen_busy):
 
 
 def _hud_fix(name: str):
-    import cv2
     from pathlib import Path
 
     path = Path(__file__).resolve().parent / "fixtures" / "gather_hud" / name
-    frame = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    assert frame is not None and frame.size > 0
-    return frame
+    return recorded_geometry(path)
 
 
 def _mem_view(stp: int, *, now: float = 1.0):
@@ -513,8 +511,6 @@ def _patch_default_nearby(monkeypatch, *, view_fn, grab_fn, clock, clicks, bag=N
     from mm_assist.life_execute import skill_nearby as sn
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby as real_nearby
 
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:銅礦脈')
     monkeypatch.setattr('mm_assist.life_plan.bar_ui.time.monotonic',clock.now)
     monkeypatch.setattr('mm_assist.life_plan.action_finish.time.time',clock.now)
     bag = bag if bag is not None else {"銅礦石": 3}
@@ -548,8 +544,6 @@ def _patch_default_nearby(monkeypatch, *, view_fn, grab_fn, clock, clicks, bag=N
     monkeypatch.setattr("mm_assist.platform.capture.grab_client", lambda *_a, **_k: ack())
 
     def wrapped(*a, **k):
-        monkeypatch.setattr("mm_assist.life_plan.node_inspect.gather_detail_for_target",
-                            lambda frame, target: f"gather_detail:{k['item_name']}")
         k.setdefault("do_click", _click_fn(clicks))
         k.setdefault("grab", grab_fn)
         k.setdefault("now_fn", clock.now)
@@ -558,6 +552,9 @@ def _patch_default_nearby(monkeypatch, *, view_fn, grab_fn, clock, clicks, bag=N
         k.pop("read_stp", None)
         k.pop("read_page", None)
         k.pop("observe", None)
+        if k.get('resolve') is None:
+            from synthetic_skill_facts import transition_io
+            k['do_click'],k['resolve']=transition_io(k['skill_id'],k['item_name'],k['do_click'],start_detail=k['item_name']!='樹木')
         return real_nearby(*a, **k)
 
     monkeypatch.setattr(sn, "execute_skill_nearby", wrapped)

@@ -1,4 +1,3 @@
-"""Native controls exercise the real controller without game reads or input."""
 import tkinter as tk
 
 import pytest
@@ -24,7 +23,6 @@ def panel(monkeypatch, tk_root):
     following = PlanItem('p2', 'gather', '采集', recipe='高級羊毛')
     monkeypatch.setattr(controller, 'plan_life', lambda *a, **k: [first, following])
     monkeypatch.setattr(bar_ui, 'pump_thread_alive', lambda: False)
-    monkeypatch.setattr(bar_ui, 'repair_busy', lambda: False)
     monkeypatch.setattr('mm_assist.life_plan.anomalies.cache_fail_shot', lambda *a, **k: '')
     monkeypatch.setattr('mm_assist.life_plan.anomalies.log_life_anomaly', lambda **k: None)
     def prepare(*a, **kwargs):
@@ -43,9 +41,10 @@ def panel(monkeypatch, tk_root):
     root.destroy()
 
 
-def test_debug_button_failure_resume_preserves_run_queue_and_tracking(panel):
+def test_normal_controls_preserve_resuming_tracking_from_other_entries(panel):
     root, buttons, first, following = panel
-    buttons['生活備料（調試）'].invoke()
+    assert set(buttons) == {'生活备料', '暂停', '恢复', '执行记录', '停止操作'}
+    bar_ui.start_life_prepare(None, None, pause_on_failure=True)
     started = controller.get_controller().life_started_at
     for _ in range(2):
         state = controller.get_controller()
@@ -74,14 +73,23 @@ def test_native_start_buttons_select_recovery_skip_or_pause(panel, monkeypatch, 
         stamp = 1001+len(recoveries)
         kwargs['on_dispatch'](stamp)
         recoveries.append(stamp)
-        # Inject independent post-Esc verification; actual input is forbidden.
         return {'ok': True, 'esc_sent': True, 'sent_at': stamp}
     monkeypatch.setattr('mm_assist.life_plan.execute.try_execute', execute)
     monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once', recover)
     bar_ui.reset_pump_settle()
     bar_ui.reset_recovery_for_tests()
-    buttons['生活備料（調試）' if tracking else '生活备料'].invoke()
+    if tracking:
+        bar_ui.start_life_prepare(None, None, pause_on_failure=True)
+    else:
+        buttons['生活备料'].invoke()
     run = controller.get_controller().life_started_at
+    if not tracking:
+        for expected in (1, 2, 4, 5):
+            bar_ui.pump_life_once(None, None)
+            state = controller.get_controller()
+            assert state.current == first and state.pending_action is None
+            assert calls == [first.id]*expected
+            assert len(recoveries) == int(expected >= 4)
     bar_ui.pump_life_once(None, None)
     state = controller.get_controller()
     assert state.life_started_at == run and state.pause_on_failure is tracking
@@ -91,13 +99,35 @@ def test_native_start_buttons_select_recovery_skip_or_pause(panel, monkeypatch, 
         buttons['恢复'].invoke()
         assert controller.get_controller().pause_on_failure
     else:
-        assert calls == [first.id]*3 and len(recoveries) == 2
+        assert calls == [first.id]*6 and len(recoveries) == 1
         assert state.running and not state.paused and state.current == following
         assert first not in state.queue and state.pending_action is None
         bar_ui.pump_life_once(None, None)
-        assert calls == [first.id]*3+[following.id]
+        assert calls == [first.id]*6+[following.id]
     bar_ui.reset_pump_settle()
     bar_ui.reset_recovery_for_tests()
+
+
+def test_file_escape_preserves_running_plan(panel, monkeypatch, tmp_path):
+    from mm_assist.life_plan import cmd_file
+
+    root, buttons, _, _ = panel
+    buttons['生活备料'].invoke()
+    before = controller.get_controller()
+    scheduled = []
+    monkeypatch.setattr(root, 'after', lambda _ms, callback: scheduled.append(callback))
+    monkeypatch.setattr(cmd_file, 'ROOT', tmp_path)
+    monkeypatch.setattr(records, 'checkpoint', lambda: None)
+    monkeypatch.setattr(bar_ui, '_resolve_life_win',
+                        lambda *a: pytest.fail('running plan must not dispatch file recovery'))
+    bar_ui.attach_life_plan_controls(root, tk_mod=tk)
+    cmd_file.request_life_cmd('escape')
+    scheduled.pop(0)()
+    after = controller.get_controller()
+    assert after.running and not after.paused
+    assert after.life_started_at == before.life_started_at
+    assert after.current == before.current and after.queue == before.queue
+    assert not cmd_file.cmd_path().exists()
 
 
 def test_records_can_scroll_to_old_plans_and_detail(panel, monkeypatch):

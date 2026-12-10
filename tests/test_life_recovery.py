@@ -16,15 +16,16 @@ def setup(monkeypatch, *, tracking=False):
     return st, queue
 
 
-@pytest.mark.parametrize('recover_ok,expected_exec', [(True, 3), (False, 1)])
+@pytest.mark.parametrize('recover_ok,expected_exec', [(True, 6), (False, 3)])
 def test_two_recoveries_then_skip_same_plan(monkeypatch, recover_ok, expected_exec):
     _, queue = setup(monkeypatch)
     events = []
     monkeypatch.setattr('mm_assist.life_plan.anomalies.cache_fail_shot', lambda *a, **k: events.append('shot') or 'first.png')
     monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once', lambda *a, **k: events.append('recover') or {'ok': recover_ok})
     monkeypatch.setattr('mm_assist.life_plan.execute.try_execute', lambda item, **k: events.append(item.id) or ExecuteResult(False, 'continent_atlas_miss', '原始原因'))
-    bar_ui.pump_life_once(None, None)
-    assert events.count('recover') == 2
+    for _ in range(5 if recover_ok else 3):
+        bar_ui.pump_life_once(None, None)
+    assert events.count('recover') == (1 if recover_ok else 2)
     assert events.count('p1') == expected_exec and 'p2' not in events
     assert events.index('shot') < events.index('recover')
     assert controller.get_controller().current == queue[1]
@@ -148,17 +149,39 @@ def test_dispatched_callback_survives_exception_without_recovery(monkeypatch):
     assert controller.get_controller().current == queue[1]
 
 
-def test_recovery_focus_yield_does_not_try_again(monkeypatch):
+def test_recovery_focus_yield_keeps_same_plan_and_does_not_spin(monkeypatch):
     _, queue = setup(monkeypatch)
     calls = []
+    stamp = [100.0]
+    monkeypatch.setattr(bar_ui.time, 'monotonic', lambda: stamp[0])
+    results = iter([ExecuteResult(False, 'nav_timeout'), ExecuteResult(True, 'done')])
     monkeypatch.setattr('mm_assist.life_plan.execute.try_execute',
-        lambda *a, **k: ExecuteResult(False, 'nav_timeout'))
+        lambda item, **k: calls.append(item.id) or next(results))
     def recover(*a, **k):
-        calls.append(1)
+        calls.append('recovery')
         raise RuntimeError('click_focus_lost')
     monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once', recover)
     bar_ui.pump_life_once(None, None)
-    assert calls == [1] and controller.get_controller().current == queue[1]
+    bar_ui.pump_life_once(None, None)
+    assert calls == ['p1', 'recovery'] and controller.get_controller().current == queue[0]
+    stamp[0] += bar_ui.INPUT_YIELD_COOLDOWN_S + 1
+    bar_ui.pump_life_once(None, None)
+    assert calls == ['p1', 'recovery', 'p1'] and controller.get_controller().current == queue[1]
+
+
+@pytest.mark.parametrize('issued', [False, True])
+def test_direct_pointer_yield_cannot_replay_issued_action(monkeypatch, issued):
+    _, queue = setup(monkeypatch)
+    def execute(*a, **kwargs):
+        if issued:
+            kwargs['on_action_issued']()
+        return ExecuteResult(False, 'error', 'click_pointer_moved: yield to mouse input',
+                             action_issued=issued)
+    monkeypatch.setattr('mm_assist.life_plan.execute.try_execute', execute)
+    monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',
+                        lambda *a, **k: pytest.fail('must not issue recovery input'))
+    bar_ui.pump_life_once(None, None)
+    assert controller.get_controller().current == queue[1 if issued else 0]
 
 
 def test_missing_window_cannot_prove_recovery_from_cached_inspect(monkeypatch):

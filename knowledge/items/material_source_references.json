@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "checked_on": "2026-12-08",
+  "verification": "external_reference_only",
+  "sources": {
+    "shops": "https://starmoon.game-db.tw/game-data/special-shops/",
+    "paper": "https://mabi.yenyen.dev/items/紙",
+    "life_stone": "https://mabi.yenyen.dev/items/生命的魔力石",
+    "anger": "https://mabi.yenyen.dev/items/憤怒的碎片",
+    "bottle": "https://forum.gamer.com.tw/C.php?bsn=32564&snA=2836&tnum=1"
+  },
+  "items": {
+    "紙": {"kind": "purchase", "location": "提爾克那", "npc": "麥爾坎", "source": "paper"},
+    "空瓶": {"kind": "purchase", "location": "班克爾", "npc": "吉爾摩", "source": "bottle"},
+    "肉": {"kind": "purchase", "location": "杜巴頓", "npc": "格莉娜", "source": "shops"},
+    "糖": {"kind": "purchase", "location": "杜巴頓", "npc": "格莉娜", "source": "shops"},
+    "草莓": {"kind": "purchase", "location": "艾明馬夏", "npc": "高登", "source": "shops"},
+    "胡蘿蔔": {"kind": "purchase", "location": "艾明馬夏", "npc": "高登", "source": "shops"},
+    "生薑": {"kind": "purchase", "location": "艾明馬夏", "npc": "高登", "source": "shops"},
+    "咖哩粉": {"kind": "purchase", "location": "艾明馬夏", "npc": "佛瑞哲", "source": "shops"},
+    "強化秘藥乳化劑": {"kind": "purchase", "location": "杜巴頓", "npc": "史帝華", "source": "shops"},
+    "生命的魔力石": {"kind": "barter", "location": "杜巴頓", "npc": "馬努斯", "inputs": {"寵物飼料": 10}, "source": "life_stone"},
+    "礦山的魔力石": {"kind": "barter", "location": "班克爾", "npc": "吉爾摩", "inputs": {"生命的魔力石": 1}, "source": "shops"},
+    "鍊金術碎屑": {"kind": "barter", "location": "提爾克那", "npc": "愛麗沙", "inputs": {"雞蛋": 10}, "source": "shops"},
+    "憤怒的碎片": {"kind": "drop", "note": "困难地下城深层掉落；未确认采集或商店来源", "source": "anger"}
+  }
+}

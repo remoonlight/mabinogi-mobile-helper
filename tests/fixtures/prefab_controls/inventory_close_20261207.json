@@ -1,0 +1,44 @@
+{
+  "at": 1796645319.460366,
+  "watch_pid": 2952,
+  "run": 1796644692.5361717,
+  "identity": [
+    1807707974464,
+    1813004897472,
+    1808943664512,
+    1808276200016,
+    1808246902592,
+    1808260214560
+  ],
+  "field_path": [
+    "EquipmentInventoryUIInstance.equipmentPanelUI",
+    "EquipmentPanelUI.uiSlot",
+    "EquipmentPanelUISlot.<CloseButton>k__BackingField",
+    "UISlot`1.raw@0x28"
+  ],
+  "hit": {
+    "present": true,
+    "usable": true,
+    "rect": [
+      1823.999961090085,
+      19.19997215270996,
+      76.80000305175781,
+      76.80000305175781
+    ],
+    "control": 1808260214560,
+    "graphic": 1808260214384,
+    "canvas": 1810855194304
+  },
+  "valid": true,
+  "diagnostic": {},
+  "client_size": [
+    1920,
+    1440
+  ],
+  "screenshot": "logs\\life_verify_20261001\\goal_watch_20261207\\inventory_close_current.png",
+  "origin": {
+    "path": "logs\\life_verify_20261001\\goal_watch_20261207\\inventory_close_native.json",
+    "sha256": "59608ee4eea093492a9c9c64ea7b480cb0ddd115d05a93a08433553caa528a4d",
+    "kind": "current_readonly_capture_no_game_input"
+  }
+}

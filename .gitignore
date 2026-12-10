@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+*.png
 .pytest_cache/
 scratch/
 *.egg-info/

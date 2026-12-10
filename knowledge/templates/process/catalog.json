@@ -108,6 +108,15 @@
         "label": "布料",
         "file": "布料.png",
         "rel_dir": "knowledge/templates/process/cloth"
+      },
+      {
+        "id": "process_cloth_高級布料+",
+        "name": "高級布料+",
+        "label": "高級布料+",
+        "file": "高級布料+.png",
+        "rel_dir": "knowledge/templates/process/cloth",
+        "threshold": 0.97,
+        "template_only": true
       }
     ],
     "medicine": [
@@ -186,6 +195,19 @@
         ],
         "threshold": 0.97,
         "target": true
+      },
+      {
+        "id": "process_medicine_傷痕花粉末",
+        "name": "傷痕花粉末",
+        "label": "傷痕花粉末",
+        "file": "傷痕花粉末.png",
+        "rel_dir": "knowledge/templates/process/medicine",
+        "threshold": 0.97,
+        "template_only": true,
+        "template_variants": [
+          "傷痕花粉末_1920.png",
+          "傷痕花粉末_20261205.png"
+        ]
       }
     ]
   },

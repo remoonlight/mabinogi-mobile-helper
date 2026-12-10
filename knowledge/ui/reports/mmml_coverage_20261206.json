@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-06",
+  "status": "historical_partial_observation",
+  "not_input_authorization": true,
+  "source_text_sha256": "983a54c8c91714ae2c979a095aca99717deaffe604483b49053f38df986d72a0",
+  "sources": [
+    "logs/life_verify_20261001/mmml_reduce_20261206_living_skill_audit.json",
+    "logs/life_verify_20261001/mmml_reduce_20261206_ocr_remaining_partial.json"
+  ],
+  "excluded_business_facilities": [
+    "皮革加工",
+    "食材加工"
+  ],
+  "controls": [
+    {
+      "page": "菜单",
+      "controls": [
+        "角色",
+        "背包",
+        "製作",
+        "關閉"
+      ],
+      "count": 4,
+      "method": "MMML标题／点击事件＋ButtonControl＋布局",
+      "kind": "button"
+    },
+    {
+      "page": "角色分页",
+      "controls": [
+        "生活技能",
+        "關閉"
+      ],
+      "count": 2,
+      "method": "MMML按钮；关闭在角色各分页复用",
+      "kind": "button"
+    },
+    {
+      "page": "生活技能",
+      "controls": [
+        "日常採集",
+        "伐木",
+        "採礦",
+        "採集藥草",
+        "剪羊毛",
+        "收割",
+        "鋤地",
+        "昆蟲採集"
+      ],
+      "count": 8,
+      "method": "MMML完整技能名＋卡片布局",
+      "kind": "button"
+    },
+    {
+      "page": "製作总览左栏",
+      "controls": [
+        "快速製作",
+        "加工",
+        "製作",
+        "鍊金術"
+      ],
+      "count": 4,
+      "method": "MMML文字＋ButtonControl＋布局",
+      "kind": "button"
+    },
+    {
+      "page": "製作总览",
+      "controls": [
+        "關閉"
+      ],
+      "count": 1,
+      "method": "MMML点击事件＋按钮状态，跨四个总览分页复用",
+      "kind": "button"
+    },
+    {
+      "page": "加工总览",
+      "controls": [
+        "金屬加工",
+        "木材加工",
+        "布料加工",
+        "藥品加工"
+      ],
+      "count": 4,
+      "method": "MMML完整标题＋卡片布局",
+      "kind": "button"
+    },
+    {
+      "page": "製作主页",
+      "controls": [
+        "道具"
+      ],
+      "count": 1,
+      "method": "MMML按钮",
+      "kind": "button"
+    },
+    {
+      "page": "金屬加工列表",
+      "controls": [
+        "合金鋼錠",
+        "鋼錠",
+        "鐵錠(鐵礦石)"
+      ],
+      "count": 3,
+      "method": "MMML完整配方名＋可见区域",
+      "kind": "button"
+    },
+    {
+      "page": "木材加工列表",
+      "controls": [
+        "高級木材",
+        "木材+",
+        "木材",
+        "柔軟木材"
+      ],
+      "count": 4,
+      "method": "同上",
+      "kind": "button"
+    },
+    {
+      "page": "布料加工列表",
+      "controls": [
+        "高級布料",
+        "高級布料+",
+        "布料+",
+        "布料"
+      ],
+      "count": 4,
+      "method": "同上",
+      "kind": "button"
+    },
+    {
+      "page": "藥品加工列表",
+      "controls": [
+        "淨淨蘑菇汁液",
+        "淨淨蘑菇孢子",
+        "增幅蘑菇汁液",
+        "增幅蘑菇孢子",
+        "咻咻蘑菇汁液",
+        "咻咻蘑菇孢子",
+        "傷痕花粉末"
+      ],
+      "count": 7,
+      "method": "同上",
+      "kind": "button"
+    },
+    {
+      "page": "加工设施",
+      "controls": [
+        "前往設備",
+        "全部領取"
+      ],
+      "count": 2,
+      "method": "MMML模型标志＋按钮状态",
+      "kind": "button"
+    },
+    {
+      "page": "加工配方详情",
+      "controls": [
+        "前往加工",
+        "加工"
+      ],
+      "count": 2,
+      "method": "MMML完整配方名＋按钮状态",
+      "kind": "button"
+    },
+    {
+      "page": "道具列表",
+      "controls": [
+        "強擊強化秘藥",
+        "連擊強化秘藥"
+      ],
+      "count": 2,
+      "method": "MMML完整标题＋滚动后位置",
+      "kind": "button"
+    },
+    {
+      "page": "加工完成",
+      "controls": [
+        "確認"
+      ],
+      "count": 1,
+      "method": "MMML结果窗＋按钮状态",
+      "kind": "button"
+    },
+    {
+      "page": "樹液獲得方法",
+      "controls": [
+        "伐木"
+      ],
+      "count": 1,
+      "method": "MMML完整名称＋来源行布局，客户区(1450,344)；已只读核对",
+      "kind": "button"
+    },
+    {
+      "page": "道具滚动验证",
+      "controls": [
+        "高級繃帶",
+        "卓越繃帶"
+      ],
+      "count": 2,
+      "method": "MMML布局＋祖先滚动偏移，属于锚点",
+      "kind": "anchor"
+    }
+  ],
+  "skill_lists": [
+    {
+      "skill": "日常採集",
+      "models": 8,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "伐木",
+      "models": 7,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "採礦",
+      "models": 8,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "採集藥草",
+      "models": 14,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "剪羊毛",
+      "models": 4,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "收割",
+      "models": 4,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "鋤地",
+      "models": 6,
+      "visible_boxes": 4
+    },
+    {
+      "skill": "昆蟲採集",
+      "models": 8,
+      "visible_boxes": 4
+    }
+  ],
+  "ocr_fallbacks": [
+    {
+      "skill": "日常採集",
+      "items": [
+        "巢穴",
+        "蜘蛛網",
+        "水井"
+      ],
+      "count": 3
+    },
+    {
+      "skill": "伐木",
+      "items": [
+        "樹木",
+        "尖葉樹",
+        "粗壮樹",
+        "成材樹",
+        "甲胄樹",
+        "幽暮樹"
+      ],
+      "count": 6
+    },
+    {
+      "skill": "採礦",
+      "items": [
+        "礦脈",
+        "鐵礦脈",
+        "冰",
+        "煤炭礦脈",
+        "銅礦脈",
+        "白銅礦脈",
+        "銀礦脈"
+      ],
+      "count": 7
+    },
+    {
+      "skill": "採集藥草",
+      "items": [
+        "藥草",
+        "箭花",
+        "血紅藥草",
+        "新芽蘑菇",
+        "壯壯蘑菇",
+        "毅力草",
+        "躲躲花",
+        "淨淨蘑菇",
+        "傷痕花",
+        "增幅蘑菇"
+      ],
+      "count": 10
+    },
+    {
+      "skill": "剪羊毛",
+      "items": [
+        "羊",
+        "烏雲羊"
+      ],
+      "count": 2
+    },
+    {
+      "skill": "收割",
+      "items": [
+        "小麥",
+        "玉米",
+        "黃豆"
+      ],
+      "count": 3
+    },
+    {
+      "skill": "鋤地",
+      "items": [
+        "馬鈴薯",
+        "洋蔥",
+        "貝類",
+        "防風草"
+      ],
+      "count": 4
+    },
+    {
+      "skill": "昆蟲採集",
+      "items": [
+        "光群",
+        "雪原光群",
+        "寧靜的光群",
+        "溫暖的光群",
+        "冰冷的光群",
+        "荒蕪的昆蟲群"
+      ],
+      "count": 6
+    }
+  ],
+  "totals": {
+    "buttons": 50,
+    "anchors": 2,
+    "models": 59,
+    "visible_boxes": 32,
+    "ocr_fallbacks": 41
+  }
+}

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import ctypes.wintypes as wt
 import struct
+import mmap
+import time
 import threading
 from typing import Callable, Iterator
 
 PROCESS_QUERY_INFORMATION = 0x0400
 PROCESS_VM_READ = 0x0010
+_GAME_WINDOW = 0
 MEM_COMMIT = 0x1000
 MEM_PRIVATE = 0x20000
 PAGE_NOACCESS = 0x01
@@ -40,11 +44,14 @@ kernel32.CloseHandle.argtypes = [wt.HANDLE]
 kernel32.CloseHandle.restype = wt.BOOL
 kernel32.CreateToolhelp32Snapshot.argtypes = [wt.DWORD, wt.DWORD]
 kernel32.CreateToolhelp32Snapshot.restype = wt.HANDLE
-for _module_fn in (kernel32.Module32FirstW, kernel32.Module32NextW):
-    _module_fn.argtypes = [wt.HANDLE, ctypes.c_void_p]
-    _module_fn.restype = wt.BOOL
+_dbghelp = ctypes.WinDLL('dbghelp.dll', winmode=0x800, use_last_error=True)
+_MODULE_CALLBACK = ctypes.WINFUNCTYPE(wt.BOOL, wt.LPCWSTR, ctypes.c_ulonglong, wt.ULONG, ctypes.c_void_p)
+_ENUMERATE_MODULES = _dbghelp.EnumerateLoadedModulesW64
+_ENUMERATE_MODULES.argtypes = [wt.HANDLE, _MODULE_CALLBACK, ctypes.c_void_p]
+_ENUMERATE_MODULES.restype = wt.BOOL
+_MODULE_ENUM_LOCK = threading.RLock()
 
-# 少一次 ctypes 参数编解码；只读扫描热路径。
+
 kernel32.ReadProcessMemory.argtypes = [
     wt.HANDLE,
     ctypes.c_void_p,
@@ -62,10 +69,10 @@ kernel32.VirtualQueryEx.argtypes = [
 kernel32.VirtualQueryEx.restype = ctypes.c_size_t
 
 PAGE_SIZE = 4096
-# 线程内复用 RPM 缓冲，避免每读一次就 ``(c_char * n)()``。
+
 _RPM_TLS = threading.local()
 _RPM_TLS_MAX = 4 * 1024 * 1024
-# 相邻已提交区合并上限：再大就留给堆扫按块读，避免单区吞掉并行。
+
 COALESCE_MAX_SPAN = 16 * 1024 * 1024
 
 
@@ -145,12 +152,14 @@ def pid_from_hwnd(hwnd: int) -> int | None:
     return int(pid.value) or None
 
 
+def bind_game_window(hwnd: int) -> None:
+    global _GAME_WINDOW
+    _GAME_WINDOW=int(hwnd)
+
+
 def find_game_pid(*, hwnd: int | None = None, title_substr: str = "") -> int | None:
-    """优先窗口句柄 → 进程名 → 按标题枚举窗口。"""
-    if hwnd:
-        p = pid_from_hwnd(hwnd)
-        if p:
-            return p
+    target=hwnd or _GAME_WINDOW
+    if target:return pid_from_hwnd(target)
     p = find_pid_by_name("MabinogiMobile.exe") or find_pid_by_name("MabinogiMobile")
     if p:
         return p
@@ -165,7 +174,7 @@ def find_game_pid(*, hwnd: int | None = None, title_substr: str = "") -> int | N
                 return True
             title = win32gui.GetWindowText(h) or ""
             if any(k and k in title for k in keys):
-                # 避免误匹配其它 Mobile 应用：优先含 瑪奇/Mabinogi
+
                 if not any(k in title for k in ("瑪奇", "Mabinogi", "mabinogi")):
                     if "Mobile" in title and "瑪奇" not in title:
                         return True
@@ -209,6 +218,115 @@ def open_process(pid: int):
         kernel32.CloseHandle(h)
         raise
     return h
+
+
+class MemorySnapshot:
+    def __init__(self,handle,*,deadline,reader=None):
+        self.handle=handle
+        self.deadline=deadline
+        self.reader=reader or read_mem
+        self.checked={}
+        self.pages={}
+        self.spans=[]
+
+    def read(self,address,size):
+        if address<1 or size<0 or size>32768 or time.perf_counter()>self.deadline:
+            raise ValueError('budget/address')
+        if (address,size) in self.checked:return self.checked[address,size]
+        position=address;parts=[]
+        while position<address+size:
+            base=position-position%mmap.PAGESIZE
+            if base not in self.pages:
+                block=self.reader(self.handle,base,mmap.PAGESIZE)
+                self.pages[base]=block if block is not None and len(block)==mmap.PAGESIZE else None
+                if self.pages[base] is not None:self.spans.append((base,mmap.PAGESIZE))
+            block=self.pages[base]
+            if block is None:
+                data=self.reader(self.handle,address,size);break
+            count=min(address+size-position,base+mmap.PAGESIZE-position)
+            parts.append(block[position-base:position-base+count]);position+=count
+        else:data=b''.join(parts)
+        if data is None or len(data)!=size:raise ValueError(f'unreadable {address:#x} size={size}')
+        self.checked[address,size]=data
+        return data
+
+    def _recheck_groups(self):
+        page=mmap.PAGESIZE
+        groups=[];owners={}
+        for address,size in sorted(self.spans):
+            if size!=page or address%page or groups and address<groups[-1][1]:break
+            if groups and address==groups[-1][1] and address+size-groups[-1][0]<=32768:
+                groups[-1][1]=address+size
+            else:groups.append([address,address+size,[]])
+            owners[address]=groups[-1]
+        else:
+            for (address,size),data in self.checked.items():
+                group=owners.get(address-address%page)
+                if group is None or size<=0 or address+size>group[1]:break
+                group[2].append((address,size,data))
+            else:
+                for _,_,fields in groups:fields.sort()
+                return groups
+        ranges=[(a,a+n,None) for a,n in self.spans]
+        ranges.extend((a,a+n,(a,n,data)) for (a,n),data in self.checked.items())
+        groups=[]
+        for start,end,field in sorted(ranges,key=lambda r:(r[0],r[1])):
+            if groups and start<=groups[-1][1] and max(end,groups[-1][1])-groups[-1][0]<=32768:
+                groups[-1][1]=max(end,groups[-1][1])
+                if field is not None:groups[-1][2].append(field)
+            else:groups.append([start,end,[] if field is None else [field]])
+        return groups
+
+    def validate(self,diagnostics=None):
+        groups=self._recheck_groups()
+        for start,end,fields in groups:
+            if time.perf_counter()>self.deadline:
+                if diagnostics is not None:diagnostics['error']='budget:recheck'
+                return False
+            current=self.reader(self.handle,start,end-start)
+            if current is None or len(current)!=end-start:
+                if diagnostics is not None:diagnostics['error']=f'unreadable:recheck:{start:#x}/{end-start}'
+                return False
+            if all(type(self.pages.get(a)) is bytes and self.pages[a]==current[a-start:a-start+mmap.PAGESIZE]
+                   for a in range(start,end,mmap.PAGESIZE)):
+                continue
+            for address,size,old in fields:
+                if current[address-start:address-start+size]!=old:
+                    if diagnostics is not None:diagnostics['error']=f'changed:{address:#x}/{size}'
+                    return False
+        return time.perf_counter()<=self.deadline
+
+
+class ProcessReader:
+    def __init__(self) -> None:
+        self._pid: int | None = None
+        self._h = None
+        self._ga: int | None = None
+        self.last_error: str | None = None
+
+    def close(self) -> None:
+        if self._h:
+            close_handle(self._h)
+            self._h = None
+
+    def _ensure(self) -> bool:
+        if self._h and self._ga:
+            return True
+        pid = find_game_pid()
+        if not pid:
+            self.last_error = "process_not_found"
+            return False
+        h = open_process(pid)
+        if not h:
+            self.last_error = "open_process_failed"
+            return False
+        ga = find_module_base(pid, "GameAssembly.dll")
+        if not ga:
+            close_handle(h)
+            self.last_error = "gameassembly_not_found"
+            return False
+        self._pid, self._h, self._ga = pid, h, ga
+        return True
 
 
 def process_birth(handle) -> int:
@@ -320,10 +438,7 @@ def read_mem_into(hproc, addr: int, buf, size: int) -> int:
             hproc, ctypes.c_void_p(addr), buf, size, ctypes.byref(nread)
         )
     )
-    got = int(nread.value)
-    if not ok or got <= 0:
-        return 0
-    return got
+    return int(nread.value) if ok else 0
 
 
 def read_chunk(hproc, addr: int, size: int) -> tuple[bytearray, int] | None:
@@ -333,11 +448,8 @@ def read_chunk(hproc, addr: int, size: int) -> tuple[bytearray, int] | None:
     if size > _RPM_TLS_MAX:
         ba = bytearray(size)
         ctype = (ctypes.c_char * size).from_buffer(ba)
-        got = read_mem_into(hproc, addr, ctype, size)
-        if got <= 0:
-            return None
-        return ba, got
-    ba, ctype = _rpm_dest(size)
+    else:
+        ba, ctype = _rpm_dest(size)
     got = read_mem_into(hproc, addr, ctype, size)
     if got <= 0:
         return None
@@ -349,7 +461,14 @@ def read_mem(hproc, addr: int, size: int) -> bytes | None:
     if not chunk:
         return None
     ba, got = chunk
-    return bytes(ba[:got])
+    return bytes(ba) if got == len(ba) else bytes(ba[:got])
+
+
+def read_signed(hproc, addr: int, size: int, reader) -> int | None:
+    raw = reader(hproc, addr, size)
+    if not raw or len(raw) < size:
+        return None
+    return struct.unpack("<i" if size == 4 else "<q", raw)[0]
 
 
 def read_floats(hproc, addr: int, count: int = 3) -> tuple[float, ...] | None:
@@ -400,51 +519,34 @@ def decode_utf16_le(raw: bytes | None) -> str | None:
 
 
 def process_modules(pid: int) -> dict[str, tuple[int, str]]:
-    """Module addresses and actual loaded paths from the selected process."""
-    TH32CS_SNAPMODULE = 0x00000008
-    TH32CS_SNAPMODULE32 = 0x00000010
-
-    class MODULEENTRY32W(ctypes.Structure):
-        _fields_ = [
-            ("dwSize", wt.DWORD),
-            ("th32ModuleID", wt.DWORD),
-            ("th32ProcessID", wt.DWORD),
-            ("GlblcntUsage", wt.DWORD),
-            ("ProccntUsage", wt.DWORD),
-            ("modBaseAddr", ctypes.c_void_p),
-            ("modBaseSize", wt.DWORD),
-            ("hModule", wt.HMODULE),
-            ("szModule", ctypes.c_wchar * 256),
-            ("szExePath", ctypes.c_wchar * 260),
-        ]
-
-    snap = kernel32.CreateToolhelp32Snapshot(
-        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, wt.DWORD(pid)
-    )
-    invalid = ctypes.c_void_p(-1).value
-    if not snap or snap == invalid:
-        return {}
-    me = MODULEENTRY32W()
-    me.dwSize = ctypes.sizeof(MODULEENTRY32W)
-    ok = kernel32.Module32FirstW(snap, ctypes.byref(me))
-    found = {}
-    try:
-        while ok:
-            name = str(me.szModule)
-            name = {'gameassembly.dll': 'GameAssembly.dll', 'unityplayer.dll': 'UnityPlayer.dll'}.get(name.lower(), name)
-            value = (int(me.modBaseAddr or 0), str(me.szExePath))
-            if name in found and found[name] != value:
-                if name in {'GameAssembly.dll', 'UnityPlayer.dll'}:
-                    raise OSError('ambiguous loaded module name: '+name)
-                # Vendor SDKs can legitimately load the same basename from two
-                # directories. They do not identify the client layout. Keep the
-                # ambiguity explicit without blocking unrelated client reads.
-                value = (0, '')
-            found[name] = value
-            ok = kernel32.Module32NextW(snap, ctypes.byref(me))
-    finally:
-        kernel32.CloseHandle(snap)
-    return found
+    pid = wt.DWORD(pid).value or os.getpid()
+    with _MODULE_ENUM_LOCK:
+        handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+        if not handle:
+            return {}
+        try:
+            found, errors = {}, []
+            @_MODULE_CALLBACK
+            def collect(path, base, size, context):
+                try:
+                    name = path.replace('/', '\\').rsplit('\\', 1)[-1]
+                    name = {'gameassembly.dll': 'GameAssembly.dll', 'unityplayer.dll': 'UnityPlayer.dll'}.get(name.lower(), name)
+                    value = (int(base), path)
+                    if name in found and found[name] != value:
+                        if name in {'GameAssembly.dll', 'UnityPlayer.dll'}:
+                            raise OSError('ambiguous loaded module name: ' + name)
+                        value = (0, '')
+                    found[name] = value
+                    return True
+                except BaseException as exc:
+                    errors.append(exc)
+                    return False
+            ok = _ENUMERATE_MODULES(handle, collect, None)
+            if errors:
+                raise errors[0]
+            return found if ok else {}
+        finally:
+            kernel32.CloseHandle(handle)
 
 
 def find_module_base(pid: int, module_name: str) -> int | None:

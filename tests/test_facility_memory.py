@@ -1,4 +1,4 @@
-"""Active facility widgets replace repeated OCR without relaxing claim gates."""
+
 import copy
 import json
 from pathlib import Path
@@ -33,8 +33,7 @@ def view():
 @pytest.mark.parametrize('kind,point', [('go_equip',[223,305]),('claim_all',[187,1087])])
 def test_live_widgets_locate_without_templates_or_ocr(monkeypatch,kind,point):
     def forbidden(*a,**k):pytest.fail('memory widget must not run image/OCR')
-    monkeypatch.setattr(sense,'_ocr_lines',forbidden)
-    monkeypatch.setattr(sense,'match_template',forbidden)
+    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     fn=sense.locate_go_equip if kind=='go_equip' else sense.locate_claim_all
     hit=fn(np.zeros((1440,1920,3),np.uint8),memory_view=view(),facility='metal')
     assert hit['ok'] and hit['src']=='memory'
@@ -51,7 +50,6 @@ def test_actual_wood_facility_does_not_borrow_metal_identity(monkeypatch):
     row=sample('wood_away');fact=select_facility_view(row['render'],row['facility_type'])
     assert fact['facility']=='wood'
     frame=np.zeros((1440,1920,3),np.uint8)
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('OCR ran'))
     assert sense.locate_go_equip(frame,memory_view=fact,facility='wood')['ok']
     assert not sense.locate_claim_all(frame,memory_view=fact,facility='wood')['ok']
     assert not sense.locate_go_equip(frame,memory_view=fact,facility='metal')['ok']
@@ -84,7 +82,6 @@ def test_claim_widget_presence_is_not_claimable(mutation):
     assert not hit['ok'] and hit['src']=='memory'
 
 def test_other_facility_and_wrong_client_aspect_are_rejected_without_ocr(monkeypatch):
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('wrong memory page must stop'))
     fact=view()
     assert not sense.locate_go_equip(np.zeros((1440,1920,3),np.uint8),memory_view=fact,facility='wood')['ok']
     assert not sense.locate_claim_all(np.zeros((1000,1920,3),np.uint8),memory_view=fact,facility='metal')['ok']
@@ -96,7 +93,7 @@ def test_three_actual_scenes_use_model_permission_instead_of_retained_control(na
     assert fact['buttons']['go_equip']['present'] is go
     assert fact['buttons']['claim_all']['usable'] is claim
     if name=='metal_empty':
-        # Actual empty frame retains label, enabled control and canExecute=true.
+
         assert fact['buttons']['claim_all']['present'] is True
         button=next(e for e in row['render']['elements'] if e['ptr']==fact['buttons']['claim_all']['element'])
         assert button['enabled']==1 and button['can_execute']=='0101'
@@ -114,7 +111,7 @@ def test_unregistered_model_schema_or_boolean_is_unknown(mutation):
     assert select_facility_view(row['render'],0) is None
 
 def arena(row,monkeypatch):
-    """Only injected bytes; no external handles, process lookup or game reads."""
+
     import struct
     from mm_assist.memory.readers import facility_ui as mod
     off={k:int(v,16) for k,v in mod._config()['offsets'].items()}
@@ -221,10 +218,9 @@ def test_real_claim_chain_uses_memory_and_retains_independent_result_check(monke
     from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
     reset_stage_gates_for_tests()
     row=sample(scene);fact=select_facility_view(row['render'],0);clicks=[]
-    # The recorded fixture is the facility overview, regardless of the live
-    # status bar's current page. Keep offline tests independent of its files.
+
+
     monkeypatch.setattr(ui_act,'stack_has_facility_recipe',lambda:False)
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('OCR ran'))
     monkeypatch.setattr(sense,'detect_facility_page',lambda *a,**k:pytest.fail('image identity ran'))
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_act,'stack_has_common_popup',lambda **k:False)
@@ -256,7 +252,6 @@ def test_claim_rechecks_after_recognition_and_does_not_click_old_memory(monkeypa
         if reads<=4:return copy.deepcopy(initial)
         if change=='pid_changed':return copy.deepcopy(initial if reads==5 else later)
         return copy.deepcopy(later)
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('changed memory must not run OCR'))
     monkeypatch.setattr(sense,'detect_facility_page',lambda *a,**k:pytest.fail('changed memory must not use old pixels'))
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_act,'stack_has_common_popup',lambda **k:False)
@@ -277,7 +272,6 @@ def test_memory_unavailable_never_degrades_business_buttons_to_ocr(monkeypatch):
     from mm_assist.life_execute import medicine_process as process,ui_act
     from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
     reset_stage_gates_for_tests();clicks=[]
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('business OCR fallback ran'))
     monkeypatch.setattr(sense,'detect_facility_page',lambda *a,**k:{'ok':True,'facility':'metal'})
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_act,'stack_has_facility_recipe',lambda **k:False)
@@ -309,7 +303,6 @@ def test_memory_claim_travels_first_then_uses_new_arrival_view(monkeypatch):
             return 0
         state['stp']+=1
         return 1 if state['stp']==1 else 0
-    monkeypatch.setattr(sense,'_ocr_lines',lambda *a,**k:pytest.fail('OCR ran'))
     monkeypatch.setattr(sense,'detect_facility_page',lambda *a,**k:pytest.fail('image identity ran'))
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_act,'stack_has_common_popup',lambda **k:False)
@@ -317,8 +310,8 @@ def test_memory_claim_travels_first_then_uses_new_arrival_view(monkeypatch):
     monkeypatch.setattr(ui_act,'stack_has_facility_result',lambda **k:state['result'])
     monkeypatch.setattr(ui_act,'dismiss_facility_result',lambda *a,**k:None)
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.skip_wait_ui_params',lambda:False)
-    # Exercise the real two-beat gate with injected samples; never depend on
-    # a running state-watch advancing its production files during this test.
+
+
     samples=count(1)
     monkeypatch.setattr(ui_logic,'ui_param_stamps',lambda **k:(float(next(samples)),1.0))
     monkeypatch.setattr(ui_logic,'_ui_stack_sample_ts',lambda **k:float(next(samples)))

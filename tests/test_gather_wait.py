@@ -1,4 +1,5 @@
 from __future__ import annotations
+from native_geometry import synthetic_frame
 
 import json
 import os
@@ -59,11 +60,12 @@ def test_busy_with_bag_gain_is_not_done():
 def test_busy_then_none_is_not_idle():
     clock = _Clock()
     seq = [GatherObservation(stp=1, page="main_hud", fresh=True)]
+    seen = []
 
     def observe() -> GatherObservation:
-        if seq:
-            return seq[0]
-        return GatherObservation(stp=None, page="unknown", fresh=False)
+        obs = seq.pop(0) if seq else GatherObservation(stp=None, page="unknown", fresh=False)
+        seen.append(obs.stp)
+        return obs
 
     r = wait_gather_idle(
         observe=observe,
@@ -75,6 +77,7 @@ def test_busy_then_none_is_not_idle():
     assert r.ok is False
     assert r.status == "gather_pending"
     assert "待机" not in (r.message or "")
+    assert seen[0] == 1 and set(seen[1:]) == {None}
 
 
 def test_stale_or_unknown_page_is_not_idle():
@@ -262,29 +265,11 @@ def _hud_fix(name: str):
     import cv2
 
     path = Path(__file__).resolve().parent / "fixtures" / "gather_hud" / name
-    frame = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    frame = synthetic_frame(path)
     assert frame is not None and frame.size > 0
     return frame
 
 
-def _seed_hud_assets(dst: Path) -> None:
-    import shutil
-
-    from mm_assist.config import ROOT
-
-    files = [
-        Path("knowledge") / "ui" / "contracts" / "main_hud_entry_capture.json",
-    ]
-    src_dir = ROOT / "knowledge" / "templates" / "hud_entries"
-    for src in files:
-        target = dst / src
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / src, target)
-    if src_dir.is_dir():
-        for png in src_dir.glob("*.png"):
-            target = dst / "knowledge" / "templates" / "hud_entries" / png.name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(png, target)
 
 
 def test_read_gather_observation_empty_stack_without_hud_is_not_idle(tmp_path):
@@ -389,9 +374,10 @@ def test_read_gather_observation_cutscene_frame_is_not_idle(tmp_path):
     assert grabs["n"] >= 1
 
 
-def test_read_gather_observation_idle_hud_frame_is_idle(tmp_path):
+def test_read_gather_observation_idle_hud_frame_is_idle(tmp_path, monkeypatch):
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     now = 1_000.0
-    _seed_hud_assets(tmp_path)
     _write_state_ui(tmp_path, now=now, stp=0)
     idle = _hud_fix("idle_main_hud.png")
     obs = read_gather_observation(root=tmp_path, now=now, grab=lambda: idle)
@@ -462,11 +448,12 @@ def test_wait_cutscene_after_busy_is_pending_not_done(tmp_path):
     assert scans["n"] >= 1
 
 
-def test_wait_real_idle_hud_stable_hold_completes_once(tmp_path):
+def test_wait_real_idle_hud_stable_hold_completes_once(tmp_path, monkeypatch):
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     from mm_assist.life_execute.gather_wait import HUD_GRAB_PERIOD_S, POLL_S
 
     clock = _Clock(1_000.0)
-    _seed_hud_assets(tmp_path)
     _write_state_ui(tmp_path, now=clock.t, stp=1)
     idle = _hud_fix("idle_main_hud.png")
     grabs = {"n": 0}
@@ -561,6 +548,8 @@ def test_wait_issued_unknown_hangs_unissued_is_no_stp():
 
 
 def test_default_wait_uses_file_observation_not_stp_parts(tmp_path, monkeypatch):
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     from mm_assist.life_execute import gather_wait as gw
 
     clock = _Clock(1_000.0)
@@ -571,7 +560,6 @@ def test_default_wait_uses_file_observation_not_stp_parts(tmp_path, monkeypatch)
 
     monkeypatch.setattr(gw, "observation_from_parts", boom)
 
-    _seed_hud_assets(tmp_path)
     idle = _hud_fix("idle_main_hud.png")
 
     def write(now: float) -> None:
@@ -598,88 +586,53 @@ def test_default_wait_uses_file_observation_not_stp_parts(tmp_path, monkeypatch)
 
 
 def test_skill_nearby_default_chain_reads_state_ui_file(tmp_path, monkeypatch):
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     import numpy as np
     from mm_assist.life_execute import gather_wait as gw
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import ExecuteResult
-
-    clock = _Clock(2_000.0)
+    clock = _Clock(2000.0)
     clicks: list[tuple[int, int]] = []
-    state = {"stp": 1}
+    state = {'stp': 1}
 
     def boom(**_k):
-        raise AssertionError("executor default wait must not use observation_from_parts")
-
-    # This test supplies a HUD fixture for the subsequent idle wait. Inject the
-    # independent target proof, now required for the registered copper title.
-    monkeypatch.setattr('mm_assist.life_plan.node_inspect.gather_detail_for_target',
-                        lambda frame, target: 'gather_detail:銅礦脈')
-    monkeypatch.setattr(gw, "observation_from_parts", boom)
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "gather_detail:銅礦脈", "zh": "技能详情-銅礦脈"},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("gather_detail", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.perception.item_sense.locate_find_nearby",
-        lambda *a, **k: {"ok": True, "cx": 30, "cy": 40},
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.prepare_to",
-        lambda *_a, **_k: ExecuteResult(ok=True, status="at_node", message="ok"),
-    )
+        raise AssertionError('executor default wait must not use observation_from_parts')
+    monkeypatch.setattr(gw, 'observation_from_parts', boom)
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_detail:銅礦脈', 'zh': '技能详情-銅礦脈'})
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node', lambda **k: UiWhere('gather_detail', 1, 0, 0, 'mem'))
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'cx': 30, 'cy': 40})
+    monkeypatch.setattr('mm_assist.life_execute.ui_act.prepare_to', lambda *_a, **_k: ExecuteResult(ok=True, status='at_node', message='ok'))
 
     def write(now: float) -> None:
-        _write_state_ui(tmp_path, now=now, stp=state["stp"])
-
-    idle = _hud_fix("idle_main_hud.png")
-    _seed_hud_assets(tmp_path)
+        _write_state_ui(tmp_path, now=now, stp=state['stp'])
+    idle = _hud_fix('idle_main_hud.png')
     write(clock.t)
 
     def sleep(s: float) -> None:
         clock.t += float(s)
-        state["stp"] = 0
+        state['stp'] = 0
         write(clock.t)
 
     def click(x: int, y: int) -> bool:
         clicks.append((x, y))
         return True
-
-    r = execute_skill_nearby(
-        skill_id="mine",
-        item_name="銅礦脈",
-        output="銅礦石",
-        do_click=click,
-        grab=lambda: idle,
-        now_fn=clock.now,
-        sleep_fn=sleep,
-        hold_s=0.0,
-        wait_s=5.0,
-        root=tmp_path,
-    )
+    from synthetic_skill_facts import transition_io
+    sim_click, native_resolve = transition_io('mine', '銅礦脈', click, start_detail=True)
+    r = execute_skill_nearby(skill_id='mine', item_name='銅礦脈', output='銅礦石', do_click=sim_click, grab=lambda: idle, now_fn=clock.now, sleep_fn=sleep, hold_s=0.0, wait_s=5.0, root=tmp_path, resolve=native_resolve)
     assert clicks == [(30, 40)]
     assert r.ok is True
-    assert r.status == "done"
+    assert r.status == 'done'
     assert r.action_started is True
 
 
-def test_hud_templates_missing_from_caller_root_do_not_use_default_root(tmp_path):
-    now = 1_000.0
-    _write_state_ui(tmp_path, now=now, stp=0)
-    idle = _hud_fix("idle_main_hud.png")
-    obs = read_gather_observation(root=tmp_path, now=now, grab=lambda: idle)
-    assert (tmp_path / "knowledge" / "templates" / "hud_entries").exists() is False
-    assert obs.page == "unknown"
-    assert is_gather_idle(obs) is False
 
 
-def test_explicit_bad_frame_timestamps_are_rejected(tmp_path):
+def test_explicit_bad_frame_timestamps_are_rejected(tmp_path, monkeypatch):
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     now = 1_000.0
-    _seed_hud_assets(tmp_path)
     _write_state_ui(tmp_path, now=now, stp=0)
     idle = _hud_fix("idle_main_hud.png")
 

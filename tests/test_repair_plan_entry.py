@@ -1,8 +1,7 @@
-"""A repair plan must reach its own page preparation from an open facility."""
 from types import SimpleNamespace
 import time
 
-import numpy as np
+from mm_assist.life_plan.game_stop import ClientGeometry
 import pytest
 
 from mm_assist.life_execute import repair, ui_act, ui_logic, ui_nav, ui_recover
@@ -19,12 +18,11 @@ def test_repair_plan_prepares_open_facility_before_repairing(monkeypatch, arrive
     following = PlanItem("p2", "feed", "投料 高級木材", facility="wood", recipe="高級木材")
     monkeypatch.setattr(controller, "plan_life", lambda *a, **k: [current, following])
     controller.start_life(snapshot=LifeSnapshot(ok=True), now=1000)
-    # Reproduce the production gate: stp=0, but the current page is a facility.
     monkeypatch.setattr(ui_logic, "skip_wait_ui_params", lambda: False)
     monkeypatch.setattr(ui_act, "inspect_is_hud_idle", lambda: False)
     monkeypatch.setattr("mm_assist.perception.state_ui.read_state_ui",
                         lambda **k: SimpleNamespace(stp=0))
-    frame = np.zeros((1442, 1912, 3), dtype=np.uint8)
+    frame = ClientGeometry((1442, 1912))
     monkeypatch.setattr("mm_assist.platform.capture.grab_client", lambda win: frame)
     clicks, repairs, progress, keys = [], [], [], []
     original_prepare = ui_act.prepare_to
@@ -41,8 +39,6 @@ def test_repair_plan_prepares_open_facility_before_repairing(monkeypatch, arrive
     monkeypatch.setattr(ui_act, "prepare_to", prepare)
     original_recover = ui_recover.recover_once
     def recover(trigger, **kwargs):
-        # User changed recovery from a repeated prepare_to chain to Esc.
-        # Preserve the real pump, recovery budget and unchanged-page failure.
         return original_recover(trigger, grab=lambda: frame,
             press_esc=lambda: keys.append(1), sleep_fn=lambda _: None,
             resolve=lambda _: ui_logic.UiWhere('facility:wood', 0, 0, 0, 'fixture',
@@ -66,7 +62,6 @@ def test_repair_plan_prepares_open_facility_before_repairing(monkeypatch, arrive
         bar_ui.pump_life_once(SimpleNamespace(incomplete_plan_policy="pause"), object())
         assert progress == ["main_hud"]
         assert keys == ([] if arrived else [1, 1])
-        # Two recovery attempts still cannot permit a third unverified close.
         assert clicks == [(1848, 57)]
         assert repairs == (["repair"] if arrived else [])
         assert controller.get_controller().current == following

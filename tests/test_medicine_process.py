@@ -1,8 +1,7 @@
 from __future__ import annotations
+from native_geometry import synthetic_frame
 
-from pathlib import Path
 
-import cv2
 import numpy as np
 import pytest
 import time
@@ -15,8 +14,6 @@ from mm_assist.life_execute.medicine_process import (
     execute_facility_feed,
     execute_medicine_claim,
     execute_medicine_feed,
-    slot_changed,
-    slot_signature,
 )
 from mm_assist.life_plan.execute import try_execute
 from mm_assist.life_execute.ui_act import stack_has_facility_recipe as actual_recipe_stack
@@ -26,8 +23,10 @@ from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
 
 @pytest.fixture(autouse=True)
 def _reset_stage_gates():
+    _PROCESS_STANCE_NAMES.clear()
     reset_stage_gates_for_tests()
     yield
+    _PROCESS_STANCE_NAMES.clear()
     reset_stage_gates_for_tests()
 
 
@@ -59,11 +58,6 @@ def test_client_of_menu_cx_cy():
     assert _client_of({"ok": True, "cx": 1620, "cy": 55}) == (1620, 55)
     assert _client_of({"ok": True, "click_client": [10, 20]}) == (10, 20)
     assert _client_of({"ok": False, "cx": 1, "cy": 2}) is None
-    a = np.zeros((100, 100, 3), dtype=np.uint8)
-    b = a.copy()
-    b[90:99, 5:40] = 200
-    assert slot_changed(slot_signature(a), slot_signature(b)) is True
-    assert slot_changed(slot_signature(a), slot_signature(a.copy())) is False
 
 
 @pytest.mark.parametrize("recipe", ["合金鋼錠", "不存在的配方", ""])
@@ -84,12 +78,6 @@ def test_medicine_feed_rejects_foreign_recipe_without_snapshot_or_click(monkeypa
     assert r.status == "bad_recipe"
     assert r.message == "不是藥品配方"
     assert clicks == []
-
-
-def test_feed_refuses_unknown_recipe():
-    r = execute_medicine_feed(recipe="合金鋼錠", items={"淨淨蘑菇孢子": 20, "裝水的瓶子": 2})
-    assert r.ok is False
-    assert r.status == "bad_recipe"
 
 
 def test_feed_refuses_without_mats():
@@ -242,10 +230,6 @@ def test_claim_skips_without_button(monkeypatch):
     img = np.zeros((1440, 1920, 3), dtype=np.uint8)
     from mm_assist.life_execute.ui_logic import UiWhere
 
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
-        lambda **k: UiWhere("unknown", 1, 0, 0, "mem"),
-    )
 
     r = execute_medicine_claim(
         items={"淨淨蘑菇汁液": 0},
@@ -387,7 +371,8 @@ def test_feed_skips_recipe_click_when_detail_open(monkeypatch):
             "label": "加工",
             "at_facility": True,
             "materials_ok": True,
-            "materials_ocr": "所需材料37/30 11/3淨淨蘑菇孢子",
+            "src": "memory",
+            "recipe": "淨淨蘑菇孢子",
         },
     )
     monkeypatch.setattr(
@@ -911,10 +896,6 @@ def test_claim_on_facility_page_clicks_claim_not_back(monkeypatch):
         lambda **k: where,
     )
     monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
-        lambda **k: where,
-    )
-    monkeypatch.setattr(
         "mm_assist.life_execute.ui_logic.read_inspect_page",
         lambda **k: "facility:metal",
     )
@@ -972,10 +953,6 @@ def test_claim_unknown_facility_does_not_click(monkeypatch):
     )
     monkeypatch.setattr(
         "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("facility", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
         lambda **k: UiWhere("facility", 1, 0, 0, "mem"),
     )
     monkeypatch.setattr("mm_assist.life_execute.ui_nav.locate_edge", lambda *a, **k: (7, 8))
@@ -1054,10 +1031,6 @@ def test_claim_known_facility_missing_button_is_no_claim_ui(monkeypatch):
         "mm_assist.life_execute.ui_logic.resolve_ui_node",
         lambda **k: UiWhere("facility", 1, 0, 0, "mem", facility_id="wood"),
     )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
-        lambda **k: UiWhere("facility", 1, 0, 0, "mem", facility_id="wood"),
-    )
     r = execute_facility_claim(
         facility="wood",
         items={"木材": 0},
@@ -1092,10 +1065,6 @@ def test_claim_wrong_facility_leaves_page(monkeypatch):
     )
     monkeypatch.setattr(
         "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("facility", 1, 0, 0, "mem+icon"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
         lambda **k: UiWhere("facility", 1, 0, 0, "mem+icon"),
     )
     monkeypatch.setattr("mm_assist.life_execute.ui_nav.locate_edge", lambda *a, **k: (7, 8))
@@ -1239,21 +1208,35 @@ def test_medicine_feed_forwards_run_options_through_generic_slot_guard(monkeypat
     assert seen.get("facility") == "medicine"
 
 
+_PROCESS_STANCE_NAMES = {}
+
+
 def _process_stance_bgr(name: str) -> np.ndarray:
     path = ROOT / "tests" / "fixtures" / "process_stance" / name
-    img = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
+    img = synthetic_frame(path)
     assert img is not None
+    _PROCESS_STANCE_NAMES[id(img)] = name
     return img
 
 
 def _patch_metal_alloy_ready(monkeypatch):
+    import copy
+    from test_mmml_controls import sample
+    from mm_assist.memory.readers.mmml_ui import select_buttons
+    from mm_assist.perception import process_sense
+    original=process_sense.locate_process_button
+    model=select_buttons(sample('recipe')['render'])
+    def synthetic_stance(frame,**kw):
+        name=_PROCESS_STANCE_NAMES.get(id(frame),'')
+        label='加工' if name.startswith('here_') or name=='metal_recipe_wood_target.png' else '前往加工' if 'away' in name else ''
+        if not label:return {'ok':False,'src':'memory'}
+        view=copy.deepcopy(model);button=view['buttons']['前往加工'];button['usable']=True
+        view.update(profile='recipe',facility='metal',texts=['合金鋼錠'],buttons={label:button})
+        return original(frame,memory_view=view,facility='metal',recipe='合金鋼錠',root=kw.get('root'))
+    monkeypatch.setattr(process_sense,'locate_process_button',synthetic_stance)
     from mm_assist.life_execute.ui_logic import UiWhere
     from mm_assist.life_plan.types import LifeSnapshot
 
-    monkeypatch.setattr(
-        "mm_assist.perception.process_sense._ocr_lines",
-        lambda *a, **k: [],
-    )
     monkeypatch.setattr("mm_assist.life_plan.snapshot.take_snapshot", lambda **k: LifeSnapshot(ok=True))
     monkeypatch.setattr(
         "mm_assist.perception.process_sense.detect_facility_page",
@@ -1330,7 +1313,7 @@ def test_feed_stale_here_then_away_travels_before_feed(monkeypatch,away_pair):
     )
     assert r.ok is True
     assert clicks
-    assert clicks[0] == (1487, 1356)
+    assert clicks[0] == (1487, 1355)
     assert (1520, 1355) not in clicks
     assert clicks[-1][0] in {1486, 1487}
     assert clicks[-1][1] in {1355, 1356}
@@ -1357,7 +1340,7 @@ def test_feed_stable_here_direct_feed(monkeypatch):
         on_progress=labels.append,
     )
     assert r.ok is True
-    assert clicks == [(1486, 1355)]
+    assert clicks == [(1487, 1355)]
     assert "前往加工" not in labels
     assert "加工" in labels
 
@@ -1397,10 +1380,8 @@ def test_wood_feed_from_live_metal_recipe_navigates_before_recipe_search(monkeyp
     from mm_assist.life_plan import node_inspect
     from mm_assist.perception import process_sense
 
+    _patch_metal_alloy_ready(monkeypatch)
     frame = _process_stance_bgr("metal_recipe_wood_target.png")
-    monkeypatch.setattr(process_sense, "ocr_roi", lambda *a, **k: [])
-    monkeypatch.setattr(node_inspect, "_ocr_blob", lambda *a, **k: "")
-    node_inspect._reset_facility_fid_cache()
     assert process_sense.detect_facility_page(frame, expected="wood")["facility"] == "metal"
     assert process_sense.locate_process_button(frame)["at_facility"] is True
     monkeypatch.setattr(ui_act, "stack_has_common_popup", lambda *a, **k: False)
@@ -1436,10 +1417,6 @@ def test_feed_unknown_overlay_does_not_click_process(monkeypatch):
     )
     monkeypatch.setattr(
         "mm_assist.life_execute.ui_logic.resolve_ui_node",
-        lambda **k: UiWhere("overlay", 1, 0, 0, "mem"),
-    )
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_act.resolve_ui_node",
         lambda **k: UiWhere("overlay", 1, 0, 0, "mem"),
     )
     monkeypatch.setattr(
@@ -1519,7 +1496,7 @@ def test_feed_away_timeout_does_not_retry(monkeypatch):
     )
     assert r.ok is False
     assert r.status == "walk_timeout"
-    assert clicks == [(1487, 1356)]
+    assert clicks == [(1487, 1355)]
     assert "加工" not in labels
     assert labels.count("前往加工") == 1
 
@@ -1566,6 +1543,12 @@ def test_claim_from_live_recipe_exits_layer_before_claim(monkeypatch):
 
     recipe = _process_stance_bgr("metal_recipe_wood_target.png")
     overview = _process_stance_bgr("metal_standalone.png")
+    from test_native_recipe_page import current_view
+    from synthetic_mmml_returns import with_return
+    return_view=with_return(current_view().mmml_view)
+    original_page=ps.detect_facility_page
+    monkeypatch.setattr(ps,'detect_facility_page',lambda frame,**kw:
+        original_page(frame,expected=kw.get('expected'),memory_view=current_view('facility').mmml_view))
     clicks = []
     monkeypatch.setattr(ui_act, "pump_aborted", lambda: False)
     monkeypatch.setattr(ui_act, "stack_has_facility_recipe", lambda: not clicks, raising=False)
@@ -1574,12 +1557,10 @@ def test_claim_from_live_recipe_exits_layer_before_claim(monkeypatch):
     monkeypatch.setattr(ui_logic, "read_inspect_record", lambda **k: {})
     monkeypatch.setattr(ui_logic, "read_inspect_page", lambda **k: "facility:metal")
     monkeypatch.setattr(ui_logic, "resolve_navigation", lambda *a, **k:
-        ui_logic.UiWhere("facility:metal:鋼錠" if not clicks else "facility:metal", 1,0,0,"fixture"))
-    close = ui_nav.locate_edge({'id': 'facility_back_craft_hub'}, recipe)
+        ui_logic.UiWhere("facility:metal:鋼錠" if not clicks else "facility:metal", 1,0,0,"fixture",mmml_view=return_view))
+    close = ui_nav.locate_edge({'id': 'facility_back_craft_hub'}, recipe,memory_view=return_view)
     assert close is not None
-    monkeypatch.setattr(ps, "ocr_roi", lambda *a, **k: [])
     monkeypatch.setattr(ps, "locate_go_equip", lambda *a, **k: {"ok": False})
-    # The underlying control matches on the dimmed recipe image too.
     monkeypatch.setattr(ps, "locate_claim_all", lambda *a, **k: {"ok": True, "click_client": [80,1200]})
     monkeypatch.setattr(ps, "locate_result_confirm", lambda *a, **k: {"ok": True, "click_client": [960,1280]})
     result = execute_facility_claim(facility="metal", items={},

@@ -1,0 +1,26 @@
+{
+  "source": "user supplied 2026-10-06 full window",
+  "source_window": "tests/fixtures/process_stance/go_facility_kuhan_20261006_window.png",
+  "source_window_sha256": "97e1182d356b73004b2830d01f85c353229b8e4d19ecfcc2461d23cbae8245eb",
+  "source_frame": "tests/fixtures/process_stance/go_facility_kuhan_20261006.png",
+  "source_sha256": "48de7640e31026a18df80c1ef279994e0b65ba504f508adad0237af138764b19",
+  "client_from_window_px": [
+    2,
+    58,
+    1912,
+    1442
+  ],
+  "source_dimensions": [
+    1912,
+    1442
+  ],
+  "expected_confirm_rect_px": [
+    962,
+    1251,
+    326,
+    95
+  ],
+  "coordinate_source": "green confirm button component from original client pixels; offline expectation only, not runtime fallback",
+  "visible_text": "這附近沒有金屬加工設備。要前往庫漢嗎？",
+  "policy": "user requests confirm this travel popup regardless of destination; no live input"
+}

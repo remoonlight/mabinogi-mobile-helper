@@ -1,11 +1,9 @@
-"""按 ui_transition_review / ui_transition_graph 允许边切换。禁止边不走。"""
 
 from __future__ import annotations
 
 from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_time
 
 import json
-import math
 import time
 from collections import deque
 from functools import lru_cache
@@ -13,22 +11,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from mm_assist.config import ROOT
-from mm_assist.life_execute.ui_logic import (
-    craft_hub_visible,
-    graph_node,
-    hud_page_pending,
-    is_craft_shell,
-    observe,
-    Observation,
-    recognized_click_xy,
-    read_inspect_record,
-    resolve_navigation,
-    skip_click,
-    skip_wait_ui_params,
-    ui_param_key,
-    ui_param_stamps,  # Compatibility export used by diagnostic-file regression tests.
-)
+from mm_assist.life_execute.ui_logic import graph_node, hud_page_pending, is_craft_shell, observe, Observation, recognized_click_xy, read_inspect_record, resolve_navigation, skip_click, skip_wait_ui_params, ui_param_key
 from mm_assist.life_plan.types import ExecuteResult
+from mm_assist.platform.match import match_template as _match
 
 GRAPH_REL = Path("knowledge") / "ui" / "contracts" / "ui_transition_graph.json"
 NAV_WAIT_S = 2.0
@@ -36,37 +21,44 @@ HUD_CONTROL_WAIT_S = 60.0
 INPUT_LAYER_WAIT_S = 60.0
 VERIFY_POLL_S = 0.15
 VERIFY_TOTAL_S = 6.0
-# 与 skill_nearby.MAX_CLICKS / life_click_list「找不到下翻最多 2 次」一致
+
 _ITEM_LIST_SCROLL_MAX = 2
 _LAST_ITEM_MISS: dict[str, Any] | None = None
-# HUD 背包贴钓鱼/K；HUD 製作可能是协助钮。10h 切页走菜单。
+
 _SKIP_EDGE_IDS = frozenset(
     {"main_hud_bag_inventory", "main_hud_craft_craft_hub"}
 )
 
-_EDGE_TEMPLATES: dict[str, Path] = {
-    "craft_item_recipe_back_craft_items": Path("knowledge") / "templates" / "facility" / "back.png",
-    "craft_items_back_craft_make": Path("knowledge") / "templates" / "facility" / "back.png",
-    "cash_shop_close_main_hud": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "overlay_x_main_hud": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "system_menu_role_profile": Path("knowledge") / "templates" / "menu" / "icon_character.png",
-    "system_menu_craft_craft_hub": Path("knowledge") / "templates" / "menu" / "icon_crafting.png",
-    "system_menu_bag_inventory": Path("knowledge") / "templates" / "menu" / "icon_inventory.png",
-    "system_menu_x_main_hud": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "profile_life_tab_life_grid": Path("knowledge") / "templates" / "profile" / "life_tab.png",
-    "profile_close_main_hud": Path("knowledge") / "templates" / "profile" / "close.png",
-    "life_grid_close_main_hud": Path("knowledge") / "templates" / "profile" / "close.png",
-    "gather_detail_close_life_grid": Path("knowledge") / "templates" / "gather_detail" / "close.png",
-    "gather_skill_close_life_grid": Path("knowledge") / "templates" / "gather_detail" / "close.png",
-    "item_info_back_inventory": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "item_info_close_gather_skill": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "obtain_method_back_item_info": Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-    "facility_back_craft_hub": Path("knowledge") / "templates" / "facility" / "back.png",
-    "craft_hub_x_main_hud": Path("knowledge") / "templates" / "craft_hub" / "close_x.png",
-    "craft_shell_x_main_hud": Path("knowledge") / "templates" / "craft_hub" / "close_x.png",
-    "inventory_close_main_hud": Path("knowledge") / "templates" / "inventory" / "close.png",
-    "map_dunbarton_x_main_hud": Path("knowledge") / "templates" / "map" / "close_x.png",
+_NATIVE_EDGES = {
+    'obtain_method_back_item_info': ('obtain','關閉'),
+    'ingredient_guide_cancel_item_info': ('ingredient_guide','取消'),
+    'cash_shop_close_main_hud': ('cash_shop','關閉'),
+    'currency_wallet_close_main_hud': ('currency_wallet','關閉'),
+    'overlay_x_main_hud': (('overlay','hub','quick_navigator'),'關閉'),
+    'system_menu_role_profile': ('menu', '角色'),
+    'system_menu_dungeon_overlay': ('menu', '深淵'),
+    'system_menu_bag_inventory': ('menu', '背包'),
+    'system_menu_craft_craft_hub': ('menu', '製作'),
+    'system_menu_x_main_hud': ('menu', '關閉'),
+    'profile_life_tab_life_grid': ('profile', '生活技能'),
+    'profile_close_main_hud': ('profile', '關閉'),
+    'life_grid_close_main_hud': ('profile', '關閉'),
+    'life_grid_skill_gather_detail': ('profile', None),
+    'craft_hub_x_main_hud': ('hub', '關閉'),
+    'craft_shell_x_main_hud': ('hub', '關閉'),
+    'inventory_close_main_hud': ('inventory', '關閉'),
+    'map_dunbarton_x_main_hud': ('map_controls', '關閉'),
+    'gather_skill_close_life_grid': ('skill', '關閉'),
+    'gather_detail_close_life_grid': ('skill_detail', '關閉'),
+    'item_info_back_inventory': ('item_card', '關閉'),
+    'item_info_close_gather_skill': ('item_card', '關閉'),
+    'craft_item_recipe_back_craft_items': ('craft_recipe', '返回'),
+    'craft_items_back_craft_make': ('craft', '返回'),
+    'facility_back_craft_hub': ((None,'recipe'), '返回'),
 }
+
+
+_EDGE_TEMPLATES: dict[str, Path] = {}
 
 _HUD_IDS = {
     "main_hud_menu_system_menu": "menu",
@@ -75,50 +67,13 @@ _HUD_IDS = {
     "main_hud_map_dunbarton": "map",
 }
 
-_EDGE_ROI: dict[str, tuple[float, float, float, float]] = {
-    "craft_item_recipe_back_craft_items": (0.0, 0.0, 0.16, 0.16),
-    "craft_items_back_craft_make": (0.0, 0.0, 0.16, 0.16),
-    "cash_shop_close_main_hud": (0.90, 0.00, 0.10, 0.10),
-    "overlay_x_main_hud": (0.88, 0.00, 0.12, 0.12),
-    "craft_shell_x_main_hud": (0.88, 0.00, 0.12, 0.12),
-    "system_menu_craft_craft_hub": (0.80, 0.12, 0.16, 0.22),
-    "system_menu_bag_inventory": (0.72, 0.12, 0.20, 0.20),
-    "system_menu_role_profile": (0.66, 0.08, 0.14, 0.28),
-    "system_menu_x_main_hud": (0.88, 0.00, 0.12, 0.12),
-    "facility_back_craft_hub": (0.00, 0.00, 0.10, 0.12),
-    "profile_close_main_hud": (0.88, 0.00, 0.12, 0.12),
-    "life_grid_close_main_hud": (0.88, 0.00, 0.12, 0.12),
-    "profile_life_tab_life_grid": (0.00, 0.08, 0.20, 0.55),  # 待标定
-    "life_grid_skill_gather_detail": (0.04, 0.08, 0.92, 0.82),  # 待标定
-    "gather_detail_close_life_grid": (0.88, 0.00, 0.12, 0.12),  # 待标定
-    "gather_skill_close_life_grid": (0.88, 0.00, 0.12, 0.12),  # 待标定
-    "item_info_back_inventory": (0.88, 0.00, 0.12, 0.12),
-    "item_info_close_gather_skill": (0.88, 0.00, 0.12, 0.12),
-    "obtain_method_back_item_info": (0.88, 0.00, 0.12, 0.12),
-    "craft_hub_x_main_hud": (0.88, 0.00, 0.12, 0.12),  # 待标定
-    "inventory_close_main_hud": (0.88, 0.00, 0.12, 0.12),  # 待标定
-    "map_dunbarton_x_main_hud": (0.88, 0.00, 0.12, 0.12),  # 待标定
-}
-
 _EDGE_MEMO: dict[str, tuple[str, float]] = {}
 _EDGE_MEMO_S = 5.0
-# Unlike the short duplicate-click memo, dispatched steps survive a timeout.
-# A later independent observation can verify just that step, across plans.
+
+
 _PENDING_EDGES: dict[str, tuple[str, str, float]] = {}
 _PAGE_ALIAS = {
     "facility_recipe": "facility",
-}
-
-_SKILL_CELL = {
-    "daily": Path("knowledge") / "templates" / "life_grid" / "daily.png",
-    "herb": Path("knowledge") / "templates" / "life_grid" / "herb.png",
-    "woodcut": Path("knowledge") / "templates" / "life_grid" / "woodcut.png",
-    "mine": Path("knowledge") / "templates" / "life_grid" / "mine.png",
-    "shear": Path("knowledge") / "templates" / "life_grid" / "shear.png",
-    "harvest": Path("knowledge") / "templates" / "life_grid" / "harvest.png",
-    "hoe": Path("knowledge") / "templates" / "life_grid" / "hoe.png",
-    "insect": Path("knowledge") / "templates" / "life_grid" / "insect.png",
-    "fish": Path("knowledge") / "templates" / "life_grid" / "fish.png",
 }
 
 
@@ -170,9 +125,8 @@ def path_edges(src: str, dst: str, *, root: Path | None = None) -> list[dict[str
             dst_n = "craft_hub"
         elif src_n == "facility_recipe" and dst_n == "facility":
             return []
-    alias = {"currency_wallet": "craft_hub"}
-    src = "facility" if src_n == "facility_recipe" else alias.get(src_n, src_n)
-    dst = alias.get(dst_n, dst_n)
+    src = "facility" if src_n == "facility_recipe" else src_n
+    dst = dst_n
     if src == dst:
         return []
     g = _graph(str(root or ROOT))
@@ -245,84 +199,10 @@ def _page_eq(a: str, b: str) -> bool:
 
 def _hud_xy(frame: Any, entry_id: str, *, root: Path | None) -> tuple[int, int] | None:
     from mm_assist.perception.hud_entry_locator import locate_hud_entry
-    from mm_assist.life_execute.repair_dialog import npc_dialog_visible
-
-    if npc_dialog_visible(frame):
-        return None
-
-    cap = json.loads(
-        ((root or ROOT) / "knowledge" / "ui" / "contracts" / "main_hud_entry_capture.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    entry = next((e for e in cap.get("entries") or [] if e.get("id") == entry_id), None)
-    if not isinstance(entry, dict):
-        return None
-    loc = locate_hud_entry(entry, frame, root=root)
-    if loc.get("feature_ok") is not True:
-        return None
-    return recognized_click_xy(loc)
-
-
-def _finite_unit(n: object) -> float | None:
-    if isinstance(n, bool) or not isinstance(n, (int, float)):
-        return None
-    try:
-        v = float(n)
-    except (OverflowError, ValueError, TypeError):
-        return None
-    if not math.isfinite(v) or v < 0.0 or v > 1.0:
-        return None
-    return v
-
-
-def _parse_locator_roi(raw: object) -> tuple[float, float, float, float] | None:
-    if not isinstance(raw, (list, tuple)) or len(raw) != 4:
-        return None
-    vals: list[float] = []
-    for n in raw:
-        v = _finite_unit(n)
-        if v is None:
-            return None
-        vals.append(v)
-    x, y, w, h = vals
-    if w <= 0.0 or h <= 0.0:
-        return None
-    if x + w > 1.0 + 1e-9 or y + h > 1.0 + 1e-9:
-        return None
-    return (x, y, w, h)
-
-
-def _system_menu_roi(edge: dict[str, Any]) -> tuple[float, float, float, float] | None:
-    """菜单入口读 graph locator.roi；缺省用旧ROI，显式无效则拒绝。"""
-    fallback = _EDGE_ROI[str(edge.get('id') or '')]
-    trig = edge.get("trigger")
-    if not isinstance(trig, dict):
-        return fallback
-    if "locator" not in trig:
-        return fallback
-    loc = trig.get("locator")
-    if not isinstance(loc, dict):
-        return None
-    if "roi" not in loc:
-        return fallback
-    return _parse_locator_roi(loc.get("roi"))
-
-
-def _match(
-    frame: Any,
-    rel: Path,
-    *,
-    root: Path | None,
-    threshold: float = 0.75,
-    roi: tuple[float, float, float, float] | None = None,
-) -> Any:
-    from mm_assist.platform.match import match_template
-
-    path = (root or ROOT) / rel
-    if frame is None or not path.is_file():
-        return None
-    return match_template(frame, path, threshold=threshold, roi=roi)
+    if entry_id in {'menu','bag','map'}:
+        where=resolve_navigation(frame,native_only=True,**({'hud_entry':'map'} if entry_id=='map' else {}))
+        return recognized_click_xy(locate_hud_entry({'id':entry_id},frame,root=root,native_where=where))
+    return None
 
 
 def locate_edge(
@@ -333,101 +213,148 @@ def locate_edge(
     skill_id: str = "",
     facility: str = "",
     item_name: str = "",
+    memory_view: dict | None = None,
+    native_only: bool = False,
+    client_size: tuple[int,int] | None = None,
 ) -> tuple[int, int] | None:
     eid = str(edge.get("id") or "")
     frm = str(edge.get("from") or "")
     to = str(edge.get("to") or "")
-    if eid == "overlay_x_main_hud":
-        rel = _EDGE_TEMPLATES[eid]
-        return recognized_click_xy(
-            _match(frame, rel, root=root, threshold=0.72, roi=_EDGE_ROI[eid]),
-            min_score=0.72,
-        )
+    if client_size is not None and (not isinstance(client_size,(tuple,list)) or len(client_size)!=2):return None
+    if client_size is not None and hasattr(frame,'shape') and tuple(client_size)!=tuple(reversed(frame.shape[:2])):
+        return None
+    if memory_view and (memory_view.get('diagnostic_only') or memory_view.get('error')):return None
+    selector = _NATIVE_EDGES.get(eid)
+    native=memory_view or {}
+    if eid=='obtain_method_back_item_info':
+        ids=native.get('outside_close_identity',())
+        if (native.get('profile')!='obtain' or not isinstance(ids,(list,tuple)) or len(ids)!=9
+                or any(type(p) is not int or p<0x10000 for p in ids)):return None
+    profile=(selector[0] if eid in {'ingredient_guide_cancel_item_info',
+        'cash_shop_close_main_hud','currency_wallet_close_main_hud'} else None)
+    if eid=='overlay_x_main_hud' and native.get('profile') in {'overlay','quick_navigator'}:
+        profile=native['profile']
+        selector=(profile,'關閉')
+    if profile is not None:
+        ids=native.get('identity',())
+        owner=(native.get('owner_kind') if native.get('owner_kind') in {'simple_arrangement','abyss_select','daily_mission','dungeon_list','dungeon_entry'} else 'stella_recommend') if profile=='overlay' else profile
+        source='unity_prefab' if owner in {'dungeon_list','dungeon_entry'} else 'mmml'
+        if (native.get('profile')!=profile or native.get('src')!=source
+                or native.get('owner_kind')!=owner or native.get('present') is not True
+                or not isinstance(ids,(list,tuple)) or len(ids)!=(7 if profile=='overlay' else 8)
+                or any(type(p) is not int or p<0x10000 for p in ids)):return None
+        native_only=True
+    if eid=='map_dunbarton_x_main_hud':
+        ids=(memory_view or {}).get('identity',())
+        owner=(memory_view or {}).get('map_identity',())
+        if (not memory_view or memory_view.get('profile')!='map_controls' or memory_view.get('src')!='unity_prefab'
+                or not isinstance(ids,(list,tuple)) or len(ids)!=9
+                or any(type(p) is not int or p<0x10000 for p in ids)
+                or not isinstance(owner,(list,tuple)) or list(ids[1:4])!=list(owner)):return None
+        selector=('map_controls','關閉')
+        native_only=True
+    if selector and not native_only:
+        profiles=selector[0] if isinstance(selector[0],tuple) else (selector[0],)
+        if not memory_view or memory_view.get('error') or memory_view.get('profile') not in profiles:
+            return None
+        if eid=='facility_back_craft_hub' and not memory_view.get('facility'):
+            return None
+        native_only = True
+    if native_only:
+        from mm_assist.perception.process_sense import _memory_facility_button
+        native = memory_view or {}
+        options={'client_size':client_size} if client_size is not None else {}
+        if edge.get('sap_control'):
+            from mm_assist.perception import sap_sense
+            return sap_sense.locate(frame, edge['sap_control'], root=root, memory_view=native)
+        if edge.get('material_label'):
+            from mm_assist.life_plan.node_inspect import _native_spot
+            node = edge['material_node']
+            if graph_node(node) == 'facility_recipe' and node.split(':', 2)[-1] not in native.get('texts', ()):
+                return None
+            return _native_spot(node, edge['material_label'], frame, native,**options)
+        label = selector[1] if selector else {'main_hud_bag_inventory': '背包', 'main_hud_menu_system_menu': '選單',
+                 'system_menu_bag_inventory': '背包', 'system_menu_role_profile': '角色',
+                 'system_menu_craft_craft_hub': '製作', 'profile_life_tab_life_grid': '生活技能',
+                 'item_info_open_obtain_method': '獲得方法',
+                 'gather_detail_open_obtain_method': '獲得方法',
+                 'gather_detail_close_life_grid': '關閉', 'gather_skill_close_life_grid': '關閉'}.get(eid)
+        if eid == 'life_grid_skill_gather_detail':
+            from mm_assist.life_plan.node_inspect import LIFE_GRID_GATHER
+            label = next((name for name, sid in LIFE_GRID_GATHER if sid == skill_id), None)
+        if frm == 'gather_skill' and to in {'item_info', 'gather_detail'}:
+            label = item_name
+        if eid == 'craft_hub_card_facility':
+            from mm_assist.perception.process_sense import FACILITY_TITLES
+            label = FACILITY_TITLES.get(facility, ('',))[0]
+        if eid == 'facility_open_recipe':
+            from mm_assist.perception.process_sense import _find_recipe, recipe_click_variant
+            row = _find_recipe(facility,item_name,variant=recipe_click_variant(item_name),root=root)
+            label = row.get('list_label',row.get('label',item_name)) if row else item_name
+        if label is None and to == 'main_hud':
+            label = '關閉'
+        if label is None and '_back_' in eid:
+            label = '返回'
+        if label is None:
+            raw_label = str((edge.get('trigger') or {}).get('label') or '')
+            label = {'制作': '製作', '快速制作': '快速製作', '炼金术': '鍊金術'}.get(raw_label, raw_label)
+        return recognized_click_xy(_memory_facility_button(frame, native, label, '',**options))
+    if memory_view is not None:
+        from mm_assist.perception.process_sense import _memory_facility_button, FACILITY_TITLES, _find_recipe, recipe_click_variant
+        label=str((edge.get('trigger') or {}).get('label') or '')
+        native_label=None
+        if memory_view.get('profile')=='hud':
+            native_label={'main_hud_menu_system_menu':'選單','main_hud_bag_inventory':'背包'}.get(eid)
+            if native_label:return recognized_click_xy(_memory_facility_button(frame,memory_view,native_label,''))
+        if memory_view.get('profile')=='hub':
+            native_label={'快速制作':'快速製作','制作':'製作','炼金术':'鍊金術'}.get(label,label)
+            if eid in {'craft_hub_x_main_hud','craft_shell_x_main_hud','overlay_x_main_hud'}:
+                native_label='關閉'
+            if eid=='craft_hub_card_facility':
+                native_label=FACILITY_TITLES.get(facility,('',))[0]
+            if native_label not in {'快速製作','加工','製作','鍊金術','關閉',*(v[0] for v in FACILITY_TITLES.values())}:
+                native_label=None
+        elif memory_view.get('profile')=='item_card':
+            if eid in {'item_info_open_obtain_method','gather_detail_open_obtain_method'}:
+                native_label='獲得方法'
+        elif 'named_buttons' in memory_view and memory_view.get('profile') not in {'menu','profile'}:
+            if edge.get('sap_control')=='recipe_choice':
+                native_label='柔軟木材'
+            elif eid=='facility_open_recipe':
+                row=_find_recipe(facility,item_name,variant=recipe_click_variant(item_name),root=root)
+                native_label=row.get('list_label',row.get('label',item_name)) if row else None
+        if native_label:
+            return recognized_click_xy(_memory_facility_button(frame,memory_view,native_label,''))
     if eid in _HUD_IDS:
         return _hud_xy(frame, _HUD_IDS[eid], root=root)
-    if eid in {"system_menu_craft_craft_hub", "system_menu_role_profile", "system_menu_bag_inventory"}:
-        # The legacy by_label helpers also accept weak templates and fixed grid
-        # positions. During menu animation those can point into an empty frame.
-        # Wait for the actual icon instead; _try_click_edge bounds this wait.
-        rel = _EDGE_TEMPLATES[eid]
-        roi = _EDGE_ROI[eid]
-        if eid in {"system_menu_craft_craft_hub", "system_menu_bag_inventory"}:
-            roi = _system_menu_roi(edge)
-            if roi is None:
-                return None
-        threshold = 0.75 if eid == 'system_menu_bag_inventory' else 0.72
-        return recognized_click_xy(_match(frame, rel, root=root, threshold=threshold, roi=roi))
-    if eid == "facility_back_craft_hub":
-        rel = _EDGE_TEMPLATES.get(eid)
-        xy = recognized_click_xy(
-            _match(frame, rel, root=root, threshold=0.50, roi=_EDGE_ROI.get(eid)),
-            min_score=0.50,
-        )
-        if xy is not None:
-            return xy
-        return recognized_click_xy(
-            _match(
-                frame,
-                Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-                root=root,
-                threshold=0.72,
-                roi=(0.88, 0.00, 0.12, 0.10),
-            ),
-            min_score=0.72,
-        )
-    if eid in {"profile_close_main_hud", "life_grid_close_main_hud"}:
-        rel = _EDGE_TEMPLATES.get(eid)
-        xy = recognized_click_xy(
-            _match(frame, rel, root=root, threshold=0.50, roi=_EDGE_ROI.get(eid)),
-            min_score=0.50,
-        )
-        if xy is not None:
-            return xy
-        return recognized_click_xy(
-            _match(
-                frame,
-                Path("knowledge") / "templates" / "menu" / "icon_close_x.png",
-                root=root,
-                threshold=0.55,
-                roi=(0.88, 0.00, 0.12, 0.12),
-            ),
-            min_score=0.55,
-        )
-    if eid == "life_grid_skill_gather_detail":
-        rel = _SKILL_CELL.get(str(skill_id or "").strip())
-        roi = _EDGE_ROI.get(eid)
-        if rel is None or roi is None:
-            return None
-        xy = recognized_click_xy(
-            _match(
-                frame,
-                rel,
-                root=root,
-                threshold=0.52,
-                roi=roi,
-            ),
-            min_score=0.52,
-        )
-        if xy is not None:
-            return xy
-        return None
     if eid == "gather_skill_item_gather_detail" or eid == "gather_skill_item_item_info" or (
         frm == "gather_skill" and to in {"gather_detail", "item_info"}
     ):
         from mm_assist.perception.item_sense import locate_skill_item
 
         global _LAST_ITEM_MISS
-        hit = locate_skill_item(frame, skill_id=skill_id, name=item_name, root=root)
+        hit = locate_skill_item(frame, skill_id=skill_id, name=item_name, root=root,
+                                memory_view=memory_view or {'error':'native_skill_required'})
         xy = hit.get("click_client") if hit.get("ok") else None
         if isinstance(xy, (list, tuple)) and len(xy) >= 2:
             _LAST_ITEM_MISS = None
             return int(xy[0]), int(xy[1])
         _LAST_ITEM_MISS = hit if isinstance(hit, dict) else None
         return None
+    if edge.get('material_label'):
+        from mm_assist.life_plan.node_inspect import _native_spot
+
+        node = edge['material_node']
+        if (graph_node(node) == 'facility_recipe'
+                and node.split(':', 2)[-1] not in (memory_view or {}).get('texts', ())):
+            return None
+        return _native_spot(node, edge['material_label'], frame,
+                            memory_view or {'error': 'native_material_required'})
     if edge.get('sap_control'):
         from mm_assist.perception import sap_sense
 
-        return sap_sense.locate(frame, edge['sap_control'], root=root)
+        return sap_sense.locate(frame, edge['sap_control'], root=root,
+                               **({'memory_view':memory_view} if memory_view is not None else {}))
     if eid == "inventory_item_item_info" or (frm == "inventory" and to == "item_info"):
         from mm_assist.life_plan.node_inspect import locate_spot
 
@@ -437,17 +364,9 @@ def locate_edge(
     ):
         from mm_assist.life_plan.node_inspect import locate_spot
 
-        fid = str(facility or skill_id or "wood").strip() or "wood"
-        for node in (
-            f"facility:{fid}:高級木材",
-            f"facility:{fid}",
-            "facility",
-            "facility_recipe",
-        ):
-            xy = locate_spot(node, item_name or "樹液", frame, root=root)
-            if xy is not None:
-                return xy
-        return None
+        fid=str(facility or (memory_view or {}).get('facility') or skill_id or 'wood').strip() or 'wood'
+        return locate_spot('facility:'+fid,item_name or '樹液',frame,root=root,
+                           memory_view=memory_view or {'error':'native_material_required'})
     if eid in {"item_info_open_obtain_method", "gather_detail_open_obtain_method"} or (
         frm in {"item_info", "gather_detail"} and to == "obtain_method"
     ):
@@ -478,22 +397,12 @@ def locate_edge(
     if lab in {"加工", "快速制作", "制作", "炼金术"} and (
         frm.startswith("craft_") or to.startswith("craft_")
     ):
-        from mm_assist.life_plan.node_inspect import craft_tab_xy
-
-        return craft_tab_xy(frame, lab)
+        return None
     if eid == "craft_hub_card_facility" or (frm == "craft_hub" and to == "facility"):
         from mm_assist.perception.process_sense import locate_hub_card
 
         return recognized_click_xy(locate_hub_card(frame, facility, root=root))
-    rel = _EDGE_TEMPLATES.get(eid)
-    if rel is None:
-        return None
-    roi = _EDGE_ROI.get(eid)
-    if roi is None:
-        return None
-    return recognized_click_xy(
-        _match(frame, rel, root=root, threshold=0.75, roi=roi)
-    )
+    return None
 
 
 def _is_skill_item_edge(edge: dict[str, Any]) -> bool:
@@ -511,31 +420,40 @@ def _is_sap_nav(item_name: str) -> bool:
     return fold_zh(item_name) == fold_zh("樹液")
 
 
-def _sap_hops(node: str, target: str, *, root: Path | None) -> list[dict[str, Any]] | None:
+def _sap_hops(node: str, target: str, *, root: Path | None,
+              material: str = '樹液') -> list[dict[str, Any]] | None:
     from mm_assist.perception import sap_sense
+    from mm_assist.life_plan.recipes import PROCESS_GATHER_SOURCES
 
+    facility, recipe = PROCESS_GATHER_SOURCES.get(material, ('wood', sap_sense.RECIPE))
+    recipe_page = f'facility:{facility}:{recipe}'
+    card_page, obtain_page = f'item_info:{material}', f'obtain_method:{material}'
     g = graph_node(node)
     t = graph_node(target)
     if g == 'obtain_method':
         return path_edges(node, 'item_info', root=root)
     if g == 'item_info':
-        if t == 'obtain_method' and node == sap_sense.CARD_PAGE:
-            control, expect, label = 'obtain_link', sap_sense.OBTAIN_PAGE, '獲得方法'
+        if t == 'obtain_method' and node == card_page:
+            control, expect, label = 'obtain_link', obtain_page, '獲得方法'
         else:
             return path_edges(node, 'life_grid', root=root)
     elif g == 'facility_recipe':
-        if node == sap_sense.RECIPE_PAGE and t != 'facility_recipe':
-            control, expect, label = 'ingredient', sap_sense.CARD_PAGE, '樹液'
+        if node == recipe_page and t != 'facility_recipe':
+            control, expect, label = 'ingredient', card_page, material
         else:
             return path_edges(node, 'craft_hub', root=root)
-    elif node == 'facility:wood':
-        control, expect, label = 'recipe_choice', sap_sense.RECIPE_PAGE, sap_sense.RECIPE
+    elif node == f'facility:{facility}':
+        control, expect, label = 'recipe_choice', recipe_page, recipe
     elif g == 'facility':
         return path_edges(node, 'craft_hub', root=root)
     elif g in {'gather_skill', 'gather_detail'}:
         return path_edges(node, 'life_grid', root=root)
     else:
         return path_edges(node, 'facility', root=root)
+    if material != '樹液':
+        return [{'id': f'process_material_{control}', 'from': g, 'to': graph_node(expect),
+                 'material_node': node, 'material_label': label, 'exact_destination': expect,
+                 'trigger': {'type': 'visible_button', 'label': label}}]
     return [{'id': f'sap_{control}', 'from': g, 'to': graph_node(expect),
              'sap_control': control, 'exact_destination': expect,
              'trigger': {'type': 'visible_button', 'label': label}}]
@@ -614,9 +532,8 @@ def _nav_node(where: Any) -> str:
     node = graph_node(str(getattr(where, "node", "") or ""))
     if (node == 'facility' and getattr(where, 'stack_ready', False)
             and 'AlteringPanelPopupUIInstance' in names):
-        # Recipe text can be unrecognized while its independent popup stack
-        # is known. Closing that popup is a verified step, not an unchanged
-        # facility. Keep the recipe name unknown rather than inventing one.
+
+
         node = 'facility_recipe'
     try:
         menu = int(getattr(where, "menu")) if getattr(where, "menu", None) is not None else None
@@ -625,6 +542,43 @@ def _nav_node(where: Any) -> str:
     if menu == 1 and node == "main_hud":
         return "system_menu"
     return node
+
+
+def _native_edge_check(where,frame,edge,xy,*,root,skill_id,facility,item_name):
+    from copy import deepcopy
+    if not hasattr(frame,'shape'):
+        return None
+    size=tuple(reversed(frame.shape[:2]))
+    def signature(current):
+        view=getattr(current,'mmml_view',None)
+        if (not isinstance(view,dict) or not str(current.source).startswith('direct')
+                or not current.stack_ready or not -.05<=time.time()-current.stack_sampled_ts<=1.5
+                or not view.get('identity') or (view.get('process_identity') or {}).get('verified') is not True):
+            return None
+        targets={}
+        try:
+            vw,vh=view['screen_size'];sx,sy=size[0]/vw,size[1]/vh
+            for group in ('buttons','named_buttons'):
+                for key,button in view.get(group,{}).items():
+                    if not button.get('present') or not button.get('usable') or type(button.get('control')) is not int or button['control']<0x10000:
+                        continue
+                    x,y,w,h=button['rect']
+                    if (round(x*sx+w*sx/2),round(y*sy+h*sy/2))==xy:
+                        targets[group,key]=button
+        except (KeyError,TypeError,ValueError,ZeroDivisionError):
+            return None
+        return (current.node,tuple(current.stack_names),tuple(view['identity']),view.get('profile'),
+                view.get('owner_kind'),view.get('facility'),view['process_identity'],targets) if targets else None
+    def locate(current):
+        return locate_edge(edge,None,root=root,skill_id=skill_id,facility=facility,item_name=item_name,
+            memory_view=current.mmml_view,native_only=True,client_size=size)
+    expected=deepcopy(signature(where))
+    if expected is None or locate(where)!=xy:
+        return None
+    def current():
+        latest=resolve_navigation(None,native_only=True,client_size=size)
+        return latest if signature(latest)==expected and locate(latest)==xy else None
+    return current
 
 
 def ensure_node(
@@ -642,6 +596,7 @@ def ensure_node(
     sleep_fn: Callable[[float], None] | None = None,
     resolve: Callable[..., Any] | None = None,
     drag_fn: Callable[[int, int, int, int], Any] | None = None,
+    native_only: bool = False,
 ) -> ExecuteResult:
     """从当前任意已知页沿允许边走到 target。单击后即时确认；认不到不点。"""
     sleeper = sleep_fn or __import__("time").sleep
@@ -651,6 +606,8 @@ def ensure_node(
 
     sap_route = ((_is_sap_nav(item_name) and graph_node(target) in {'item_info', 'obtain_method'})
                  or (facility == 'wood' and item_name == sap_sense.RECIPE and graph_node(target) == 'facility_recipe'))
+    from mm_assist.life_plan.recipes import PROCESS_GATHER_SOURCES
+    material_route = item_name in PROCESS_GATHER_SOURCES and graph_node(target) in {'item_info', 'obtain_method'}
     if _is_sap_nav(item_name):
         if skill_id and skill_id not in GATHER_SKILL_IDS:
             if not facility:
@@ -670,12 +627,8 @@ def ensure_node(
             return f"facility:{facility}:{item_name}" if item_name else f"facility:{facility}"
         if t == "facility" and facility:
             return f"facility:{facility}"
-        if t == "item_info" and item_name:
-            return f"item_info:{item_name}"
-        if t == "obtain_method" and item_name:
-            return f"obtain_method:{item_name}"
-        if t == "gather_detail" and item_name:
-            return f"gather_detail:{item_name}"
+        if t in {"item_info", "obtain_method", "gather_detail"} and item_name:
+            return f"{t}:{item_name}"
         return target
 
     def _cancelled() -> ExecuteResult | None:
@@ -745,9 +698,7 @@ def ensure_node(
         t = graph_node(target)
         if t == "craft_hub" and g != "craft_hub":
             return False
-        if t == "gather_detail":
-            return g in {"gather_detail", "item_info"} and _item_token(node)
-        if t == "item_info":
+        if t in {"gather_detail", "item_info"}:
             return g in {"item_info", "gather_detail"} and _item_token(node)
         if t == "obtain_method":
             return g == "obtain_method" and _item_token(node)
@@ -770,12 +721,8 @@ def ensure_node(
                         and getattr(where, "stack_ready", False)
                         and -0.05 <= time.time() - float(getattr(where, "stack_sampled_ts", 0) or 0) <= 1.5):
                     return True
-                return bool(craft_hub_visible(frame, root=root))
+                return False
             return True
-        if t == "facility" and g not in {"facility", "facility_recipe"}:
-            return False
-        if t == "gather_detail" and g not in {"gather_detail", "gather_skill"}:
-            return False
         return bool(already_ok(frame))
 
     def _judge_page(
@@ -784,8 +731,8 @@ def ensure_node(
     ) -> ExecuteResult | None | bool:
         """True=继续轮询；ExecuteResult=结束；None=到了边终点、外层接下一条。"""
         expect_to = str(edge.get("to") or "")
-        # A detail/ingredient popup may cover a recipe rather than a skill list.
-        # Verify the actual top layer disappeared before choosing the next path.
+
+
         if graph_node(from_node) in {"item_info", "gather_detail", "obtain_method"}:
             before_names = tuple(getattr(before_where, "stack_names", ()) or ())
             after_names = tuple(getattr(after_where, "stack_names", ()) or ())
@@ -805,8 +752,8 @@ def ensure_node(
                 and graph_node(nxt_node) == 'craft_make'
                 and getattr(after_where, 'stack_ready', False)
                 and 'CraftingPanelPopupUIInstance' not in getattr(after_where, 'stack_names', ())):
-            # The global back control can close the entire child items window.
-            # Only the independently recognized make page proves this outcome.
+
+
             _mark_arrived(stage)
             _EDGE_MEMO.pop(str(edge.get('id') or ''), None)
             return None
@@ -833,33 +780,14 @@ def ensure_node(
             clear_edge_memo_if_arrived(nxt_node)
             return ExecuteResult(ok=True, status="at_node", message=target)
         detail_pages = {"item_info", "gather_detail"}
-        if graph_node(expect_to) in detail_pages and graph_node(nxt_node) in detail_pages:
+        if ((graph_node(expect_to) in detail_pages and graph_node(nxt_node) in detail_pages)
+                or _page_eq(nxt_node, expect_to)
+                or (graph_node(expect_to) == "life_grid" and graph_node(nxt_node) == "gather_skill")):
             _mark_arrived(stage)
             clear_edge_memo_if_arrived(nxt_node)
             return None
-        if _page_eq(nxt_node, expect_to):
-            _mark_arrived(stage)
-            clear_edge_memo_if_arrived(nxt_node)
-            return None
-        if graph_node(expect_to) == "life_grid" and graph_node(nxt_node) == "gather_skill":
-            _mark_arrived(stage)
-            clear_edge_memo_if_arrived(nxt_node)
-            return None
-        if (
-            graph_node(from_node) == "facility_recipe"
-            and graph_node(expect_to) == "craft_hub"
-            and graph_node(nxt_node) == "facility"
-        ):
-            # 配方页左上←先关配方回到设施；外层再←出枢纽。勿与设施页判成同一页而空等。
-            _mark_arrived(stage)
-            _EDGE_MEMO.pop(str(edge.get("id") or ""), None)
-            return None
-        if (
-            graph_node(from_node) == "facility"
-            and graph_node(expect_to) == "craft_hub"
-            and graph_node(nxt_node) == "main_hud"
-        ):
-            # 布料等设施页无左上←，回退点右上 X 会关到主界面；外层从 HUD 再进枢纽。
+        if (graph_node(expect_to) == "craft_hub" and (graph_node(from_node), graph_node(nxt_node))
+                in {("facility_recipe", "facility"), ("facility", "main_hud")}):
             _mark_arrived(stage)
             _EDGE_MEMO.pop(str(edge.get("id") or ""), None)
             return None
@@ -867,7 +795,7 @@ def ensure_node(
             return True
         if (graph_node(expect_to) == "craft_hub" and is_craft_shell(nxt_node)
                 and not is_craft_shell(from_node)):
-            # 点製作常停在快速制作；算进了壳，外层再点「加工」。勿判错页去退回主界面。
+
             _mark_arrived(stage)
             clear_edge_memo_if_arrived(nxt_node)
             return None
@@ -876,7 +804,7 @@ def ensure_node(
             and is_craft_shell(expect_to)
             and is_craft_shell(nxt_node)
         ):
-            # 壳内四 Tab 互切：滞后内存可能先报另一壳 Tab，继续验到目标或超时。
+
             return True
         return ExecuteResult(
             ok=False,
@@ -885,9 +813,8 @@ def ensure_node(
         )
 
     def verify_arrived(
-        edge: dict[str, Any], from_node: str, stage: str, label: str, before_where: Any = None
+        edge: dict[str, Any], from_node: str, stage: str, before_where: Any = None
     ) -> ExecuteResult | None:
-        _ = label
         elapsed = 0.0
         _prog("等新页")
         if sleep_fn is None and resolve is not None and not edge.get('exact_destination'):
@@ -946,20 +873,30 @@ def ensure_node(
         node: str,
         label: str,
         *,
-        stamps: tuple[float, float] | None,
         param_key: tuple[str, str] | None,
         before_where: Any = None,
     ) -> ExecuteResult | None | bool:
         """True=四参内容变了重观测；ExecuteResult=结束；None=验页后继续下一条边。"""
-        _ = stamps
         eid = str(edge.get("id") or "")
+        if eid=='overlay_x_main_hud' and (getattr(before_where,'mmml_view',None) or {}).get('owner_kind')=='simple_arrangement':
+            edge={**edge,'to':'inventory'}
         if eid and edge_recently_clicked(eid):
             return ExecuteResult(
                 ok=False,
                 status="nav_no_move",
                 message=f"已点过{label}，认页前不再点",
             )
-        xy = locate_edge(edge, frame, root=root, skill_id=skill_id, facility=facility, item_name=item_name)
+        located_where=before_where
+        def locate(frame,where):
+            nonlocal located_where
+            memory=getattr(where,'mmml_view',None)
+            point=locate_edge(edge,frame,root=root,skill_id=skill_id,facility=facility,item_name=item_name,
+                               **({'native_only':True} if native_only else {}),
+                               **({'memory_view':memory} if memory is not None else {}))
+            if point is not None:
+                located_where=where
+            return point
+        xy = locate(frame,before_where)
         scrolled = False
         if xy is None and _is_skill_item_edge(edge):
             miss = _LAST_ITEM_MISS
@@ -1001,9 +938,7 @@ def ensure_node(
                     current = resolver(frame)
                     if _nav_node(current) != node:
                         return True
-                    xy = locate_edge(
-                        edge, frame, root=root, skill_id=skill_id, facility=facility, item_name=item_name
-                    )
+                    xy = locate(frame,current)
                     if xy is not None:
                         break
                 if xy is None:
@@ -1016,19 +951,11 @@ def ensure_node(
                             status="clipped_row",
                             message="列表行被裁切，不点击",
                         )
-        # The stack can arrive before its controls finish animating. Reobserve,
-        # never repeat an input or reuse a coordinate from the preceding page.
-        # Crossing regions can leave a ready empty stack throughout loading.
-        # A missing HUD control is a read-only readiness wait, not a failed
-        # click. Keep ordinary popup animation budgets and input gates intact.
         control_wait = HUD_CONTROL_WAIT_S if node == 'main_hud' and eid in _HUD_IDS else 2.0
         control_deadline = operation_monotonic() + control_wait
         control_elapsed = 0.0
         if xy is None and control_wait == HUD_CONTROL_WAIT_S:
             _prog('等待页面就绪：主界面控件尚未出现')
-        # prepare_to passes the live resolver explicitly; it must not disable
-        # HUD readiness. Injected simulation resolvers keep ordinary controls'
-        # existing behavior. Count simulated sleeps without a real minute wait.
         wait_controls = resolve is None or control_wait == HUD_CONTROL_WAIT_S
         while (xy is None and not scrolled and wait_controls
                and operation_monotonic() < control_deadline and control_elapsed < control_wait):
@@ -1041,21 +968,20 @@ def ensure_node(
             current = resolver(frame)
             if _nav_node(current) != node:
                 return True
-            xy = locate_edge(edge, frame, root=root, skill_id=skill_id, facility=facility, item_name=item_name)
+            xy = locate(frame,current)
         if xy is None:
             return ExecuteResult(ok=False, status=label, message=f"找不到{label}")
         if resolve is None and node == "system_menu":
-            # The menu slides horizontally. A valid icon can move into another
-            # cell during evidence capture; require stable observed coordinates.
             stable_deadline = operation_monotonic() + 2.0
             while operation_monotonic() < stable_deadline:
                 hit = _sleep(0.08)
                 if hit is not None:
                     return hit
                 frame = grab()
-                if _nav_node(resolver(frame)) != node:
+                current=resolver(frame)
+                if _nav_node(current) != node:
                     return True
-                latest_xy = locate_edge(edge, frame, root=root, skill_id=skill_id, facility=facility, item_name=item_name)
+                latest_xy = locate(frame,current)
                 stable = (latest_xy is not None and xy is not None
                     and max(abs(latest_xy[0] - xy[0]), abs(latest_xy[1] - xy[1])) <= 4)
                 xy = latest_xy
@@ -1073,12 +999,13 @@ def ensure_node(
         if hit is not None:
             return hit
         try:
-            sent = stage_click(stage,click,xy[0],xy[1])
+            from mm_assist.life_plan.game_stop import native_target_input
+            current=_native_edge_check(located_where,frame,edge,xy,root=root,skill_id=skill_id,
+                facility=facility,item_name=item_name)
+            with native_target_input(xy,current,tuple(reversed(frame.shape[:2])) if hasattr(frame,'shape') else None):
+                sent = stage_click(stage,click,xy[0],xy[1])
         except Exception as exc:
             if eid and str(exc).split(':', 1)[0] not in _BEFORE_DOWN_ERRORS:
-                # The stage reservation survives an ambiguous dispatch error.
-                # Keep its destination too, so later independent evidence can
-                # verify it without another click.
                 note_edge_clicked(eid, str(edge.get('exact_destination') or edge.get('to') or ''), stage=stage)
             raise
         if sent is None:
@@ -1090,7 +1017,7 @@ def ensure_node(
             return ExecuteResult(ok=False, status="click_yield", message=f"{label}未点出")
         if eid:
             note_edge_clicked(eid, str(edge.get('exact_destination') or edge.get('to') or ''), stage=stage)
-        return verify_arrived(edge, node, stage, label, before_where)
+        return verify_arrived(edge, node, stage, before_where)
 
     last_stage = ""
 
@@ -1109,7 +1036,7 @@ def ensure_node(
         blocked_elapsed = 0.0
         while input_blocking_layers(getattr(obs.where, "stack_names", ())):
             if facility_travel_popup_has_only_own_shield(getattr(obs.where, "stack_names", ())):
-                break  # Handle the foreground popup before waiting for covered controls.
+                break
             _prog("等待系统弹层退出，不点底层")
             if blocked_elapsed >= INPUT_LAYER_WAIT_S:
                 return ExecuteResult(False, "click_ui_blocked", "系统弹层未退出，不点底层")
@@ -1144,6 +1071,8 @@ def ensure_node(
         )
 
         if stack_has_common_popup(names=names or None):
+            if native_only:
+                return ExecuteResult(False, 'need_verify', '原生导航等待当前弹窗处理')
             go = confirm_go_facility_popup(
                 click, grab, on_progress=on_progress, root=root, names=names or None
             )
@@ -1151,17 +1080,23 @@ def ensure_node(
                 return go
             continue
         if stack_has_facility_result():
-            dismissed = dismiss_facility_result(click, grab, on_progress=on_progress, root=root)
+            if native_only and (getattr(where, 'source', '') != 'direct+mem'
+                    or (getattr(where, 'mmml_view', None) or {}).get('profile') not in {'result', 'result_hud'}):
+                return ExecuteResult(False, 'need_verify', '原生导航等待结果层关闭')
+            options=({'memory_for':lambda frame:getattr(resolver(frame),'mmml_view',None)}
+                     if getattr(where,'mmml_view',None) is not None else {})
+            dismissed = dismiss_facility_result(click, grab, on_progress=on_progress, root=root,**options)
             if dismissed is not None:
                 return dismissed
             continue
         mismatch = _wrong_skill(where)
         if mismatch is not None:
             if mismatch.status == "wrong_skill":
-                # Close the identified skill popup and verify the grid before
-                # selecting another skill. Never click an item in the wrong list.
+
+
                 back = ensure_node("life_grid", grab=grab, click=click,
-                    on_progress=on_progress, root=root, sleep_fn=sleep_fn, resolve=resolve)
+                    on_progress=on_progress, root=root, sleep_fn=sleep_fn, resolve=resolve,
+                    **({'native_only': True} if native_only else {}))
                 if not back.ok:
                     return back
                 continue
@@ -1174,8 +1109,8 @@ def ensure_node(
             return ExecuteResult(ok=True, status="at_node", message=target)
         if node == target:
             if already_ok is None and graph_node(target) == "craft_hub":
-                # The same frame/where just failed _at_dest above. Do not
-                # repeat recognition or treat rejection as permission to click.
+
+
                 return ExecuteResult(
                     ok=False,
                     status="wrong_tab",
@@ -1218,7 +1153,7 @@ def ensure_node(
             label = str((edge.get("trigger") or {}).get("label") or edge.get("id") or "切界面")
             _prog(f"离开错误页 {label}")
             moved = _try_click_edge(
-                edge, frame, node, label, stamps=obs.stamps, param_key=ui_param_key(root=root) if resolve is not None else None,
+                edge, frame, node, label, param_key=ui_param_key(root=root) if resolve is not None else None,
                 before_where=where,
             )
             if moved is True:
@@ -1240,13 +1175,6 @@ def ensure_node(
                 status="unknown_ui",
                 message=f"未认出界面，不点（{bits}）",
             )
-        if node == 'currency_wallet':
-            # A currency popup is not the crafting hub even though an older
-            # path alias treats it as one. Let the existing recovery verify
-            # its exit; never locate or click a covered facility card.
-            return ExecuteResult(False, 'wrong_page', '当前是持有的貨幣，先退出，不点其它入口')
-        # menu=1 的滞后 HUD 已 remap 成 system_menu；寻路必须跟 remap，
-        # 否则会走出「打开菜单」再被 skip_click 空转。设施细名仍用 full_node。
         src = full_node if node == graph_node(full_node) else node
         if _wrong_named_detail(full_node):
             hops = path_edges(src, "life_grid", root=root)
@@ -1260,6 +1188,8 @@ def ensure_node(
                 )
         elif node == "overlay" and graph_node(target) not in {"overlay", "main_hud"}:
             hops = path_edges("overlay", "main_hud", root=root)
+        elif material_route:
+            hops = _sap_hops(src, target, root=root, material=item_name)
         elif sap_route:
             hops = _sap_hops(src, target, root=root)
         elif graph_node(target) == "inventory":
@@ -1319,7 +1249,7 @@ def ensure_node(
             continue
         _prog(label)
         moved = _try_click_edge(
-            edge, frame, node, label, stamps=obs.stamps, param_key=ui_param_key(root=root) if resolve is not None else None,
+            edge, frame, node, label, param_key=ui_param_key(root=root) if resolve is not None else None,
             before_where=where,
         )
         if moved is True:

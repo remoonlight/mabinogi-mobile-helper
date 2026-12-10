@@ -1,0 +1,232 @@
+{
+  "schema": "ui_benchmark.v1",
+  "locale": "zh-Hant",
+  "source": "synthetic_offline",
+  "note": "合成帧用于离线相对比较；实机黄金帧须方法 B。",
+  "trad_markers": [
+    "製",
+    "藥",
+    "採",
+    "礦",
+    "鋤",
+    "鐮",
+    "裝",
+    "尋",
+    "開"
+  ],
+  "simp_intruders": [
+    "制",
+    "药",
+    "采",
+    "矿",
+    "锄",
+    "镰",
+    "装",
+    "寻",
+    "开"
+  ],
+  "samples": [
+    {
+      "id": "hud_entries",
+      "split": "train",
+      "family": "main_hud",
+      "file": "hud_entries.png",
+      "width": 640,
+      "height": 360,
+      "dpi": 100,
+      "synthetic": true,
+      "needles": [
+        "選單",
+        "背包",
+        "生活技能"
+      ],
+      "clickable": [
+        [
+          20,
+          20,
+          92,
+          92
+        ],
+        [
+          500,
+          20,
+          610,
+          68
+        ],
+        [
+          20,
+          280,
+          180,
+          336
+        ]
+      ],
+      "forbidden": [
+        [
+          300,
+          140,
+          380,
+          220
+        ]
+      ],
+      "template_roi": [
+        20,
+        20,
+        72,
+        72
+      ]
+    },
+    {
+      "id": "skill_list",
+      "split": "holdout",
+      "family": "life_skill",
+      "file": "skill_list.png",
+      "width": 640,
+      "height": 360,
+      "dpi": 100,
+      "synthetic": true,
+      "needles": [
+        "採礦",
+        "採集藥草"
+      ],
+      "clickable": [
+        [
+          80,
+          80,
+          560,
+          128
+        ],
+        [
+          80,
+          150,
+          560,
+          198
+        ]
+      ],
+      "forbidden": [
+        [
+          0,
+          0,
+          40,
+          40
+        ]
+      ],
+      "template_roi": [
+        80,
+        80,
+        160,
+        48
+      ]
+    },
+    {
+      "id": "gather_actions",
+      "split": "holdout",
+      "family": "gather",
+      "file": "gather_actions.png",
+      "width": 640,
+      "height": 360,
+      "dpi": 100,
+      "synthetic": true,
+      "needles": [
+        "礦脈",
+        "尋找附近",
+        "開始採集"
+      ],
+      "clickable": [
+        [
+          360,
+          250,
+          600,
+          302
+        ],
+        [
+          40,
+          250,
+          260,
+          302
+        ]
+      ],
+      "forbidden": [
+        [
+          40,
+          250,
+          260,
+          302
+        ]
+      ],
+      "note": "forbidden=前往加工占位；開始採集才可点",
+      "template_roi": [
+        360,
+        250,
+        240,
+        52
+      ]
+    },
+    {
+      "id": "craft_repair",
+      "split": "holdout",
+      "family": "craft",
+      "file": "craft_repair.png",
+      "width": 640,
+      "height": 360,
+      "dpi": 100,
+      "synthetic": true,
+      "needles": [
+        "製作",
+        "藥品加工",
+        "裝備",
+        "鋤",
+        "鐮"
+      ],
+      "clickable": [
+        [
+          40,
+          30,
+          160,
+          80
+        ]
+      ],
+      "forbidden": [
+        [
+          400,
+          280,
+          620,
+          350
+        ]
+      ],
+      "template_roi": [
+        40,
+        30,
+        120,
+        50
+      ]
+    },
+    {
+      "id": "negative_combat",
+      "split": "holdout",
+      "family": "combat",
+      "file": "negative_combat.png",
+      "width": 640,
+      "height": 360,
+      "dpi": 100,
+      "synthetic": true,
+      "needles": [
+        "戰鬥中"
+      ],
+      "clickable": [],
+      "forbidden": [
+        [
+          0,
+          0,
+          640,
+          360
+        ]
+      ],
+      "template_roi": [
+        240,
+        160,
+        160,
+        40
+      ]
+    }
+  ]
+}

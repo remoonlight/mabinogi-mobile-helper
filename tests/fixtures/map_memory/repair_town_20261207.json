@@ -1,0 +1,152 @@
+{
+  "ui": {
+    "pid": 2912,
+    "ts_unix": 1796648387.8280385,
+    "family": "map",
+    "ui": "map_region",
+    "ui_detail": "地区",
+    "ui_source": "mem",
+    "ui_params": "stp=?",
+    "ui_stack": "地图 > TutorialTooltipUIState > HudUIStepState",
+    "ui_stack_names": [
+      "HudUIStepState",
+      "MapUIState",
+      "TutorialTooltipUIState",
+      "MapUIInstance"
+    ],
+    "ui_stack_ready": true,
+    "ui_stack_empty_ok": false,
+    "ui_relation": "地图",
+    "geo": "冰霜峽谷",
+    "mem_xy": [
+      799.1146240234375,
+      207.77027893066406
+    ],
+    "mem_source": "map_component",
+    "map_type": null,
+    "mem_status": "ok",
+    "memory_diagnostic": {
+      "pid": 16012,
+      "reason": "",
+      "build": {
+        "pid": 16012,
+        "birth": 134410832653176816,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified",
+        "checked_at": 1796648278.062763
+      },
+      "access": {},
+      "scan": {
+        "coverage_complete": false,
+        "bytes_read": 1204604787,
+        "regions_visited": 15,
+        "candidate_count": 2,
+        "reason": "heap_read_busy",
+        "interrupted_by": "ui_read_request",
+        "rejected_candidates": 2,
+        "read_failures": 0,
+        "regions_total": 11705,
+        "accepted_candidates": 0,
+        "resumed": false,
+        "coverage_scope": "current_region_snapshot_slice",
+        "elapsed_s": 0.48628810001537204,
+        "sequence": 2,
+        "pid": 16012,
+        "sampled_at": 1796648276.5160208
+      },
+      "scan_stale": true
+    },
+    "stop_diagnostic": {
+      "value": null,
+      "source": "none",
+      "memory_sampled_at": 1796648282.4237397,
+      "sampler_running": true,
+      "generation": 1
+    },
+    "memory_process": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    },
+    "menu_open": true,
+    "dialog_active": false,
+    "map_open": true,
+    "profile_open": false,
+    "profile_category": null,
+    "profile_identity": null,
+    "craft_current_category": null,
+    "craft_identity": null,
+    "map_identity": [
+      1808272627024,
+      1808266318912,
+      1811122808960
+    ],
+    "map_view": {
+      "map_type": 2,
+      "geo_key": 64017,
+      "world_key": 64017,
+      "viewing_channel": 975984897,
+      "game_space": 975984897,
+      "additional_channel": 1472084982,
+      "moon_gate": 0,
+      "current_channel": 828072380,
+      "resource_name": "Dunbarton",
+      "titles": {
+        "world": "<noheight><size=24><y=1>歐拉大陸</y></size></noheight>",
+        "town": "杜巴頓",
+        "dungeon": null
+      }
+    },
+    "mmml_view": null,
+    "craft_hub_category": 0,
+    "cbt": null,
+    "stp": null,
+    "craft_tab": "快速制作",
+    "ui_stack_ts": 1796648387.8173544
+  },
+  "sha256": "8beb150e49f331705eb05e0571c9ff2a9a8eaf450cfb1ffe71e20069272794c7",
+  "origin": "logs\\life_verify_20261001\\goal_watch_20261207\\repair_map_current_failure.png",
+  "origin_json": "logs\\life_verify_20261001\\goal_watch_20261207\\repair_map_current_failure.json",
+  "transform": "original full client1920x1440; no crop or coordinate modification",
+  "watch_manifest": "loaded_fingerprints_pump_native_wait.json",
+  "watch_pid": 2912,
+  "run_started_at": 1796647940.8387434,
+  "observed_failure": "whole-screen task text includes 希德 and 萊比; native current resource Dunbarton, map_type2 town title杜巴頓"
+}

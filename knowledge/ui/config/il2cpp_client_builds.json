@@ -42,9 +42,27 @@
         "UnityPlayer.dll": "e969642866c2195f16a0bd0e52ff8ffe87cad5b213fda9a62ca1564970e2fa26",
         "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
       },
-      "config_sha256": "4588b1c0543f1bd47480d47f54c13df6f7735dd612a57d90f7538239295b6713",
+      "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
       "evidence": "logs/life_verify_20261001/statusbar_20261125_layout_pair.json",
-      "validation_scope": "Method B: 248 offline fields, 95 exact TypeInfo entries, 67 initialized runtime types and 139 matching runtime fields. Current page pairing recorded in acceptance; no business input acceptance."
+      "configuration_evidence": "logs/life_verify_20261001/config_mismatch_20261207_acceptance.json",
+      "validation_scope": "Method B: 248 offline fields, 95 exact TypeInfo entries, 67 initialized runtime types and 139 matching runtime fields. Current page pairing recorded in acceptance; no business input acceptance.",
+      "mmml_evidence": "logs/life_verify_20261001/mmml_expand_20261205_{hub_models,metal_recipe_models,craft_items,craft_scroll_corrected,craft_recipe,result_raw}.json",
+      "ui_stack_root_evidence": "logs/life_verify_20261001/mmml_reduce_20261206_ui_roots_current_v2.json"
+    },
+    {
+      "id": "tw-20261202-unity-b1ef9f51",
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "config_sha256": "48e0d5f03b052a9fd4d1cea16b6968c131dcd785f8e782edfa58cdf9c8a693d4",
+      "evidence": "logs/life_verify_20261001/statusbar_20261202_layout_pair.json",
+      "configuration_evidence": "logs/life_verify_20261001/goal_watch_20261207/obtain_standalone_acceptance.json",
+      "validation_scope": "Method B: GameAssembly/metadata match tw-20261125-acfcc855, exact changed UnityPlayer. Historical baseline: 65 initialized runtime types and 134 matching fields. Current configuration adds only an exact standalone obtain-parent alternative, verified by current readonly page pairing in configuration_evidence; offsets unchanged. Registration does not certify business input or image capture.",
+      "mmml_evidence": "logs/life_verify_20261001/mmml_expand_20261205_{hub_models,metal_recipe_models,craft_items,craft_scroll_corrected,craft_recipe,result_raw}.json",
+      "ui_stack_root_evidence": "logs/life_verify_20261001/mmml_reduce_20261206_ui_roots_current_v2.json",
+      "mmml_visibility_evidence": "logs/life_verify_20261001/mmml_reduce_20261208_alert_discovery_checkpoint.json"
     }
   ]
 }

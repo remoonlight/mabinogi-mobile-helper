@@ -1,0 +1,13 @@
+{
+  "source": "logs/life_fail_shots/insect_refresh_unknown_20261014T100445Z.png",
+  "sha256": "a0a1d385e4459492ac122209292f92688d5c650f26797c3e4eb9ed917149aa1b",
+  "watch": 71160,
+  "run": 1791971923.7882354,
+  "plan": "p10",
+  "main_action_issued": false,
+  "native_stack": [
+    "CraftingHubPopupUIInstance",
+    "CraftingFacilityPopupUIInstance",
+    "CraftingPanelPopupUIInstance"
+  ]
+}

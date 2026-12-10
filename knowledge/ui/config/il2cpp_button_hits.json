@@ -24,11 +24,40 @@
     "TweeningButtonControl.raycastTargetRect": "0x4C",
     "TweeningButtonControl.Interactable": "0x68",
     "TweeningToggleButtonControl.buttonRect": "0x64",
-    "TweeningToggleButtonControl.interactable": "0x74"
+    "TweeningToggleButtonControl.interactable": "0x74",
+    "Transform.access": "0x38",
+    "Transform.rect": "0xB8",
+    "Transform.rect_dirty": "0xF1",
+    "Hierarchy.job": "0x0",
+    "Hierarchy.matrices": "0x18",
+    "Hierarchy.parents": "0x20",
+    "Canvas.parent": "0x1C8",
+    "Canvas.render_mode": "0x40",
+    "NativeBehaviour.active": "0x39",
+    "klass.name": "0x10",
+    "GameObject.activeSelf": "0x56",
+    "GameObject.activeInHierarchy": "0x57"
   },
   "native_rect_probe_offsets": [
     184
   ],
   "native_local_rect_offset": "0xB8",
-  "max_hits": 512
+  "max_hits": 512,
+  "world_geometry_builds": [
+    "tw-20261202-unity-b1ef9f51"
+  ],
+  "world_geometry_sources": [
+    "logs/life_verify_20261001/mmml_reduce_20261206_transform_bodies.json",
+    "logs/life_verify_20261001/mmml_reduce_20261206_behaviour_method.json",
+    "logs/life_verify_20261001/mmml_reduce_20261206_prefab_rect_confirm.json",
+    "logs/life_verify_20261001/mmml_reduce_20261206_prefab_controls.png"
+  ],
+  "mmml_visibility_builds": [
+    "tw-20261202-unity-b1ef9f51"
+  ],
+  "mmml_visibility_sources": [
+    "logs/life_verify_20261001/mmml_reduce_20261208_active_getter_helpers.json",
+    "logs/life_verify_20261001/mmml_reduce_20261208_hierarchy_getter_helpers.json",
+    "logs/life_verify_20261001/mmml_reduce_20261208_alert_visibility_final.json"
+  ]
 }

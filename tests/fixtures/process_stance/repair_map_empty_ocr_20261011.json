@@ -1,0 +1,18 @@
+{
+  "date": "2026-10-11",
+  "frames": [
+    {
+      "source": "logs/life_fail_shots/continent_open_20261011T022858Z.png",
+      "fixture": "tests/fixtures/process_stance/continent_empty_ocr_20261011.png",
+      "sha256": "8d61c2858e5f5aca2ca500d642129fb890b14dd8b76153ee29bf04070923880b",
+      "transform": "none; original game_frame client image"
+    },
+    {
+      "source": "logs/life_fail_shots/continent_open_20261011T025728Z.png",
+      "fixture": "tests/fixtures/process_stance/repair_hud_failure_20261011.png",
+      "sha256": "64a4f15f059608a0d920cf9610e3d755a182b7a8593ae7e8a4e1d16c702a98fc",
+      "transform": "none; original game_frame client image"
+    }
+  ],
+  "scope": "Independent continent pixels with missing OCR; HUD failure stays negative. No gameplay acceptance."
+}

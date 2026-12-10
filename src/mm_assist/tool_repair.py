@@ -29,36 +29,8 @@ FORBID_FIRST_REPAIR: tuple[str, ...] = ("repair_dialog", "npc_nameplate")
 REPAIR_AFTER_ARRIVE = "skip_then_repair_entry"
 REPAIR_ENTRY_ICON_MISS = "repair_icon_miss"
 REPAIR_ENTRY_DEBT = "到站后缺铁砧修理入口；禁改点名牌"
-REPAIR_NAMEPLATE_MISS = "nameplate_miss:need_approach_or_map"
-STATUSBAR_EQUIP_CACHE_MAX_AGE_S = 8.0
 
-DEFAULT_REPAIR_NEEDLES: tuple[str, ...] = (
-    "需要修理",
-    "耐久度危險",
-    "耐久度危险",
-    "工具已損",
-    "工具已坏",
-    "請修理",
-    "请修理",
-    "已損壞",
-    "已损坏",
-    "無法採集",
-    "无法采集",
-    "無法探集",
-    "無法使用",
-    "无法使用",
-    "耐久不足",
-    "損壞",
-    "损坏",
-    "破損",
-    "破损",
-    "維修",
-    "维修",
-    "修理",
-)
 
-_STATUSBAR_EQUIP_CACHE: Any = None
-_STATUSBAR_EQUIP_CACHE_TS = 0.0
 REPAIR_FLOW_ACCEPTED_REL = Path("knowledge/ui/contracts/repair_flow_accepted.json")
 
 
@@ -126,34 +98,6 @@ def pace_op_step(t0: float | None = None, *, min_s: float | None = None) -> None
         time.sleep(min(0.2, left))
 
 
-def set_statusbar_equip_cache(snap: Any) -> None:
-    global _STATUSBAR_EQUIP_CACHE, _STATUSBAR_EQUIP_CACHE_TS
-    if snap is None:
-        return
-    tools = list(getattr(snap, "tools", None) or [])
-    if not tools:
-        return
-    _STATUSBAR_EQUIP_CACHE = snap
-    _STATUSBAR_EQUIP_CACHE_TS = time.monotonic()
-
-
-def get_statusbar_equip_cache(
-    *, max_age_s: float = STATUSBAR_EQUIP_CACHE_MAX_AGE_S
-) -> Any | None:
-    if _STATUSBAR_EQUIP_CACHE is None:
-        return None
-    age = time.monotonic() - float(_STATUSBAR_EQUIP_CACHE_TS or 0.0)
-    if age > float(max_age_s):
-        return None
-    return _STATUSBAR_EQUIP_CACHE
-
-
-def clear_statusbar_equip_cache() -> None:
-    global _STATUSBAR_EQUIP_CACHE, _STATUSBAR_EQUIP_CACHE_TS
-    _STATUSBAR_EQUIP_CACHE = None
-    _STATUSBAR_EQUIP_CACHE_TS = 0.0
-
-
 def _tools_from_snap(snap: Any) -> list[Any]:
     return list(getattr(snap, "tools", None) or [])
 
@@ -188,7 +132,6 @@ def durability_rose(before: dict[str, int], after: dict[str, int]) -> bool:
 
 
 def _read_equip_snapshot(*, allow_scan: bool = True) -> Any | None:
-    _ = allow_scan
     try:
         from mm_assist.life_plan.snapshot import take_snapshot
 
@@ -208,15 +151,7 @@ def any_tool_durability_below(
     prefer_statusbar_cache: bool = True,
     allow_mem_scan: bool = True,
 ) -> RepairProbeResult:
-    snap = None
-    source = "tool_dur"
-    if prefer_statusbar_cache:
-        snap = get_statusbar_equip_cache()
-        if snap is not None:
-            source = "statusbar_equip_cache"
-    if snap is None and allow_mem_scan:
-        snap = _read_equip_snapshot(allow_scan=True)
-        source = "tool_dur"
+    snap = _read_equip_snapshot(allow_scan=True) if allow_mem_scan else None
     if snap is None:
         note = (
             "statusbar_equip_cache_miss"
@@ -238,34 +173,19 @@ def any_tool_durability_below(
         if float(cur) < float(threshold):
             return RepairProbeResult(
                 True,
-                source,
+                "tool_dur",
                 matched=f"{name}:{cur}",
                 note=f"tool_durability<{threshold:g}",
             )
     return RepairProbeResult(
         False,
-        source,
+        "tool_dur",
         note="tools_ok" if not needles else "tools_ok_filtered",
     )
 
 
 def text_blob(lines: list[OcrLine]) -> str:
     return "".join(str(getattr(ln, "text", "") or "") for ln in lines)
-
-
-def detect_repair_needed(
-    lines: list[OcrLine],
-    needles: tuple[str, ...] | list[str] | None = None,
-) -> str | None:
-    blob = text_blob(lines)
-    if not blob:
-        return None
-    pool = [n for n in (needles or DEFAULT_REPAIR_NEEDLES) if n]
-    pool.sort(key=len, reverse=True)
-    for n in pool:
-        if n in blob:
-            return n
-    return None
 
 
 def plan_repair_dialog_entry(
@@ -426,7 +346,7 @@ def run_repair_round(
 
     before = dur_before
     if before is None:
-        before = equip_durability_map(_read_equip_snapshot() or get_statusbar_equip_cache())
+        before = equip_durability_map(_read_equip_snapshot() or None)
     result["dur_before"] = dict(before)
 
     _prog("① 清界面…")

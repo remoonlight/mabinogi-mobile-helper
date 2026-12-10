@@ -1,9 +1,8 @@
 """p14 original pixels: first paired stack changes while a skill list opens."""
-import hashlib
+from native_geometry import fixture_sha256, synthetic_frame
 import json
 from types import SimpleNamespace
 
-import cv2
 import pytest
 
 from mm_assist.config import ROOT
@@ -18,19 +17,17 @@ FIXTURE = ROOT / 'tests/fixtures/life_faults_20261025/herb_initial_transition.pn
 
 def test_fixture_is_the_unmodified_failure_frame():
     meta = json.loads(FIXTURE.with_suffix('.json').read_text('utf-8'))
-    assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == meta['source_sha256']
+    assert fixture_sha256(FIXTURE) == meta['source_sha256']
     assert meta['major_action_issued'] is False and meta['list_drags_issued'] == 0
 
 
 @pytest.mark.parametrize('initial', ['transition', 'unready'])
 def test_real_executor_reobserves_initial_stack_then_verifies_rows_before_drag(monkeypatch, initial):
-    frame = cv2.imread(str(FIXTURE))
+    frame = synthetic_frame(FIXTURE)
     meta = json.loads(FIXTURE.with_suffix('.json').read_text('utf-8'))
-    initial_hit = item_sense.locate_skill_item(frame, skill_id='herb', name='增幅蘑菇')
+    native=json.loads((ROOT/'tests/fixtures/living_skill/herb.json').read_text('utf8'))['fact']
+    initial_hit = item_sense.locate_skill_item(frame, skill_id='herb', name='增幅蘑菇',memory_view=native)
     assert not initial_hit['ok'] and initial_hit['scroll_plan']['direction'] == 'down'
-    # Reuse recognition of identical fixture pixels, but capture distinct frames
-    # and run the real paired-stack resolver on every validation.
-    monkeypatch.setattr(item_sense, 'locate_skill_item', lambda *a, **k: dict(initial_hit))
     clock, reads, captures, observations, drags = [1000.], [], [], [], []
     monkeypatch.setattr(skill_list.time, 'time', lambda: clock[0])
     monkeypatch.setattr(skill_list, 'operation_monotonic', lambda: clock[0])
@@ -50,7 +47,7 @@ def test_real_executor_reobserves_initial_stack_then_verifies_rows_before_drag(m
         reads.append(snap)
         return snap
 
-    reader = SimpleNamespace(read=read)
+    reader = SimpleNamespace(_h=1,read=read,read_skill_ui=lambda *a:native)
     def resolve(image):
         where = ui_logic.resolve_navigation(image, reader=reader)
         observations.append(where)
@@ -89,7 +86,7 @@ def test_initial_refresh_preserves_unverified_gesture_when_interrupted(monkeypat
     gates._stage_counts[stage] = 2
     gates._stage_need_verify[stage] = True
     calls = []
-    frame = cv2.imread(str(FIXTURE))
+    frame = synthetic_frame(FIXTURE)
     def cancelled():
         state = controller.get_controller()
         return not state.running or state.life_started_at != owner.life_started_at
@@ -125,7 +122,7 @@ def test_initial_refresh_preserves_unverified_gesture_when_interrupted(monkeypat
 
 @pytest.mark.parametrize('bad', ['wrong_skill', 'unready', 'old_stack', 'covered'])
 def test_initial_refresh_never_uses_a_later_invalid_page(monkeypatch, bad):
-    frame = cv2.imread(str(FIXTURE))
+    frame = synthetic_frame(FIXTURE)
     clock, captures = [1000.], []
     monkeypatch.setattr(skill_list.time, 'time', lambda: clock[0])
     monkeypatch.setattr(skill_list.time, 'sleep', lambda dt: clock.__setitem__(0, clock[0]+dt))

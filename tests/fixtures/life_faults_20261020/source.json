@@ -1,0 +1,18 @@
+{
+  "source": "logs\\life_fail_shots\\item_list_moving_20261020T062049Z.png",
+  "sha256": "45cf3af27d0603d5341895e3b86b53440a2e244a19435ab7f97f0d125b0e5d53",
+  "watch_pid": 37244,
+  "run_started_at": 1792462267.5738668,
+  "plan_id": "p145",
+  "failure": "item_list_moving",
+  "observed": "target 淨淨蘑菇 still below viewport; full current rows provide downward evidence",
+  "replay_final_view": {
+    "source": "tests/fixtures/process_stance/herb_list_updated_20261006.png",
+    "source_dimensions": [1912, 1442],
+    "transform": "In-memory test replay only: remove last 2 rows, pad 8 right columns to 1920x1440; target and anchor pixels unchanged. Raw source retained; not runtime asset registration."
+  },
+  "source_dimensions": [
+    1920,
+    1440
+  ]
+}

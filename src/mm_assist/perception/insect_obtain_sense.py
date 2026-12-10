@@ -1,124 +1,84 @@
-"""Only retained-frame pixels identify insect cards and the obtain-method row."""
+"""虫料入口、详情和獲得方法识别。"""
 from __future__ import annotations
 
-from functools import lru_cache
 import json
 import math
 from pathlib import Path
 from typing import Any
 
 from mm_assist.config import ROOT
-from mm_assist.platform.match import match_template
 
-PREFIX = {'獨角仙': 'beetle', '滴答螢火蟲': 'firefly'}
-
-
-def items_stack_allowed(names) -> bool:
-    """已知製作壳状态／教程不遮住道具子窗；其它覆盖层仍拒绝。"""
-    return set(names or ()) <= {'CraftingHubPopupUIInstance', 'CraftingFacilityPopupUIInstance',
-        'CraftingHubUIState', 'HudUIStepState', 'TutorialTooltipUIState',
-        'SizeAdjustmentSender', 'UILayerHideState'}
+POTIONS = {'獨角仙': '強擊強化秘藥', '滴答螢火蟲': '連擊強化秘藥'}
 
 
-def bag_card_stack_allowed(names) -> bool:
-    names = set(names or ())
-    return ({'EquipmentInventoryUIInstance', 'DetailCardUIInstance'} <= names
-            and names <= {'EquipmentInventoryUIInstance', 'DetailCardUIInstance',
-                          'TutorialTooltipUIState', 'SizeAdjustmentSender',
-                          'HudUIStepState', 'EquipmentInventoryUIState',
-                          'DetailCardUIState', 'UILayerHideState'})
-
-
-@lru_cache(maxsize=4)
-def _catalog(root: Path) -> dict:
-    return json.loads((root / 'knowledge/templates/insect_obtain/catalog.json').read_text(encoding='utf-8'))
-
-
-def region(key: str, *, root: Path | None = None):
-    return tuple(_catalog(Path(root or ROOT))['regions'][key])
-
-
-def locate(frame: Any, key: str, *, roi=None, root: Path | None = None):
+def locate(frame: Any, key: str, *, roi=None, root: Path | None = None, memory_view=None):
     if frame is None:
         return None
-    base = Path(root or ROOT)
-    try:
-        cfg = _catalog(base)
-        sizes = [cfg['client_dimensions']] + [
-            row['dimensions'] for row in cfg.get('client_variants', [])]
-        if list(frame.shape[1::-1]) not in sizes:
+    if key in {'obtain_button', 'insect_entry'}:
+        profile, label = ('item_card', '獲得方法') if key == 'obtain_button' else ('obtain', '昆蟲採集')
+        if not memory_view or memory_view.get('profile') != profile:
             return None
-        row = cfg['rows'][key]
-        for candidate in [row,*row.get('variants',[])]:
-            hit = match_template(frame, base / 'knowledge/templates/insect_obtain' / candidate['file'],
-                roi=tuple(roi or row['roi']), threshold=float(row['threshold']), min_margin=float(row['min_margin']))
-            if hit is not None:
-                return int(hit.cx),int(hit.cy)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
+        from mm_assist.perception.process_sense import _memory_facility_button
+        hit=_memory_facility_button(frame,memory_view,label,'')
+        return tuple(hit['click_client']) if hit['ok'] else None
     return None
 
 
-def phase(frame: Any, mat: str, *, root: Path | None = None) -> str:
-    prefix = PREFIX.get(mat)
-    if prefix is None:
+def phase(frame: Any, mat: str, *, root: Path | None = None, memory_view=None) -> str:
+    if mat not in POTIONS or not memory_view:
         return ''
-    # Local to this observation: absent titles are reused too, and a new call
-    # always rematches its pixels, even when a capture buffer is reused.
-    hits = {}
-    def located(key):
-        if key not in hits:
-            hits[key] = locate(frame, key, root=root)
-        return hits[key]
-    if located('obtain_header'):
-        return ('obtain' if (located(prefix + '_card_title')
-                            or located(prefix + '_bag_card_title')) else '')
-    if located(prefix + '_recipe_title'):
+    profile = memory_view.get('profile')
+    if profile == 'item_card' and memory_view.get('item_name') == mat:
+        return 'card'
+    if profile == 'obtain' and memory_view.get('item_name') == mat:
+        return 'obtain'
+    if profile == 'craft_recipe' and POTIONS[mat] in memory_view.get('texts', ()):
         return 'recipe'
-    card_titles = {p for p in PREFIX.values()
-                   if (located(p + '_card_title')
-                       or located(p + '_bag_card_title'))}
-    if card_titles:
-        # A material card covers the list. Missing its method control or seeing
-        # another material must not fall through to the underlying items title.
-        return ('card' if card_titles == {prefix}
-                and located('obtain_button') else '')
-    if located('items_title'):
-        # A wrong potion popup is still covering the items list.
-        if any(located(p + '_recipe_title')
-               for p in PREFIX.values()):
-            return ''
+    if profile == 'craft' and '道具' in memory_view.get('texts', ()):
         return 'items'
     return ''
 
 
-def bag_card_visible(frame: Any, mat: str, *, root: Path | None = None) -> bool:
-    prefix = PREFIX.get(mat)
-    return bool(prefix and locate(frame, prefix + '_bag_card_title', root=root)
-                and locate(frame, 'obtain_button', root=root))
-
-
-def material_xy(frame: Any, mat: str, *, inventory: bool, root: Path | None = None):
-    prefix = PREFIX.get(mat)
-    if prefix is None:
+def material_xy(frame: Any, mat: str, *, inventory: bool, root: Path | None = None, memory_view=None):
+    if not memory_view or mat not in POTIONS:
         return None
-    roi = region('inventory_material' if inventory else 'recipe_material', root=root)
-    return locate(frame, prefix + '_material_icon', roi=roi, root=root)
+    if inventory:
+        if memory_view.get('profile') != 'inventory' or memory_view.get('category') != 3:
+            return None
+        label = mat
+    else:
+        if memory_view.get('profile') != 'craft_recipe' or POTIONS[mat] not in memory_view.get('texts', ()):
+            return None
+        label = '材料:' + mat
+    from mm_assist.perception.process_sense import _memory_facility_button
+    hit = _memory_facility_button(frame, memory_view, label, '')
+    return tuple(hit['click_client']) if hit and hit.get('ok') else None
 
 
-def items_down_anchor(frame: Any, *, root: Path | None = None):
-    for key in ('items_excellent_bandage','items_high_bandage'):
-        xy = locate(frame,key,root=root)
-        if xy is not None:
-            return key,xy
+def items_down_anchor(frame: Any, *, root: Path | None = None, memory_view=None, key=None):
+    if not memory_view or memory_view.get('profile')!='craft' or '道具' not in memory_view.get('texts',()):return None
+    from mm_assist.perception.process_sense import _memory_facility_button
+    keys=(key,) if key else ('items_excellent_bandage','items_high_bandage')
+    labels={'items_excellent_bandage':'卓越繃帶','items_high_bandage':'高級繃帶'}
+    for name in keys:
+        label=labels.get(name)
+        if key:
+            rect=memory_view.get('positions',{}).get(label)
+            if not rect:continue
+            try:
+                x,y,w,h=rect;vw,vh=memory_view['screen_size'];sh,sw=frame.shape[:2]
+                if (any(type(v) not in (int,float) or not math.isfinite(v) for v in (x,y,w,h,vw,vh,sw,sh))
+                        or min(w,h,vw,vh,sw,sh)<=0 or abs((sw/sh)/(vw/vh)-1)>.01):return None
+                return name,(round((x+w/2)*sw/vw),round((y+h/2)*sh/vh))
+            except (TypeError,ValueError,KeyError,AttributeError):return None
+        hit=_memory_facility_button(frame,memory_view,label,'')
+        if hit and hit.get('ok'):return name,tuple(hit['click_client'])
     return None
 
 
-def items_down_points(frame: Any, *, root: Path | None = None, first: bool = True):
-    """Only registered pre-potion landmarks authorize the next viewport."""
-    anchor = items_down_anchor(frame,root=root)
-    if (anchor is None or (first and anchor[0] != 'items_excellent_bandage'
-            and locate(frame,'items_recovery_header',root=root) is None)):
+def items_down_points(frame: Any, *, root: Path | None = None, first: bool = True, memory_view=None):
+    anchor = items_down_anchor(frame,root=root,memory_view=memory_view)
+    if anchor is None:
         return None
     base = Path(root or ROOT)
     spec = json.loads((base/'knowledge/ui/config/process_navigation.json').read_text('utf-8'))['insect_items_list_down']

@@ -11,12 +11,13 @@ from mm_assist.memory.il2cpp import (
     module_base,
     parse_int,
     read_il2cpp_string,
+    read_unique_string,
     resolve_klass,
     scan_klass_objects,
 )
 from mm_assist.memory.component_hints import load_hint, save_hint
 from mm_assist.memory.evidence import root_observation
-from mm_assist.memory.process import read_mem, read_ptr, read_u32
+from mm_assist.memory.process import read_mem, read_ptr, read_u32, read_signed
 
 _MAX_DICT = 64
 _MAX_SHEETS = 96
@@ -35,17 +36,11 @@ def _cfg() -> dict[str, Any]:
 
 
 def _i32(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 4)
-    if not raw or len(raw) < 4:
-        return None
-    return int(struct.unpack("<i", raw)[0])
+    return read_signed(hproc, addr, 4, read_mem)
 
 
 def _i64(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 8)
-    if not raw or len(raw) < 8:
-        return None
-    return int(struct.unpack("<q", raw)[0])
+    return read_signed(hproc, addr, 8, read_mem)
 
 
 def plausible_name(name: str) -> bool:
@@ -90,14 +85,7 @@ def unpack_living_skill_data(raw: bytes, off: dict[str, int]) -> tuple[int, int,
 
 
 def _read_unique(hproc, obj: int, field_off: int) -> str:
-    us = read_ptr(hproc, obj + field_off)
-    if not us:
-        return ""
-    direct = read_il2cpp_string(hproc, us, max_chars=32)
-    if direct:
-        return direct
-    inner = read_ptr(hproc, us)
-    return read_il2cpp_string(hproc, inner, max_chars=32) or "" if inner else ""
+    return read_unique_string(hproc,obj,field_off,32,read_ptr,read_il2cpp_string)
 
 
 def _sheet_names(hproc, sheet_klass: int, off: dict[str, int]) -> dict[int, str]:
@@ -115,7 +103,7 @@ def _sheet_names(hproc, sheet_klass: int, off: dict[str, int]) -> dict[int, str]
         names[int(sid)] = name
         return True
 
-    # 堆上大量未初始化表行会先占满 max_hits；只计有中文短名的行。
+
     scan_klass_objects(
         hproc, sheet_klass, max_hits=_MAX_SHEETS, max_wall_s=12.0, hit_filter=_named_sheet
     )

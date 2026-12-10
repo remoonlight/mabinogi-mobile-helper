@@ -2,7 +2,6 @@
 
 进度不在 ValueTuple 里，而在 AlteringComponent.EntireAlteringStatusData
 （AlteringWorkStatus.startAt/endAt，与 UI ProgressRatio 同口径）。关菜单可读。
-OCR 槽位%仅开设施页时旁证。不得宣称 C2。
 """
 
 from __future__ import annotations
@@ -14,25 +13,27 @@ from pathlib import Path
 from typing import Any
 
 from mm_assist.knowledge_paths import ROOT, ui_config
-from mm_assist.life_plan.types import FACILITY_ORDER, FacilityId, QueueSlot, SLOT_CAP
+from mm_assist.life_plan.types import FACILITY_ORDER, FacilityId, QueueSlot
 from mm_assist.memory.il2cpp import (
     module_base,
     parse_int,
     read_il2cpp_string,
+    read_unique_string,
     resolve_klass,
     scan_klass_objects,
 )
-from mm_assist.memory.process import read_mem, read_ptr, read_u32, read_u8
+from mm_assist.memory.process import read_mem, read_ptr, read_u32, read_signed
 from mm_assist.memory.readers.mm_dict import iter_key_int_pairs, iter_key_ptr_pairs
 from mm_assist.memory.component_hints import load_hint, save_hint
 from mm_assist.memory.evidence import root_observation
 
-# dump FacilityType：0金属 1木材 2布料 3皮革 4药品 5食材
+
 _KEY_TO_FACILITY: dict[int, FacilityId] = {
     0: "metal",
     1: "wood",
     2: "cloth",
     4: "medicine",
+    5: "food",
 }
 
 _DOTNET_UNIX_TICKS = 621355968000000000
@@ -47,17 +48,11 @@ def _cfg() -> dict[str, Any]:
 
 
 def _i64(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 8)
-    if not raw or len(raw) < 8:
-        return None
-    return struct.unpack("<q", raw)[0]
+    return read_signed(hproc, addr, 8, read_mem)
 
 
 def _i32(hproc, addr: int) -> int | None:
-    raw = read_mem(hproc, addr, 4)
-    if not raw or len(raw) < 4:
-        return None
-    return struct.unpack("<i", raw)[0]
+    return read_signed(hproc, addr, 4, read_mem)
 
 
 def _load_catalog(*, root: Path | None = None) -> tuple[dict[int, str], dict[int, int]]:
@@ -137,27 +132,10 @@ def progress_from_ticks(
     ratio = max(0.0, min(1.0, elapsed / float(dur)))
     scale = ticks_per_second
     if scale is None:
-        # Same units as now_raw_like: .NET/Unix ticks, Unix ms, or seconds.
+
         scale = 10_000_000 if reference >= 10**14 else (1000 if reference >= 10**11 else 1)
     remain = max(0.0, ticks_to_seconds(int(start) + dur - clock, ticks_per_second=scale))
     return ratio, remain
-
-
-def pick_latest_slots(
-    recs: list[tuple[int, QueueSlot]], *, cap: int = SLOT_CAP
-) -> tuple[QueueSlot, ...]:
-    """同一设施多份堆对象时，按 start 去重后取最近 cap 格（当前队列）。"""
-    seen: set[tuple[int, int, str]] = set()
-    uniq: list[tuple[int, QueueSlot]] = []
-    for start, slot in recs:
-        key = (int(slot.sheet_id), int(start), slot.recipe)
-        if key in seen:
-            continue
-        seen.add(key)
-        uniq.append((int(start), slot))
-    uniq.sort(key=lambda x: x[0], reverse=True)
-    chosen = list(reversed(uniq[:cap]))
-    return tuple(s for _, s in chosen)
 
 
 def _empty() -> dict[FacilityId, tuple[QueueSlot, ...]]:
@@ -200,14 +178,7 @@ def _read_ptr_list(hproc, list_ptr: int, offs: dict[str, int]) -> list[int] | No
 
 
 def _read_unique(hproc, obj: int, field_off: int) -> str:
-    us = read_ptr(hproc, obj + field_off)
-    if not us:
-        return ""
-    direct = read_il2cpp_string(hproc, us, max_chars=64)
-    if direct:
-        return direct
-    inner = read_ptr(hproc, us)
-    return read_il2cpp_string(hproc, inner, max_chars=64) or "" if inner else ""
+    return read_unique_string(hproc,obj,field_off,64,read_ptr,read_il2cpp_string)
 
 
 def _work_to_slot(hproc, work: int, off: dict[str, int]) -> QueueSlot | None:
@@ -253,7 +224,7 @@ def _read_status_queues(
     pairs = list(iter_key_ptr_pairs(hproc, infos, _dict_offs(off)))
     if len(pairs) != count or len({key for key, _ in pairs}) != count or any(key > 5 for key, _ in pairs):
         return {}
-    if not {0, 1, 2, 4}.issubset({key for key, _ in pairs}):
+    if not set(_KEY_TO_FACILITY).issubset({key for key, _ in pairs}):
         return {}
     for key, lst in pairs:
         fac = _KEY_TO_FACILITY.get(int(key))
@@ -337,7 +308,8 @@ def _scan_slot_cap_dict(
             candidates[comp] = caps
         return bool(caps)
 
-    hits = scan_klass_objects(hproc, klass, max_hits=4, max_wall_s=4.0, hit_filter=valid)
+    hits = scan_klass_objects(hproc, klass, max_hits=4, max_wall_s=20.0, hit_filter=valid,
+                              resume=True)
     if not hits:
         return {}
     comp = hits[0]
@@ -351,7 +323,7 @@ def _scan_slot_cap_dict(
 
 
 def read_facility_slot_caps(hproc, pid: int) -> dict[FacilityId, int] | None:
-    """优先 queueCapacities，其次 FacilitySlotCapacities；只覆盖四类加工。"""
+    """优先queueCapacities，其次FacilitySlotCapacities。"""
     cfg = _cfg()
     ga = module_base(pid, str(cfg.get("module") or "GameAssembly.dll"))
     if not ga:

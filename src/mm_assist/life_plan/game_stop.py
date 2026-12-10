@@ -1,107 +1,116 @@
-"""Independent fatal dialogs and a read-only transient network wait for Life.
-
-These native game overlays can leave the managed UI stack reporting HUD/stp=0.
-Use two registered pixel anchors per dialog until a verified memory identity exists.
-"""
+"""生活流程的停止弹窗、网络提示与重试等待。"""
 from __future__ import annotations
 
 from contextvars import ContextVar
 from contextlib import contextmanager
-from functools import lru_cache, wraps
-import hashlib
+from dataclasses import dataclass
+from functools import wraps
 import json
+import logging
+import re
 import time
 
 import cv2
 import numpy as np
 
-from mm_assist.config import ROOT
-
-ASSETS = ROOT / 'knowledge/templates/game_stop'
 _WATCH = ContextVar('life_game_stop_watch', default=None)
 _LOCATED_RESULT = ContextVar('life_network_located_result', default=None)
+_NATIVE_TARGET = ContextVar('life_network_native_target', default=None)
 LABELS = {'runtime': '遊戲已執行過久，請重新啟動遊戲',
-          'disconnect': '與遊戲伺服器的連線已中斷'}
+          'disconnect': '與遊戲伺服器的連線已中斷',
+          'unrecoverable': '遊戲發生無法繼續的錯誤'}
 FRAME_WAIT_S = 2.0
 FRAME_WAIT_SAMPLES = 24
-# One resident input owner; retain a capture failure until fresh pixels verify
-# the game again. A new run/item cannot inherit this failure.
+NATIVE_READ_WAIT_S = .35
+NATIVE_READ_WAIT_SAMPLES = 3
 _FRAME_FAILURE = None
+_INPUT_SENT_KEYS = set()
+
+
+def _network_retry_point(frame,win):
+    from mm_assist.perception.network_retry import observe_network_retry
+    return observe_network_retry(frame,win)
 
 
 class FrameUnavailable(ValueError):
-    """Invalid pixels cannot establish presence or absence of a dialog."""
+    pass
 
 
-def _gray(frame):
-    # Retain antialiased strokes at smaller client sizes; do not binarize text.
-    return cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY),(3,3),.5)
+class NativeReadBusy(FrameUnavailable):
+    pass
 
 
-@lru_cache(maxsize=1)
-def _templates():
-    catalog = json.loads((ASSETS / 'catalog.json').read_text('utf-8'))
-    threshold = float(catalog['threshold'])
-    if catalog['source_size'] != [1920,1440] or not .88 <= threshold <= 1:
-        raise ValueError('invalid game stop registration')
-    dialogs = []
-    for dialog in catalog['dialogs']:
-        if dialog['id'] not in LABELS or len(dialog['anchors']) != 2:
-            raise ValueError('invalid game stop identity')
-        anchors = []
-        for anchor in dialog['anchors']:
-            path = ASSETS / anchor['file']
-            raw = path.read_bytes()
-            if hashlib.sha256(raw).hexdigest() != anchor['sha256']:
-                raise ValueError('game stop template fingerprint changed')
-            image = cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
-            x1,y1,x2,y2 = anchor['crop']
-            if image is None or image.shape[:2] != (y2-y1,x2-x1):
-                raise ValueError('invalid game stop crop')
-            image = cv2.resize(image,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)
-            anchors.append((_gray(image),x1/2,y1/2))
-        dialogs.append((dialog['id'],anchors))
-    if {d[0] for d in dialogs} != set(LABELS):
-        raise ValueError('incomplete game stop registration')
-    return threshold,dialogs
+class NativeSessionChanged(Exception):
+    pass
+
+
+def native_read_error(context,error):
+    kind=(NativeSessionChanged if error=='client_session_changed' else
+          NativeReadBusy if error in {'reader_busy','heap_read_busy','budget:recheck'}
+          or re.fullmatch(r'changed:0x[0-9a-f]+/[1-9]\d*',error) else FrameUnavailable)
+    return kind(context+error)
+
+
+def note_input_dispatched():
+    watch = _WATCH.get()
+    if watch is not None:
+        _INPUT_SENT_KEYS.add((watch.state.life_started_at, watch.state.current.id))
+
+
+def _native_stop_fact():
+    from mm_assist.perception.network_toast import read_alert_windows
+    watch=_WATCH.get()
+    fact=read_alert_windows(watch.win if watch else None,stop=True)
+    if watch:watch.stop_view=fact
+    return fact
 
 
 def detect_game_stop(frame) -> tuple[str,...]:
-    """Fresh client pixels, height-normalized; both title and button must match.
-
-    Search only registered regions and require consistent anchor displacement.
-    A common 確認/結束 button or HUD memory is never a positive/negative identity.
-    Invalid/black frames raise rather than become an empty detection.
-    """
-    if (not isinstance(frame,np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3
-            or frame.dtype != np.uint8 or min(frame.shape[:2]) < 240
-            or max(frame.shape[:2]) > 16384 or np.max(frame) < 5):
+    shape=getattr(frame,'shape',())
+    if len(shape)<2 or any(type(v) is not int or not 240<=v<=16384 for v in shape[:2]):
         raise FrameUnavailable('game stop frame unavailable')
-    scale = 720/frame.shape[0]
-    image = cv2.resize(frame,(round(frame.shape[1]*scale),720),interpolation=cv2.INTER_AREA)
-    image = _gray(image)
-    threshold,dialogs = _templates()
-    found = []
-    for identity,anchors in dialogs:
-        offsets = []
-        for template,x,y in anchors:
-            x += image.shape[1]/2-480
-            th,tw = template.shape
-            x1,y1 = max(0,int(x)-16),max(0,int(y)-16)
-            x2,y2 = min(image.shape[1],int(x)+tw+17),min(720,int(y)+th+17)
-            region = image[y1:y2,x1:x2]
-            if region.shape[0] < th or region.shape[1] < tw:
-                break
-            _,score,_,point = cv2.minMaxLoc(cv2.matchTemplate(region,template,cv2.TM_CCOEFF_NORMED))
-            if not np.isfinite(score) or score < threshold:
-                break
-            offsets.append((x1+point[0]-x,y1+point[1]-y))
-        if len(offsets)==2 and max(abs(offsets[0][i]-offsets[1][i]) for i in (0,1)) <= 4:
-            found.append(identity)
-    return tuple(found)
+    from mm_assist.memory.readers.mmml_windows import FATAL_TAG
+    def identify(texts):
+        text=re.sub(r'<[^>]*>|\s+','', ''.join(texts))
+        return [key for key,clauses in [('runtime',('遊戲已執行過久','請重新啟動遊戲')),
+            ('disconnect',('與遊戲伺服器的連線已中斷',))] if all(clause in text for clause in clauses)]
+    fact=_native_stop_fact();found=set()
+    for row in fact['windows']:
+        if row['root_tag']==FATAL_TAG and row['visible']:
+            found.update(identify((row.get('error_texts') or {}).values()) or ['unrecoverable'])
+    for row in fact['popups']:found.update(identify([row['title'],row['message']]))
+    return tuple(key for key in LABELS if key in found)
+
+
+@dataclass(frozen=True)
+class ClientGeometry:
+    shape: tuple[int,int]
+
+    @property
+    def size(self):
+        return self.shape[0]*self.shape[1] if len(self.shape)==2 else 0
+
+
+def sample_client(win, *, grab=None, native_only=True):
+    if grab is not None:
+        return grab()
+    if win is None:
+        return None
+    if native_only:
+        from mm_assist.platform.window import refresh_window
+        current=refresh_window(win)
+        return ClientGeometry((current.height,current.width))
+    from mm_assist.platform.capture import grab_client
+    return grab_client(win)
 
 
 def _capture(cfg,win):
+    from mm_assist.perception.game_frame import ensure_game_frame
+    area=ensure_game_frame(cfg,win,persist=False)
+    return ClientGeometry((area.height,area.width))
+
+
+def _capture_evidence(cfg,win):
     from mm_assist.perception.game_frame import ensure_game_frame
     from mm_assist.nav.map_atlas import _grab_navigation_client
     frame = ensure_game_frame(cfg,win,persist=False)
@@ -118,7 +127,6 @@ class GameStopWatch:
         self.checked = float('-inf')
         self.network_wait_s = 0.0
         self.network_wait_started = None
-        self.network_before_frame = None
         self.network_after_frame = None
         self.network_cleared_at = None
         self.retry_point = None
@@ -143,24 +151,20 @@ class GameStopWatch:
         from mm_assist.life_plan import anomalies
         from mm_assist.platform.capture import save_capture
         try:
+            if not isinstance(frame,np.ndarray):frame=_capture_evidence(self.cfg,self.win)
             shot = save_capture(frame,anomalies.ROOT/anomalies.SHOT_REL,prefix='network_retry')
-        except (OSError,cv2.error):
+        except (OSError,ValueError,RuntimeError,cv2.error):
             shot = '截圖保存失敗'
         anomalies.log_life_anomaly(plan_title=self.state.current.title,plan_id=self.state.current.id,
             kind=self.state.current.kind,tag=tag,stage='network_retry',
             extra=f'{extra}；原图={shot}',run_started_at=self.state.life_started_at)
 
     def _retry_network(self,frame):
-        """User-authorized five-second retries, each from independent pixels.
-
-        Keep this invocation suspended; on disappearance abandon its old UI
-        targets. The next pump retains pending business actions and reidentifies.
-        """
-        from mm_assist.perception.network_retry import locate_network_retry, WAIT_S
+        from mm_assist.perception.network_retry import WAIT_S
         from mm_assist.life_plan.controller import set_current_action, observe_action_completion
         from mm_assist.life_plan.action_finish import StpSample
         from mm_assist.safety.input import click_client, release_mouse_buttons, foreground_input_scope
-        from mm_assist.safety.lease import in_test_mode
+        from mm_assist.safety.lease import in_test_mode, in_production_mode, production_mode
         from mm_assist.nav.compat import production_click_method
         from mm_assist.safety.autofarm_gates import stage_click, apply_stage_verify
 
@@ -169,7 +173,7 @@ class GameStopWatch:
             item_id=self.state.current.id,run_started_at=self.state.life_started_at)
         if not self._retry_allowed():
             return
-        self._retry_note(frame,'network_retry_wait','偵測「網路連線狀態不穩定」；每5秒重新驗圖並重試，直到彈窗消失')
+        self._retry_note(frame,'network_retry_wait','偵測「網路連線狀態不穩定」；每5秒核對原生彈窗並重試，直到彈窗消失')
         set_current_action('網路連線狀態不穩定：等待5秒後點「重新嘗試」',
             run_started_at=self.state.life_started_at)
         while self._retry_allowed():
@@ -182,12 +186,13 @@ class GameStopWatch:
                 frame=_capture(self.cfg,self.win)
                 dialogs=detect_game_stop(frame)
             except (OSError,ValueError,RuntimeError):
-                continue  # Unknown renders never authorize input or disappearance.
+                continue
             if not self._retry_allowed():
                 return
             if dialogs:
-                return frame  # Preserve this exact fatal frame for the original pause path.
-            point=locate_network_retry(frame)
+                return frame
+            try:point=_network_retry_point(frame,self.win)
+            except FrameUnavailable:continue
             if point is None:
                 apply_stage_verify('網路重新嘗試',True)
                 set_current_action('重新嘗試彈窗已消失，重新辨識目前畫面',
@@ -195,23 +200,23 @@ class GameStopWatch:
                 return
             if frame.shape[:2] != (self.win.height,self.win.width):
                 raise RuntimeError('重新嘗試前客戶區尺寸改變')
-            # Explicit user request: keep retrying this exact dialog. Each new
-            # full-title/button observation is after the previous input; this
-            # verifies the retry target, not a successful reconnect/business act.
             apply_stage_verify('網路重新嘗試',True)
             self.retry_point=point
+            own_production = not in_test_mode() and not in_production_mode()
             try:
+                if own_production:
+                    production_mode(True)
                 method='sendinput' if in_test_mode() else production_click_method(self.cfg)[0]
                 with foreground_input_scope(self.win.hwnd,win=self.win):
                     sent=stage_click('網路重新嘗試',
                         lambda x,y:click_client(self.win,x,y,method=method),*point)
             except RuntimeError as exc:
-                # Native focus/lease/pointer gates still refuse input. Only
-                # fresh pixels on a later iteration may authorize another try.
                 if self._retry_allowed():
                     self._retry_note(frame,'network_retry_refused',str(exc))
                 continue
             finally:
+                if own_production:
+                    production_mode(False)
                 self.retry_point=None
                 release_mouse_buttons()
             if self._retry_allowed() and sent:
@@ -219,7 +224,6 @@ class GameStopWatch:
 
     def _wait_network(self,frame):
         """Keep this exact executor call suspended; never restart an action."""
-        self.network_before_frame = frame.copy()
         self.network_after_frame = None
         self.network_wait_started = time.monotonic()
         try:
@@ -243,7 +247,7 @@ class GameStopWatch:
         set_current_action('等待網路恢復：每2秒檢查「網路不穩定。」',run_started_at=self.state.life_started_at)
         log_life_anomaly(plan_title=self.state.current.title,plan_id=self.state.current.id,
             kind=self.state.current.kind,tag='network_wait_started',stage='network_unstable',
-            extra='保留当前执行位置；每2秒只读检查固定区域，不重发主要动作',run_started_at=self.state.life_started_at)
+            extra='保留当前执行位置；每2秒只读检查MMML窗口，不重发主要动作',run_started_at=self.state.life_started_at)
         due = time.monotonic()+POLL_INTERVAL_S
         while self.active():
             lease = current_lease() if in_test_mode() else None
@@ -259,29 +263,27 @@ class GameStopWatch:
                 return None
             try:
                 dialogs = detect_game_stop(frame)
+                if dialogs:return frame
+                if network_unstable(frame,win=self.win):continue
             except FrameUnavailable:
-                continue  # Unknown pixels do not mean the warning disappeared.
-            if dialogs:
-                return frame  # The original fatal-dialog path remains authoritative.
-            if network_unstable(frame):
                 continue
             if not self.active():
                 return None
             set_current_action(previous,run_started_at=self.state.life_started_at)
             log_life_anomaly(plan_title=self.state.current.title,plan_id=self.state.current.id,
                 kind=self.state.current.kind,tag='network_wait_finished',stage='network_clear',
-                extra='新鲜有效画面确认提示消失；继续当前执行位置',run_started_at=self.state.life_started_at)
+                extra='当前MMML窗口确认提示消失；继续当前执行位置',run_started_at=self.state.life_started_at)
             self.checked = time.monotonic()
-            self.network_after_frame = frame.copy()
+            self.network_after_frame = frame.copy() if isinstance(frame,np.ndarray) else frame
             self.network_cleared_at = time.time()
             return frame
         return None
 
-    def check(self,*,force=False,allow_frame_wait=False,check_network=True):
+    def check(self,*,force=False,allow_frame_wait=False,allow_native_wait=False,check_network=True):
         if self.stopped:
             return True
         if not self.active():
-            return True  # Cancel this old/pause scope without changing newer state.
+            return True
         if not int(getattr(self.win,'hwnd',0) or 0):
             return False
         now = time.monotonic()
@@ -291,22 +293,24 @@ class GameStopWatch:
         frame = None
         try:
             frame = _capture(self.cfg,self.win)
-            deadline = time.monotonic() + FRAME_WAIT_S
-            for attempt in range(FRAME_WAIT_SAMPLES):
+            native_wait = allow_native_wait and not allow_frame_wait
+            native_busy_seen = False
+            deadline = time.monotonic() + (NATIVE_READ_WAIT_S if native_wait else FRAME_WAIT_S)
+            samples = NATIVE_READ_WAIT_SAMPLES if native_wait else FRAME_WAIT_SAMPLES
+            for attempt in range(samples):
                 if not self.active():
                     return True
                 try:
                     dialogs = detect_game_stop(frame)
                     if check_network and not dialogs and self.retry_point is None:
                         from mm_assist.perception.network_toast import network_unstable
-                        if network_unstable(frame):
+                        if network_unstable(frame,win=self.win):
                             frame = self._wait_network(frame)
                             if frame is None:
                                 return True
                             dialogs = detect_game_stop(frame)
                     if not dialogs:
-                        from mm_assist.perception.network_retry import locate_network_retry
-                        retry = locate_network_retry(frame)
+                        retry = _network_retry_point(frame,self.win)
                         if self.retry_point is not None:
                             if check_network and retry != self.retry_point:
                                 raise RuntimeError('click_ui_not_ready: 重新嘗試畫面或落點已改變')
@@ -317,15 +321,17 @@ class GameStopWatch:
                                 return True
                             frame = fatal_frame
                             dialogs = detect_game_stop(frame)
+                    if native_busy_seen and not dialogs:
+                        logging.getLogger(__name__).info('native_read_recovered attempt=%s native_wait=%s network=%s plan=%s run=%s',
+                            attempt+1, allow_native_wait, check_network, self.state.current.id, self.state.life_started_at)
                     break
-                except FrameUnavailable:
-                    # A single black render (e.g. during travel) is unknown,
-                    # not a termination dialog. Block this call/input until
-                    # fresh rendered pixels arrive, with a bounded readonly
-                    # wait. Never use cached pixels or BitBlt as a fallback.
-                    # Only pump entry/completion observations can wait. Input
-                    # and drag cancellation checks must pause/release at once.
-                    if not allow_frame_wait:
+                except FrameUnavailable as exc:
+                    if isinstance(exc, NativeReadBusy):
+                        native_busy_seen = True
+                        logging.getLogger(__name__).info('native_read_busy attempt=%s force=%s frame_wait=%s native_wait=%s network=%s plan=%s run=%s',
+                            attempt+1, force, allow_frame_wait, allow_native_wait, check_network,
+                            self.state.current.id, self.state.life_started_at)
+                    if not allow_frame_wait and not (allow_native_wait and isinstance(exc, NativeReadBusy)):
                         raise
                     if attempt == 0:
                         from mm_assist.life_plan.controller import observe_action_completion
@@ -334,9 +340,9 @@ class GameStopWatch:
                             now=time.monotonic(),item_id=self.state.current.id,
                             run_started_at=self.state.life_started_at)
                     remaining = deadline-time.monotonic()
-                    if attempt+1 >= FRAME_WAIT_SAMPLES or remaining <= 0:
+                    if attempt+1 >= samples or remaining <= 0:
                         raise
-                    time.sleep(min(.1,remaining))
+                    time.sleep(min(.02 if native_wait else .1,remaining))
                     if not self.active():
                         return True
                     if time.monotonic() >= deadline:
@@ -344,26 +350,39 @@ class GameStopWatch:
                     frame = _capture(self.cfg,self.win)
             reason = '；'.join(LABELS[d] for d in dialogs)
         except Exception as exc:
+            self.observation_error = {'type': type(exc).__name__, 'detail': str(exc)}
+            logging.getLogger(__name__).warning('game_stop_observation_failed type=%s detail=%s plan=%s run=%s',
+                type(exc).__name__, str(exc), self.state.current.id, self.state.life_started_at)
             if self.retry_point is not None:
+                if isinstance(exc,NativeSessionChanged):raise
                 raise RuntimeError('click_ui_not_ready: 重新嘗試前未能核驗目前畫面') from exc
             dialogs = ()
-            reason = f'未能核验游戏阻挡弹窗（{type(exc).__name__}）'
+            reason = ('状态栏配置已更新，请重启状态栏' if isinstance(exc,NativeSessionChanged)
+                      else f'未能核验游戏阻挡弹窗（{type(exc).__name__}）')
+            if isinstance(exc, NativeReadBusy):
+                reason += f'；{exc}'
             if isinstance(exc, FrameUnavailable) and not self.state.pause_on_failure:
                 if not self.active():
                     return True
-                self.stopped = True  # Abort this invocation, including drag polling.
+                self.stopped = True
                 global _FRAME_FAILURE
+                from mm_assist.life_plan.controller import get_controller, observe_action_completion, set_current_action
                 already_saved = (_FRAME_FAILURE is not None
                     and _FRAME_FAILURE[:2] == (self.state.life_started_at,self.state.current.id))
-                _FRAME_FAILURE = (self.state.life_started_at, self.state.current.id, reason)
-                from mm_assist.life_plan.controller import observe_action_completion, set_current_action
+                key = (self.state.life_started_at, self.state.current.id)
+                retryable = (isinstance(exc, NativeReadBusy) and key not in _INPUT_SENT_KEYS
+                    and get_controller().pending_action is None)
+                if already_saved:
+                    retryable &= len(_FRAME_FAILURE) > 3 and _FRAME_FAILURE[3]
+                _FRAME_FAILURE = (*key, reason, retryable) if isinstance(exc, NativeReadBusy) else (*key, reason)
                 from mm_assist.life_plan.action_finish import StpSample
                 from mm_assist.safety.input import release_mouse_buttons
                 observe_action_completion(StpSample(None,0,0,False),
                     now=time.monotonic(),item_id=self.state.current.id,
                     run_started_at=self.state.life_started_at)
                 release_mouse_buttons()
-                set_current_action('等待有效游戏画面，暂不输入；恢复画面后处理失败项',
+                set_current_action('等待原生读者空闲，暂不输入' if isinstance(exc, NativeReadBusy)
+                                   else '等待有效游戏画面，暂不输入；恢复画面后处理失败项',
                                    run_started_at=self.state.life_started_at)
                 if not already_saved:
                     self._evidence(frame,dialogs,reason,self.state)
@@ -374,7 +393,6 @@ class GameStopWatch:
             return False
         self.stopped = True
         from mm_assist.life_plan.controller import pause_life
-        # Atomic generation/item checks; release input and retain issued facts.
         paused = pause_life(run_started_at=self.state.life_started_at,
                             item_id=self.state.current.id,reason=reason)
         if (not paused.paused or paused.life_started_at != self.state.life_started_at
@@ -389,8 +407,8 @@ class GameStopWatch:
         from mm_assist.platform.capture import save_capture
         shot = ''
         try:
-            # Preserve this exact detection frame; never recapture or prune old evidence.
             if frame is not None:
+                if not isinstance(frame,np.ndarray):frame=_capture_evidence(self.cfg,self.win)
                 shot = str(save_capture(frame,anomalies.ROOT/anomalies.SHOT_REL,prefix='game_stop'))
                 view = read_state_ui()
                 record = {'ts':time.time(),'dialogs':dialogs,'reason':reason,
@@ -398,11 +416,12 @@ class GameStopWatch:
                     'hwnd':getattr(self.win,'hwnd',0),'ui':view.raw if view else None,
                     'action_issued':paused.pending_action is not None or bool(paused.gather_pending_id),
                     'pending_action':repr(paused.pending_action),'input_events':0,
-                    'catalog_sha256':hashlib.sha256((ASSETS/'catalog.json').read_bytes()).hexdigest()}
+                    'native_stop':getattr(self,'stop_view',None)}
+                record['observation_error'] = getattr(self,'observation_error',None)
                 from pathlib import Path
                 Path(shot).with_suffix('.json').write_text(json.dumps(record,ensure_ascii=False,indent=2)+'\n','utf-8')
         except Exception:
-            pass  # Evidence I/O cannot unpause or allow input.
+            pass
         anomalies.log_life_anomaly(plan_title=paused.current.title,plan_id=paused.current.id,
             kind=paused.current.kind,tag='game_stop_paused' if paused.paused else 'game_frame_wait',
             stage=','.join(dialogs) or 'unverified',
@@ -430,37 +449,66 @@ def operation_wall_time() -> float:
 
 
 def network_input_unchanged(point) -> bool:
-    """A boundary that waited may only reuse an unchanged visible target."""
     watch = _WATCH.get()
     if watch is None:
         return False
     if watch.retry_point is not None:
         return watch.active() and tuple(point or ()) == watch.retry_point
+    target = _NATIVE_TARGET.get()
+    if target is not None:
+        if (target[0] is not watch or tuple(point or ()) != target[1] or not watch.active()
+                or target[3] != tuple(reversed(getattr(watch.network_after_frame,'shape',())[:2]))):
+            return False
+        target[4] = target[2]()
+        return target[4] is not None
     located = _LOCATED_RESULT.get()
     if located is not None:
         return _located_result_current(point)
-    before,after = watch.network_before_frame,watch.network_after_frame
-    if before is None or after is None or before.shape != after.shape:
+    return False
+
+
+@contextmanager
+def native_target_input(point, current, client_size):
+    watch = _WATCH.get()
+    target = [watch,tuple(point),current,client_size,None] if watch is not None and current is not None else None
+    token = _NATIVE_TARGET.set(target)
+    try:
+        yield
+    finally:
+        _NATIVE_TARGET.reset(token)
+
+
+def network_native_target_stack_current(stack,point,win):
+    target = _NATIVE_TARGET.get()
+    if target is None or network_wait_seconds() <= 0:
+        return True
+    from mm_assist.memory.process import pid_from_hwnd
+    where = target[4]
+    return bool(where is not None and target[0] is _WATCH.get() and target[0].active()
+        and tuple(point or ()) == target[1] and win.hwnd == target[0].win.hwnd
+        and (win.width,win.height) == target[3] and stack.ready and not stack.error
+        and tuple(stack.names) == tuple(where.stack_names)
+        and stack.process_identity == where.mmml_view.get('process_identity')
+        and stack.process_identity.get('pid') == pid_from_hwnd(win.hwnd)
+        and where.stack_sampled_ts <= stack.sampled_ts <= time.time()+.05
+        and time.time()-stack.sampled_ts <= 1.5)
+
+
+def network_retry_input_stack_current(names, point, hwnd, sampled_ts):
+    watch = _WATCH.get()
+    if (watch is None or watch.retry_point is None or not watch.active()
+            or tuple(point or ()) != watch.retry_point or int(hwnd or 0) != int(watch.win.hwnd)
+            or not 0 <= time.monotonic() - watch.checked <= 2.0
+            or not 0 <= time.time() - sampled_ts <= 2.0):
         return False
-    h,w = before.shape[:2]
-    regions = [(0,0,round(.36*w),round(.09*h))]
-    if point is not None:
-        x,y = point
-        dx,dy = round(128*h/1440),round(48*h/1440)
-        regions.append((max(0,x-dx),max(0,y-dy),min(w,x+dx+1),min(h,y+dy+1)))
-    for x1,y1,x2,y2 in regions:
-        old,new = before[y1:y2,x1:x2],after[y1:y2,x1:x2]
-        if old.size == 0 or old.shape != new.shape:
-            return False
-        a,b = _gray(old),_gray(new)
-        if np.array_equal(a,b):
-            continue
-        if np.std(a) < 1 or np.std(b) < 1:
-            return False
-        score = cv2.matchTemplate(b,a,cv2.TM_CCOEFF_NORMED)[0,0]
-        if not np.isfinite(score) or score < .98:
-            return False
-    return True
+    from mm_assist.memory.readers.ui_stack import input_blocking_layers
+    ordered = list(names or ())
+    instances = [name for name in ordered if name.endswith('Instance')]
+    return (ordered.count('ButtonCommonPopupUIState') == 1
+            and ordered.count('ButtonCommonPopupInstance') == 1
+            and ordered.index('ButtonCommonPopupUIState') < ordered.index('ButtonCommonPopupInstance')
+            and instances[-1:] == ['ButtonCommonPopupInstance']
+            and set(input_blocking_layers(ordered)) <= {'ClickShieldUIState', 'ClickShieldInstance'})
 
 
 def _located_result_current(point):
@@ -485,9 +533,8 @@ def located_result_input(frame,point,*,captured_at,network_revision):
             and watch.network_cleared_at is not None
             and captured_at >= watch.network_cleared_at
             and 0 <= time.time()-captured_at <= 2.5
-            and isinstance(frame,np.ndarray) and frame.dtype == np.uint8
             and watch.network_after_frame is not None
-            and frame.shape == watch.network_after_frame.shape and np.max(frame) >= 5):
+            and getattr(frame,'shape',())[:2] == watch.network_after_frame.shape[:2]):
         located = (watch,tuple(point),network_revision,captured_at)
     token = _LOCATED_RESULT.set(located)
     try:
@@ -511,9 +558,9 @@ def game_stop_scope_cancelled():
     return watch is not None and (watch.stopped or not watch.active())
 
 
-def game_stop_interrupted(*,force=False,allow_frame_wait=False,check_network=True):
+def game_stop_interrupted(*,force=False,allow_frame_wait=False,allow_native_wait=False,check_network=True):
     watch = _WATCH.get()
-    return watch is not None and watch.check(force=force,allow_frame_wait=allow_frame_wait,
+    return watch is not None and watch.check(force=force,allow_frame_wait=allow_frame_wait,allow_native_wait=allow_native_wait,
                                               check_network=check_network)
 
 
@@ -533,12 +580,10 @@ def guard_life_pump(function):
                 if failure is not None:
                     _FRAME_FAILURE = None
                     if failure[:2] == (state.life_started_at,state.current.id):
-                        # Only this new valid capture can release the hold.
-                        # Completed action chains retain their issued fact and
-                        # resume observation. Failed chains are skipped through
-                        # the existing normal-mode policy, never executed again.
                         pending = get_controller().pending_action
-                        if pending is None or not pending.actions_complete:
+                        retry_unissued = (len(failure) > 3 and failure[3] and pending is None
+                            and failure[:2] not in _INPUT_SENT_KEYS)
+                        if (pending is None or not pending.actions_complete) and not retry_unissued:
                             from mm_assist.life_plan.bar_ui import _note_fail_and_continue
                             _note_fail_and_continue(win=win,item=state.current,
                                 reason='game_frame_unavailable',extra=failure[2],

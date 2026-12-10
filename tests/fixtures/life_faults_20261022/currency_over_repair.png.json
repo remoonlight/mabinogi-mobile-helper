@@ -1,0 +1,13 @@
+{
+  "source": "logs\\life_fail_shots\\nav_verify_timeout_20261021T190930Z.png",
+  "fixture": "tests\\fixtures\\life_faults_20261022\\currency_over_repair.png",
+  "sha256": "ba5ffdd230365d372de370bf879fc9740ec66228d22be3d753965af7fbabb0e1",
+  "transform": "original game_frame; no crop or resize",
+  "stack": [
+    "TutorialTooltipUIState",
+    "EquipmentRepairUIInstance",
+    "SizeAdjustmentSender",
+    "CurrencyUIInstance"
+  ],
+  "stack_source": "logs/watch_20261021T172525Z.log 2026-10-22 03:09:19.683"
+}

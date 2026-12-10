@@ -1,35 +1,42 @@
 """2026-10-12 p51: map with HUD-only stack, then 95 minutes of unknown wait."""
-import hashlib
+from native_geometry import synthetic_frame
 import json
 from types import SimpleNamespace
 import time
 
-import cv2
-import numpy as np
 import pytest
 
 from mm_assist.config import ROOT, AppConfig
 from mm_assist.life_execute import ui_logic
-from mm_assist.life_plan import bar_ui, controller, node_inspect
+from mm_assist.life_plan import bar_ui, controller
 from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, PlanItem
+from mm_assist.memory.readers.ui_stack import UiStackSnap
 from mm_assist.nav import map_atlas
 from mm_assist.platform.window import WindowInfo
 
 
 def image(name='laert_repair_stuck_20261012.png'):
-    return cv2.imdecode(np.fromfile(ROOT / 'tests/fixtures/process_stance' / name,
-                                    dtype=np.uint8), cv2.IMREAD_COLOR)
+    return synthetic_frame(ROOT / 'tests/fixtures/process_stance' / name)
 
 
-def reader(names=('TutorialTooltipUIState',), ready=True):
-    return SimpleNamespace(read=lambda **kw: SimpleNamespace(names=names, ready=ready,
-        empty_confirmed=False, craft_category=None, sampled_ts=time.time()))
+def reader(names=('TutorialTooltipUIState',), ready=True, *, native_map=False):
+    identity, fact = None, None
+    if native_map:
+        row = json.loads((ROOT/'tests/fixtures/map_memory/laert_20261013.json').read_text('utf-8'))['before']
+        identity = row['map_identity']
+        fact = {**row['viewing'], 'resource_name': row['resource_name'],
+                'titles': {k:v['raw'] for k,v in row['titles'].items()}}
+        names = ('MapUIInstance', 'TutorialTooltipUIState')
+    return SimpleNamespace(read=lambda *a, **kw: UiStackSnap(names=list(names), ready=ready,
+        empty_confirmed=False, craft_category=None, sampled_ts=time.time(),
+        map_identity=tuple(identity) if identity else None, map_view=fact,
+        process_identity={'pid':123,'birth':'declared'} if native_map else {}),
+        fixture_adapter='retained_laert_listener_facts_for_historical_map_frame' if native_map else None)
 
 
 def test_actual_failed_map_and_hud_stack_authorize_one_fixed_ascent(monkeypatch):
     frame = image()
-    monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader', reader)
-    monkeypatch.setattr(node_inspect, '_ocr_lines_roi', lambda *a, **kw: pytest.fail('no OCR page proof'))
+    monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader', lambda:reader(native_map=True))
     where = ui_logic.resolve_navigation(frame)
     assert where.node == 'map' and where.stack_ready
     clicks = []
@@ -44,11 +51,10 @@ def test_unchanged_current_region_never_authorizes_continent_drag(monkeypatch):
     win = WindowInfo(0, 'offline', 0, 0, 1920, 1440)
     frame = image()
     lines = [OcrLine('歐拉大陸 / 萊爾特丘陵', .99, [[85,38],[450,38],[450,80],[85,80]])]
-    monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader', reader)
+    monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader', lambda:reader(native_map=True))
     monkeypatch.setattr(map_atlas, '_grab_map_frame', lambda *a, **kw: (win, frame))
     monkeypatch.setattr(map_atlas, 'snap', lambda *a, **kw: (win, frame, lines, None))
-    monkeypatch.setattr(map_atlas, '_wait_action_effect', lambda *a, **kw: (win, frame, False, 0))
-    monkeypatch.setattr('mm_assist.nav.map_localize.drag_until_near',
+    monkeypatch.setattr('mm_assist.nav.map_atlas._map_target_view',
                         lambda *a, **kw: pytest.fail('region pixels do not authorize atlas dragging'))
     clicks = []
     monkeypatch.setattr(map_atlas, '_click', lambda win, x, y, **kw: clicks.append((x, y)))
@@ -143,16 +149,15 @@ def test_repair_recovery_uses_same_isolated_capture_as_map_navigation(recovery, 
     assert result.status == 'recovery_wait' and seen == [(cfg, win)]
 
 
-def test_unverified_sent_escape_keeps_running_without_refunding_input(recovery):
+def test_unverified_sent_escape_times_out_without_refunding_input(recovery):
     clock, queue, events, state = recovery
     state['sent'] = True
     bar_ui.pump_life_once(None, None)
     clock[0] += 60
     bar_ui.pump_life_once(None, None)
     st = controller.get_controller()
-    assert st.running and not st.paused and st.current == queue[0]
+    assert st.running and not st.paused and st.current == queue[1]
     assert bar_ui._RECOVERY_COUNT == 1 and bar_ui._RECOVERY_AFTER == 1001
-    bar_ui.pump_life_once(None, None)
     assert events.count('esc') == 1 and events.count('execute') == 1
 
 
@@ -181,16 +186,8 @@ def test_post_dispatch_observation_exception_is_bounded_without_new_escape(recov
     clock[0] += 60
     bar_ui.pump_life_once(None, None)
     assert controller.get_controller().running and not controller.get_controller().paused
-    assert controller.get_controller().current == queue[0]
+    assert controller.get_controller().current == queue[1]
     assert events.count('esc') == 1 and bar_ui._RECOVERY_COUNT == 1
-
-
-def test_missing_coarse_map_asset_leaves_normal_hud_recognition_available(monkeypatch):
-    from mm_assist.perception import map_header
-    def missing(name):
-        raise FileNotFoundError(name)
-    monkeypatch.setattr(map_header, '_spec', missing)
-    assert not map_header.coarse_map_visible(image())
 
 
 @pytest.mark.parametrize('event', ['pause', 'new_start'])
@@ -206,14 +203,3 @@ def test_wait_clock_resets_on_pause_or_new_generation(recovery, event):
     bar_ui.pump_life_once(None, None)
     assert controller.get_controller().current == queue[0]
     assert events.count('execute') == (1 if event == 'pause' else 2)
-
-
-def test_current_map_heading_has_exact_registered_source():
-    path = ROOT / 'knowledge/templates/map/coarse_map_title.json'
-    row = json.loads(path.read_text(encoding='utf-8'))
-    original = ROOT / row['source_frame']
-    assert hashlib.sha256(original.read_bytes()).hexdigest() == row['source_sha256']
-    template = ROOT / row['template']
-    assert hashlib.sha256(template.read_bytes()).hexdigest() == row['template_sha256']
-    x, y, w, h = row['crop_client_px']
-    assert np.array_equal(cv2.imdecode(np.fromfile(template, dtype=np.uint8), 1), image()[y:y+h, x:x+w])

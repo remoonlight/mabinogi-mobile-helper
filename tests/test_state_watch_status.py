@@ -5,8 +5,6 @@ from types import SimpleNamespace
 import pytest
 
 from mm_assist.jobs.state_watch import (
-    format_job_content,
-    format_job_status,
     format_mem_panel,
     format_warm_progress,
 )
@@ -36,64 +34,6 @@ def test_real_open_failure_remains_distinct_from_version_rejection():
     snap = SceneSnapshot(mem_status='open_failed:[Errno 5] OpenProcess read-only failed')
     assert '无法打开进程' in format_mem_panel(snap)
     assert snap.mem_status == 'open_failed:[Errno 5] OpenProcess read-only failed'
-
-
-def test_format_job_content_is_short_and_named():
-    text = format_job_content(
-        {
-            "title": "菜单源帧",
-            "need_ui": "主界面菜单可见",
-            "action": "readonly_ui_fine",
-            "status": "await_start",
-            "args": {"entry_id": "menu", "pair_role": "source"},
-        }
-    )
-    assert text == "菜单 · 源帧 · 菜单源帧 · 主界面菜单可见"
-    assert "await_start" not in text
-    assert "readonly_ui_fine" not in text
-
-
-def test_format_job_content_idle_is_empty():
-    assert format_job_content({"status": "idle"}) == "无"
-
-
-def test_format_job_status_hides_internal_codes():
-    waiting = format_job_status({"status": "await_start", "action": "readonly_ui_fine"})
-    running = format_job_status({"status": "queued"})
-    done = format_job_status({"status": "ok"})
-    assert waiting == "等待采集"
-    assert running == "采集中"
-    assert done == "已完成"
-    for text in (waiting, running, done):
-        assert "await_start" not in text
-        assert "queued" not in text
-
-
-def test_format_job_status_asks_to_confirm_marker():
-    job = {
-        "id": "job-1",
-        "action": "readonly_ui_fine",
-        "method": "B",
-        "status": "ok",
-        "args": {"entry_id": "menu", "pair_role": "source", "capture_id": "menu-1"},
-        "result": {
-            "locator": {
-                "feature_ok": False,
-                "position_ok": True,
-                "accepted": False,
-                "provisional": True,
-                "click": {"screen": [1500, 80], "client": [1200, 40]},
-            }
-        },
-    }
-    assert format_job_status(job) == "请拖动获取框后点确认"
-    assert format_job_status(job, overlay_available=False) == "获取框不可用"
-    job["result"]["overlay_evidence"] = {"ok": False}
-    assert format_job_status(job) == "请拖动获取框后点确认"
-    job["result"]["overlay_confirmation"] = {"decision": "correct"}
-    assert format_job_status(job) == "位置正确"
-    job["result"]["overlay_confirmation"] = {"decision": "wrong"}
-    assert format_job_status(job) == "位置错误"
 
 
 def test_format_mem_panel_shows_xy_and_params():
@@ -306,18 +246,6 @@ def test_viewing_map_counts_loaded_when_resolved_empty():
     assert r._has_live_obj("CurrentViewingMapUIComponent") is True
 
 
-def test_heap_scan_calls_on_first_hit():
-    import inspect
-
-    from mm_assist.memory import il2cpp
-    from mm_assist.memory.readers.scene import Il2CppSceneReader
-
-    src = inspect.getsource(il2cpp._scan_multi)
-    assert "on_first_hit" in src
-    src2 = inspect.getsource(Il2CppSceneReader._collect_many)
-    assert "on_first_hit" in src2
-
-
 def test_clear_state_ui_unlinks_inspect_page(tmp_path):
     from mm_assist.perception.state_ui import clear_state_ui, state_ui_path
 
@@ -363,17 +291,3 @@ def test_format_mem_panel_stack_placeholder():
     assert "stp=0" in text
     assert "界面参数" not in text
     assert "\n" not in text
-
-
-def test_format_mem_panel_shows_stack_line():
-    snap = SimpleNamespace(
-        mem_status_label="已读",
-        mem_xy=(1.0, 2.0),
-        geo="",
-        ui_params="stp=0",
-        ui_stack="菜单 > TutorialTooltipUIState",
-    )
-    text = format_mem_panel(snap)
-    assert "stp=0" in text
-    assert "菜单 > TutorialTooltipUIState" in text
-    assert "界面参数" not in text

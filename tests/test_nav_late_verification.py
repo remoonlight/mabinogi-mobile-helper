@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from mm_assist.life_plan.game_stop import ClientGeometry
 from mm_assist.life_execute import ui_act, ui_nav
 from mm_assist.life_execute.ui_logic import UiWhere
 from mm_assist.safety import autofarm_gates as gates
@@ -36,8 +37,6 @@ def dispatched_role_timeout(monkeypatch):
 
 def test_later_profile_observation_clears_role_gate_before_next_navigation(monkeypatch):
     dispatched_role_timeout(monkeypatch)
-    # A new navigation call recognizes the destination of the earlier input.
-    # Closing the profile must not leave its *entry* permanently charged.
     clicks = []
     def resolve(_):
         where = UiWhere("main_hud" if clicks else "profile:info", 0, 0, 0, "direct",
@@ -68,14 +67,11 @@ def test_later_unproven_page_keeps_role_attempt(monkeypatch, case):
         where.stack_names = ("EquipmentInventoryUIInstance",)
     elif case == "blocked":
         where.stack_names += ("ToyDimLayerUIInstance",)
-        # The real entry point waits for blocking layers; test the evidence
-        # check directly to avoid modelling an entire popup lifecycle here.
         ui_nav._verify_late_edges(where, frame_started_at=ui_nav.time.time())
         assert gates._stage_counts["system_menu_role_profile"] == 1
         return
     else:
         where.stack_sampled_ts += 100
-    # Already at this call's destination; that alone cannot verify role entry.
     ui_nav.ensure_node(where.node, grab=lambda: object(), resolve=lambda _: where,
         click=lambda *_: pytest.fail("observation must be read-only"), sleep_fn=lambda _: None)
     assert gates._stage_counts["system_menu_role_profile"] == 1
@@ -114,6 +110,7 @@ def test_pump_page_observation_verifies_menu_without_another_menu_click(monkeypa
         stack_names=('SideNavigationUIState', 'SideNavigationUIInstance'),
         stack_sampled_ts=ui_nav.time.time() if fresh else sent-1)
     monkeypatch.setattr(capture, 'grab_client', lambda _: object())
+    monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client', lambda _: ClientGeometry((1440,1920)))
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation', lambda _: where)
     assert bar_ui._execution_page_ready(SimpleNamespace(hwnd=11))
     assert gates._stage_counts[stage] == (0 if fresh else 2)

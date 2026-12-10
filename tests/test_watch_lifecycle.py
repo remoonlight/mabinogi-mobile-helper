@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from mm_assist.jobs import watch_lifecycle as wl
 
@@ -59,23 +62,45 @@ def test_click_owner_blocks_foreign_watch_pid(tmp_path: Path, monkeypatch):
     assert "外进程禁点" in why
 
 
-def test_terminate_non_python_heartbeat_still_opens(monkeypatch):
-    opened: list[int] = []
-
-    class _K:
-        def OpenProcess(self, *_a, **_k):
-            opened.append(1)
-            return 0
-
-        def TerminateProcess(self, *_a, **_k):
-            raise AssertionError("no handle")
-
-        def CloseHandle(self, *_a, **_k):
+@pytest.fixture
+def process_api(monkeypatch):
+    state=SimpleNamespace(image=False,handle=17,result=True,calls=[])
+    class Kernel:
+        def OpenProcess(self, *args):
+            state.calls.append(('open',*args))
+            return state.handle
+        def TerminateProcess(self, *args):
+            state.calls.append(('terminate',*args))
+            if isinstance(state.result,Exception):raise state.result
+            return state.result
+        def CloseHandle(self, *args):
+            state.calls.append(('close',*args))
             return True
-
-    monkeypatch.setattr(wl, "_python_image", lambda pid: False)
+    monkeypatch.setattr(wl,'_python_image',lambda pid:state.calls.append(('image',pid)) or state.image)
     import ctypes
+    monkeypatch.setattr(ctypes.windll,'kernel32',Kernel())
+    return state
 
-    monkeypatch.setattr(ctypes.windll, "kernel32", _K())
+
+def test_terminate_non_python_heartbeat_is_rejected(process_api):
     assert wl._terminate_python_pid(99) is False
-    assert opened == [1]
+    assert process_api.calls==[('image',99)]
+
+
+def test_python_heartbeat_missing_handle_does_not_terminate_or_close(process_api):
+    process_api.image=True
+    process_api.handle=0
+    assert wl._terminate_python_pid(99) is False
+    assert process_api.calls==[('image',99),('open',wl._PROCESS_TERMINATE,False,99)]
+
+
+@pytest.mark.parametrize('outcome',[True,False,'error'])
+def test_terminate_python_heartbeat_closes_verified_handle(process_api,outcome):
+    process_api.image=True
+    process_api.result=OSError('termination failed') if outcome=='error' else outcome
+    if outcome=='error':
+        with pytest.raises(OSError,match='termination failed'):wl._terminate_python_pid(99)
+    else:
+        assert wl._terminate_python_pid(99) is outcome
+    assert process_api.calls==[('image',99),('open',wl._PROCESS_TERMINATE,False,99),
+        ('terminate',17,1),('close',17)]

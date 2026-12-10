@@ -1,30 +1,21 @@
-"""状态栏落盘的权威界面态（`logs/state_watch_ui.json`）。
-
-为什么单独一份：`state_watch.heartbeat.json` 只有 pid/时间，是「state-watch 活着吗」的门控；
-本文件是「现在在哪个界面」的**内存权威判据**，供 gather/feed/ui_switch/ui_escape 只读消费，
-避免继续用文字 OCR 主判界面族（`10-live-test`：实机路径 OCR 只作旁证）。
-
-粗族由内存决定，**不可被 OCR 推翻**；`menu` 层内的细分（人物 / 生活技能大格 / 設施）
-内存分不出，留给调用方用 OCR 细化——但只能在 `family == FAMILY_MENU` 时细化。
-"""
+"""状态栏内存界面快照的发布与读取。"""
 
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import re
-import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mm_assist.jobs.bar import _pid_alive
 from mm_assist.memory.readers.scene import craft_hub_tab_label
 
 FEED_NAME = "state_watch_ui.json"
 
-# 消费侧默认新鲜度：state-watch lean tick 约 0.5–1s 一拍，2.5s 内视为可信
+
 DEFAULT_MAX_AGE_S = 2.5
 
 FAMILY_MAIN_HUD = "main_hud"
@@ -38,7 +29,7 @@ FAMILY_INVENTORY = "inventory"
 FAMILY_REPAIR = "repair"
 FAMILY_UNKNOWN = "unknown"
 
-# 内存能独立坐实的硬面板：这些族禁止被 OCR 推翻
+
 HARD_FAMILIES = frozenset(
     {
         FAMILY_MAIN_HUD,
@@ -61,22 +52,6 @@ def _repo_root() -> Path:
 def state_ui_path(root: Path | None = None) -> Path:
     base = root or _repo_root()
     return base / "logs" / FEED_NAME
-
-
-def _pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if sys.platform == "win32":
-        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))
-        if handle:
-            ctypes.windll.kernel32.CloseHandle(handle)
-            return True
-        return False
-    try:
-        os.kill(int(pid), 0)
-        return True
-    except OSError:
-        return False
 
 
 def family_from_stack_names(names: list[str] | None, *, ready: bool) -> str | None:
@@ -207,6 +182,8 @@ def build_state_ui_payload(
         "ui_stack_empty_ok": bool(getattr(ms, "ui_stack_empty_ok", False)),
         "ui_relation": str(getattr(snap, "ui_relation", "") or ""),
         "geo": str(getattr(snap, "geo", "") or ""),
+        'mem_xy':getattr(snap,'mem_xy',None),
+        'mem_source':str(getattr(snap,'mem_source','') or ''),
         "map_type": getattr(ms, "map_type", None),
         "mem_status": str(getattr(snap, "mem_status", "") or ""),
         "memory_diagnostic": dict(getattr(snap, 'memory_diagnostic', {}) or {}),
@@ -222,6 +199,7 @@ def build_state_ui_payload(
         "craft_identity": getattr(ms, "craft_identity", None),
         "map_identity": getattr(ms, "map_identity", None),
         "map_view": getattr(ms, "map_view", None),
+        "mmml_view": getattr(ms, "mmml_view", None),
         "craft_hub_category": hub,
         "cbt": cbt,
         "stp": stp,
@@ -364,116 +342,3 @@ def read_state_ui(
         craft_tab=craft_tab,
         raw=raw,
     )
-
-
-def authoritative_family(
-    *,
-    max_age_s: float = DEFAULT_MAX_AGE_S,
-    root: Path | None = None,
-    now: float | None = None,
-    view: StateUiView | None = None,
-) -> tuple[str | None, str]:
-    """返回 (族, 来源)。不可用时族为 None，来源说明原因，便于 events 归因。"""
-    v = view if view is not None else read_state_ui(
-        max_age_s=max_age_s, root=root, now=now
-    )
-    if v is None:
-        return None, "statusbar_missing"
-    if not v.pid_alive:
-        return None, "statusbar_pid_dead"
-    if not v.fresh:
-        return None, f"statusbar_stale_{v.age_s:.1f}s"
-    if v.family == FAMILY_UNKNOWN:
-        return None, "statusbar_unknown"
-    return v.family, "statusbar_mem"
-
-
-def _frame_looks_main_hud(v: StateUiView) -> bool:
-    """干净主界面：栈已就绪且无 HudUIStepState，且非动作中。"""
-    raw = v.raw if isinstance(v.raw, dict) else {}
-    if not bool(raw.get("ui_stack_ready")):
-        return False
-    names = [str(x) for x in (raw.get("ui_stack_names") or [])]
-    if "HudUIStepState" in names:
-        return False
-    if v.stp not in (0, None) and v.stp != 0:
-        return False
-    if v.stp == 1:
-        return False
-    if v.map_open is True:
-        return False
-    try:
-        hub = int(v.craft_hub_category) if v.craft_hub_category is not None else None
-    except (TypeError, ValueError):
-        hub = None
-    if hub in (1, 2, 3):
-        return False
-    return True
-
-
-def confirm_main_hud_frames(
-    *,
-    gap_s: float = 0.6,
-    max_age_s: float = DEFAULT_MAX_AGE_S,
-    root: Path | None = None,
-    sleep_fn: Any = None,
-    read_fn: Any = None,
-) -> dict[str, Any]:
-    """脱困成功判据：状态栏连续 2 帧干净主界面（无 HudUIStepState、stp≠1，间隔 ≥ gap_s）。
-
-    OCR 不单独抬成功。状态栏不可用时 ``available=False``，调用方回退旧 menu_open 路径。
-    """
-    reader = read_fn or (lambda: read_state_ui(max_age_s=max_age_s, root=root))
-    sleeper = sleep_fn or time.sleep
-    out: dict[str, Any] = {
-        "ok": False,
-        "available": False,
-        "why": "",
-        "gap_s": float(gap_s),
-        "frames": [],
-    }
-    v1 = reader()
-    if v1 is None or not v1.usable:
-        out["why"] = "frame1_unusable"
-        return out
-    out["available"] = True
-    out["frames"].append(
-        {
-            "family": v1.family,
-            "age_s": v1.age_s,
-            "menu_open": v1.menu_open,
-            "cbt": v1.cbt,
-            "stp": v1.stp,
-        }
-    )
-    if not _frame_looks_main_hud(v1):
-        out["why"] = f"frame1_not_hud:{v1.family}"
-        if v1.stp == 1:
-            out["why"] = "frame1_stp_not_0"
-        elif v1.menu_open is True:
-            out["why"] = "frame1_menu_open"
-        return out
-    sleeper(max(0.0, float(gap_s)))
-    v2 = reader()
-    if v2 is None or not v2.usable:
-        out["why"] = "frame2_unusable"
-        return out
-    out["frames"].append(
-        {
-            "family": v2.family,
-            "age_s": v2.age_s,
-            "menu_open": v2.menu_open,
-            "cbt": v2.cbt,
-            "stp": v2.stp,
-        }
-    )
-    if not _frame_looks_main_hud(v2):
-        out["why"] = f"frame2_not_hud:{v2.family}"
-        if v2.stp == 1:
-            out["why"] = "frame2_stp_not_0"
-        elif v2.menu_open is True:
-            out["why"] = "frame2_menu_open"
-        return out
-    out["ok"] = True
-    out["why"] = "two_frame_main_hud"
-    return out

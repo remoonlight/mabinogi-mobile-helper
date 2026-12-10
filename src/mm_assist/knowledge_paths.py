@@ -10,7 +10,6 @@ UI = ROOT / "knowledge" / "ui"
 CONFIG = UI / "config"
 CONTRACTS = UI / "contracts"
 REPORTS = UI / "reports"
-TEMPLATES = ROOT / "knowledge" / "templates"
 
 
 def ui_config(name: str) -> Path:

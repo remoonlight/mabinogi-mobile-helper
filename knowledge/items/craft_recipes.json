@@ -12,12 +12,12 @@
   "recipe_evidence": "logs/soybean_20261003/mountain_20261006_recipe_snapshot.json",
   "consumable_name_evidence": "logs/shop_value_20261006/expanded_snapshot.json",
   "equipment_name_and_schedule_evidence": "logs/life_verify_20261001/memory_efficiency/crafting_current_tables.json",
-  "availability_rule": "Show + DisplayFeatureSwitch=0 + 已到开放时段 + 台服设施上限4；Hide/Quest独立排除。released 是基于留存版本字段的筛选，不是逐项实机验收。",
+  "availability_rule": "Show + DisplayFeatureSwitch=0 + 已到开放时段 + 台服设施上限4；Hide/Quest独立排除。released 基于留存版本字段筛选。",
   "limits": [
-    "2026-10-21 未连接游戏重采；最新配方字段为10/6留存，装备名称和时段来自10/3独立快照，不声称同一时刻原子一致。",
+    "2026-10-21 未连接游戏重采；最新配方字段为10/6留存，装备名称和时段来自10/3独立快照。",
     "24条生活工具以配方Description提取名称摘要，尚无独立EquipmentTool表名称；不借此补品质。",
     "exp_gained 为表内基础经验，实际经验、成功率、暴击产量不从此表推定。",
-    "旧 verified/verify_source 保留其历史依据，不证明当前角色已解锁或可自动製作。"
+    "旧 verified/verify_source 保留其历史依据。"
   ],
   "manual_added": [],
   "recipes": [

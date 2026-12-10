@@ -71,7 +71,7 @@ def test_menu_preempts_gather_and_runs_unique_repair_first(monkeypatch, mode, pe
     assert st.current.kind == 'repair' and executed == []
     assert len([p for p in st.queue if p.kind == 'repair']) == 1
     assert st.pending_action is None and not st.gather_pending_id
-    assert st.training_counts == {}  # Interrupted collection is not success.
+    assert st.training_counts == {}
     assert [(p.kind, p.title) for p in st.queue[1:]] == [(p.kind, p.title) for p in tail if p.kind != 'repair']
     assert [int(p.id[1:]) for p in st.queue] == sorted(int(p.id[1:]) for p in st.queue)
     bar_ui.pump_life_once(None, win)

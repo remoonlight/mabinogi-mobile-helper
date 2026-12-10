@@ -1,24 +1,20 @@
-"""A later insect visit opens the bag after independently leaving crafting."""
 import time
-from types import SimpleNamespace
 
-import cv2
 import pytest
+from native_geometry import recorded_geometry
 
 from mm_assist.config import ROOT
 from mm_assist.life_execute import insect_obtain as flow, ui_act, ui_logic, ui_nav
-from mm_assist.life_plan import node_inspect
-from mm_assist.memory.readers.ui_stack import UiStackSnap
 from mm_assist.safety import autofarm_gates as gates
 
 
 def hud():
-    return cv2.imread(str(ROOT/'tests/fixtures/insect_obtain/revisit_hud_20261021.png'))
+    return recorded_geometry(ROOT/'tests/fixtures/insect_obtain/revisit_hud_20261021.png')
 
 
 def hud_where(frame):
-    reader = SimpleNamespace(read=lambda **_: UiStackSnap(ready=True,
-        names=['TutorialTooltipUIState'], sampled_ts=time.time()))
+    from mm_assist.memory.readers.ui_stack import shared_ui_stack_reader
+    reader = shared_ui_stack_reader()
     return ui_logic.resolve_navigation(frame, reader=reader)
 
 
@@ -30,7 +26,8 @@ def isolated(monkeypatch):
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **_: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda: False)
-    monkeypatch.setattr(node_inspect, '_ocr_lines_roi', lambda *a, **kw: [])
+    from synthetic_hud_facts import install_hud
+    install_hud(monkeypatch)
     yield
     flow.reset_insect_visits_for_tests()
     ui_nav.reset_edge_memo_for_tests()
@@ -78,8 +75,6 @@ def test_close_facility_then_follow_verified_menu_bag_path(monkeypatch):
         clicks.append(roles[index[0]])
         index[0] += 1
         return True
-    # Locator substitution is only for pages outside this retained HUD image.
-    # The real path, layer preparation, dispatch accounting and verification run.
     original = ui_nav.locate_edge
     monkeypatch.setattr(ui_nav, 'locate_edge', lambda edge, frame, **kw:
         original(edge, frame, **kw) if roles[index[0]] == 'main_hud' else (10, 20))

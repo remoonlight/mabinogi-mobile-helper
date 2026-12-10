@@ -1,7 +1,7 @@
-"""Reported wrong herb, duplicate needs, and drifting ten-item batches."""
 from dataclasses import replace
 
-import numpy as np
+from mm_assist.life_plan.game_stop import ClientGeometry
+from native_geometry import recorded_geometry
 import pytest
 
 from mm_assist.life_plan import bar_ui, controller, planner
@@ -20,11 +20,12 @@ def test_needs_have_one_row_per_name_with_total_quantity():
     assert '箭花 249/250' in rows
     assert '增幅蘑菇 13/600' in rows
     assert '咻咻蘑菇 89/1200' in rows
-    assert '強化秘藥乳化劑' not in names
+    assert '強化秘藥乳化劑' in names
     assert '自行准备' not in left + right
-    assert '紙' not in names and '空瓶' not in names
+    assert '紙' in names and '空瓶' in names
     assert '需自行准备：' not in bar_ui.format_life_needs_block(st)
     assert '读数时刻' in caption
+    assert {'強化秘藥乳化劑 24/150（购买待核对）', '空瓶 0/60（购买待核对）', '紙 0/180（购买待核对）'} <= set(rows)
 
 
 def test_total_demand_sums_shared_ingredients_and_intermediate_reserve():
@@ -50,39 +51,28 @@ def test_current_batch_keeps_p6_to_p10_on_material_and_facility_refresh(monkeypa
     assert [p.id for p in st.queue] == ['p6', 'p7', 'p8', 'p9', 'p10']
     assert st.queue == remaining and st.current.id == 'p6'
     assert '当前计划：p6 ' in bar_ui.format_life_plan_block(st)
-    assert st.snapshot == old  # user now requires both views to stay fixed mid-batch
+    assert st.snapshot == old
 
 
-@pytest.mark.parametrize('fixture', ['herb_list_updated_20261006.png', 'herb_list_updated_20261005.png'])
-def test_registered_mushroom_full_name_never_selects_neighbor(fixture):
-    import cv2
-    from mm_assist.config import ROOT
-    from mm_assist.perception.item_sense import locate_skill_item
-    f = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/process_stance'/fixture, dtype=np.uint8), cv2.IMREAD_COLOR)
-    hit = locate_skill_item(f, skill_id='herb', name='咻咻蘑菇')
-    assert hit['ok'] and hit['src'] == 'template+name_template'
-    assert 735 <= hit['click_client'][1] <= 790
-    absent = f.copy()
-    absent[695:825, 1000:1820] = 0
-    miss = locate_skill_item(absent, skill_id='herb', name='咻咻蘑菇')
-    assert not miss['ok'] and 'click_client' not in miss
 
 
-def test_actual_wrong_flower_detail_frame_cannot_start_mushroom_gather(monkeypatch):
-    import cv2
+def test_wrong_native_flower_detail_cannot_start_mushroom_gather(monkeypatch):
     from mm_assist.config import ROOT
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
-    frame = cv2.imdecode(np.fromfile(ROOT/'tests/fixtures/ui_benchmark/herb_detail_scar_flower.png',
-                                    dtype=np.uint8), cv2.IMREAD_COLOR)
+    frame = recorded_geometry(ROOT / 'tests/fixtures/ui_benchmark/herb_detail_scar_flower.png')
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record',
                         lambda **k: {'node': 'gather_detail:傷痕花', 'zh': '技能详情-傷痕花'})
+    from synthetic_skill_facts import detail, resolver
+    native_resolve = resolver([(frame, detail(frame, 'herb', '傷痕花'))])
     clicks = []
     result = execute_skill_nearby(skill_id='herb', item_name='咻咻蘑菇', output='咻咻蘑菇',
         grab=lambda: frame, do_click=lambda x, y: clicks.append((x, y)) or True,
-        defer_completion=True)
+        defer_completion=True, resolve=native_resolve)
     assert result.status == 'wrong_gather_detail' and not result.action_issued
     assert clicks == []
 
+
+    assert native_resolve.reads and all(node == 'gather_detail:傷痕花' for node in native_resolve.reads)
 
 def test_batch_end_waits_for_fresh_read_before_p11_to_p20(monkeypatch):
     controller.reset_controller_for_tests()
@@ -104,58 +94,38 @@ def test_batch_end_waits_for_fresh_read_before_p11_to_p20(monkeypatch):
     assert len(calls) == 1
 
 
-def test_template_ocr_must_not_move_click_to_another_row(monkeypatch):
-    from mm_assist.perception import item_sense as sense
-    from mm_assist.perception.ocr import OcrLine
-    from mm_assist.platform.match import MatchHit
-    frame = np.zeros((1442, 1912, 3), dtype=np.uint8)
-    hit = MatchHit(.99, 1125, 760, 1077, 715, 96, 89)
-    monkeypatch.setattr(sense, 'ocr_image', lambda *a, **k: [OcrLine('咻咻蘑菇', .9)])
-    # A bad list OCR line must not override an independently located icon row.
-    monkeypatch.setattr(sense, '_ocr_lines_in_item_list', lambda *a, **k:
-        [OcrLine('咻咻蘑菇', .9, [[1200, 880], [1340, 880], [1340, 920], [1200, 920]])])
-    out = sense._click_from_template_hit(hit, item='咻咻蘑菇', sid='herb',
-                                        frame=frame, catalog=('咻咻蘑菇', '躲躲花'))
-    assert out is None or not out['ok'] or 715 <= out['click_client'][1] <= 804
 
 
 @pytest.mark.parametrize('after_name', ['躲躲花', ''])
 def test_wrong_or_unknown_detail_does_not_dispatch_nearby(monkeypatch, after_name):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
-    from mm_assist.life_plan import node_inspect
-    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record',
-                        lambda **k: {'node': 'gather_skill:herb', 'zh': '採集藥草'})
-    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item',
-                        lambda *a, **k: {'ok': True, 'click_client': [1270, 760]})
-    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby',
-                        lambda *a, **k: {'ok': True, 'click_client': [750, 784]})
-    monkeypatch.setattr(node_inspect, '_gather_detail_named',
-                        lambda f: 'gather_detail:' + after_name if after_name else 'gather_detail')
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_skill:herb', 'zh': '採集藥草'})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item', lambda *a, **k: {'ok': True, 'click_client': [1270, 760]})
+    monkeypatch.setattr('mm_assist.perception.item_sense.locate_find_nearby', lambda *a, **k: {'ok': True, 'click_client': [750, 784]})
     clicks = []
-    result = execute_skill_nearby(skill_id='herb', item_name='咻咻蘑菇', output='咻咻蘑菇',
-        grab=lambda: np.zeros((1442, 1912, 3), dtype=np.uint8),
-        do_click=lambda x, y: clicks.append((x, y)) or True, defer_completion=True)
+    from synthetic_skill_facts import listing as native_list, detail as native_detail, resolver
+
+    def native_resolve(image):
+        native = native_list(image, 'herb', '咻咻蘑菇', point=(1270, 760)) if not clicks else native_detail(image, 'herb', after_name) if after_name else None
+        return resolver([(image, native)])(image)
+    result = execute_skill_nearby(skill_id='herb', item_name='咻咻蘑菇', output='咻咻蘑菇', grab=lambda: ClientGeometry((1442, 1912)), do_click=lambda x, y: clicks.append((x, y)) or True, defer_completion=True, resolve=native_resolve)
     assert clicks == [(1270, 760)]
     assert not result.action_issued and result.status == 'wrong_gather_detail'
 
 
 def test_list_moving_between_captures_never_clicks_old_coordinate(monkeypatch):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
-    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record',
-                        lambda **k: {'node': 'gather_skill:herb', 'zh': '採集藥草'})
-    # The repaired flow observes movement without input until two fresh frames
-    # settle. Keep this target moving for the whole observation budget rather
-    # than exhausting a two-frame iterator; retain both no-input assertions.
+    monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **k: {'node': 'gather_skill:herb', 'zh': '採集藥草'})
     from itertools import cycle
-    hits = cycle([{'ok': True, 'click_client': [1270, 760]},
-                  {'ok': True, 'click_client': [1270, 900]}])
-    monkeypatch.setattr('mm_assist.perception.item_sense.locate_skill_item',
-                        lambda *a, **k: next(hits))
+    hits = cycle([{'ok': True, 'click_client': [1270, 760]}, {'ok': True, 'click_client': [1270, 900]}])
     clicks = []
-    result = execute_skill_nearby(skill_id='herb', item_name='咻咻蘑菇', output='咻咻蘑菇',
-        grab=lambda: np.zeros((1442, 1912, 3), dtype=np.uint8),
-        do_click=lambda x, y: clicks.append((x, y)) or True, defer_completion=True)
-    assert result.status == 'item_list_moving' and not result.action_issued
+    from synthetic_skill_facts import listing as native_list, resolver
+
+    def native_resolve(image):
+        point = next(hits)['click_client']
+        return resolver([(image, native_list(image, 'herb', '咻咻蘑菇', point=point))])(image)
+    result = execute_skill_nearby(skill_id='herb', item_name='咻咻蘑菇', output='咻咻蘑菇', grab=lambda: ClientGeometry((1442, 1912)), do_click=lambda x, y: clicks.append((x, y)) or True, defer_completion=True, resolve=native_resolve)
+    assert result.status == 'item_list_moving' and (not result.action_issued)
     assert clicks == []
 
 

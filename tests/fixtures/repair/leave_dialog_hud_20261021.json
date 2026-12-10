@@ -1,0 +1,20 @@
+{
+  "original": "logs\\life_fail_shots\\leave_dialog_20261021T073454Z.png",
+  "fixture": "tests\\fixtures\\repair\\leave_dialog_hud_20261021.png",
+  "sha256": "b7dd37188d63ad992f190001db3118d737cabf03fc7ae3712e1d3ca5ed06c70b",
+  "source": "362ae5535a6dbc59",
+  "watch_pid": 24716,
+  "run_started_at": 1792567967.4561307,
+  "ui": {
+    "pid": 24716,
+    "ts_unix": 1792568179.2742364,
+    "ui_stack_ts": 1792568178.977321,
+    "ui_stack_names": [
+      "TutorialTooltipUIState"
+    ],
+    "ui_stack_ready": true,
+    "stp": 0,
+    "dialog_active": false
+  },
+  "limit": "Failure screenshot and later read-only stack; tests refresh timestamps only in simulated observations, no game connection or input"
+}

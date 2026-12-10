@@ -1,23 +1,22 @@
-"""Current-slot supply and balanced training through the real planner/controller."""
 from dataclasses import replace
 
 import pytest
 
 from mm_assist.life_plan import controller, planner, bar_ui, snapshot
+from mm_assist.life_plan.elixir_reserve import FOOD_GOALS
 from mm_assist.life_plan.recipes import LIFE_TRAINING_GATHER
 from mm_assist.life_plan.types import LifeSnapshot, PlanItem, QueueSlot, SkillGrowth, ExecuteResult
 
-TARGETS = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100, '淨淨蘑菇汁液': 150,
-           '高級混合強化秘藥(山崩)': 10,
+TARGETS = {'合金鋼錠': 100, '高級木材': 100, '木材+': 300, '高級布料': 100, '淨淨蘑菇汁液': 150,
+           '高級混合強化秘藥(山崩)': 10, '卓越繃帶': 100,
            '增幅蘑菇汁液': 150, '箭花': 250, '血紅藥草': 250, '滴答螢火蟲': 250, '獨角仙': 250}
 
 
 def snap(items=None, facilities=None, skills=()):
-    # Preserve training/slot tests with the same 30-unit remaining supply.
     return LifeSnapshot(ok=True, items={'增幅蘑菇汁液': 150, '箭花': 250, '血紅藥草': 250,
-                                      '高級混合強化秘藥(山崩)': 10,
+                                      '高級混合強化秘藥(山崩)': 10, '卓越繃帶': 100,
                                       '滴答螢火蟲': 250, '獨角仙': 250,
-                                       **dict(items or {})}, facilities=facilities or {},
+                                       **FOOD_GOALS, **dict(items or {})}, facilities=facilities or {},
                         skills=skills, taken_at=1000)
 
 
@@ -37,7 +36,7 @@ def test_ready_wood_feed_precedes_missing_metal_materials():
     assert len(feeds) == 5 and max(feeds) < min(mats)
 
 
-def test_ten_unknown_yield_gathers_do_not_credit_expected_feed_stock():
+def test_unknown_yield_builds_ten_actions_without_crediting_expected_feed_stock():
     items = dict(TARGETS, 合金鋼錠=0)
     plan = planner.plan_life(snap(items))
     gathers = [p for p in plan if p.gather_mode == 'process_mat']
@@ -58,25 +57,26 @@ def test_sap_shortfall_only_covers_free_slots_and_final_target(stock, expected):
 
 def test_unfinished_intermediate_output_is_not_available_for_feed():
     items = dict(TARGETS, 高級木材=0)
-    items.update({'樹液': 100, '高級原木': 100})
+    items.update({'木材+': 0, '樹液': 100, '高級原木': 100})
     queued = {'wood': (QueueSlot('木材+', False, remain_s=400),)}
     plan = planner.plan_life(snap(items, queued))
     assert not any(p.kind == 'feed' and p.recipe == '高級木材' for p in plan)
 
 
-def test_missing_paper_and_empty_bottles_do_not_trigger_useless_gathering():
+def test_missing_purchased_inputs_do_not_hide_independent_gatherable_shortages():
     items = dict(TARGETS, 淨淨蘑菇汁液=0)
     plan = planner.plan_life(snap(items))
-    assert all(p.gather_mode == 'skill' for p in plan)
+    assert plan and all(p.gather_mode=='process_mat' and p.recipe=='淨淨蘑菇' for p in plan)
+    assert not any(p.kind=='feed' or p.recipe=='裝水的瓶子' for p in plan)
 
 
-def test_full_facilities_train_one_target_for_the_whole_batch():
+def test_full_facilities_prepare_necessary_materials_before_training():
     facilities = {fac: tuple(QueueSlot(recipe, False, remain_s=600) for _ in range(5))
         for fac, recipe in [('metal', '合金鋼錠'), ('wood', '高級木材'),
                             ('cloth', '高級布料'), ('medicine', '淨淨蘑菇汁液')]}
     plan = planner.plan_life(snap({}, facilities))
-    assert all(p.gather_mode == 'skill' for p in plan)
-    assert len(plan) == 10
+    assert plan and all(p.gather_mode=='process_mat' for p in plan)
+    assert all(p.kind!='feed' for p in plan)
     assert len({(p.skill, p.detail, p.recipe) for p in plan}) == 1
 
 
@@ -84,13 +84,13 @@ def test_balanced_training_prefers_low_level_within_round_without_starvation():
     skills = tuple(SkillGrowth(skill, 1 if skill == '收割' else 20, 0) for skill, _ in LIFE_TRAINING_GATHER)
     plan = planner.plan_life(snap(TARGETS, skills=skills))
     assert plan[0].skill == '收割'
-    assert all(p.skill == '收割' and p.detail == '黃豆' for p in plan)
+    assert all(p.skill == '收割' and p.detail == '稻米' for p in plan)
     later = planner.plan_life(snap(TARGETS, skills=skills), training_counts={'收割': 1})
     assert later[0].skill != '收割'
     assert len({(p.skill, p.detail) for p in later}) == 1
 
 
-@pytest.mark.parametrize('skill,detail', [('收割', '黃豆'), ('鋤地', '防風草')])
+@pytest.mark.parametrize('skill,detail', [('收割', '稻米'), ('鋤地', '南瓜')])
 def test_crop_training_preserves_batch_on_refresh(monkeypatch, skill, detail):
     from mm_assist.perception.item_sense import items_for_skill
 
@@ -112,9 +112,12 @@ def test_crop_training_preserves_batch_on_refresh(monkeypatch, skill, detail):
     assert all(p.detail == detail for p in st.queue)
 
 
-def test_two_training_batches_use_new_crop_targets(monkeypatch):
+
+
+def test_controller_finishes_same_target_batch_then_rotates_eight_skills(monkeypatch):
     monkeypatch.setattr(controller, 'take_snapshot', lambda **k: replace(snap(TARGETS), taken_at=k['now']))
     st = controller.start_life(snapshot=snap(TARGETS), now=1000)
+    seen = []
     harvest_details = []
     hoe_details = []
     for batch in range(len(LIFE_TRAINING_GATHER)):
@@ -122,20 +125,6 @@ def test_two_training_batches_use_new_crop_targets(monkeypatch):
         assert all(p.detail not in {'玉米', '貝類'} for p in original)
         harvest_details.extend(p.detail for p in original if p.skill == '收割')
         hoe_details.extend(p.detail for p in original if p.skill == '鋤地')
-        for n, item in enumerate(original):
-            st = controller.acknowledge_done(item.id, now=1001 + batch * 10 + n)
-        assert st.current is None and st.refresh_requested
-        st = controller.tick_facility_progress(now=1011 + batch * 10)
-    assert harvest_details == ['黃豆'] * 10
-    assert hoe_details == ['防風草'] * 10
-
-
-def test_controller_finishes_same_target_batch_then_rotates_eight_skills(monkeypatch):
-    monkeypatch.setattr(controller, 'take_snapshot', lambda **k: replace(snap(TARGETS), taken_at=k['now']))
-    st = controller.start_life(snapshot=snap(TARGETS), now=1000)
-    seen = []
-    for batch in range(len(LIFE_TRAINING_GATHER)):
-        original = list(st.queue)
         target = (original[0].skill, original[0].detail)
         assert len(original) == 10
         assert all((p.skill, p.detail) == target for p in original)
@@ -148,6 +137,8 @@ def test_controller_finishes_same_target_batch_then_rotates_eight_skills(monkeyp
         st = controller.tick_facility_progress(now=1011 + batch * 10)
     assert set(seen) == {'日常採集', '伐木', '採礦', '採集藥草', '剪羊毛', '收割', '鋤地', '昆蟲採集'}
     assert len(seen) == 8 and '釣魚' not in seen
+    assert harvest_details == ['稻米'] * 10
+    assert hoe_details == ['南瓜'] * 10
 
 
 def test_mid_batch_refresh_preserves_target_remaining_count_and_feed_priority(monkeypatch):
@@ -192,7 +183,6 @@ def test_new_start_discards_previous_batch_target():
 
 def test_material_completion_defers_one_refresh_until_training_batch_finishes(monkeypatch):
     st = controller.start_life(snapshot=snap({'原木': 50}), now=1000)
-    # Finish this boundary with the real supply/training controller, without input.
     mat = PlanItem('p50', 'gather', '采集 樹液', recipe='樹液', gather_mode='process_mat')
     training = PlanItem('p51', 'gather', '练采集 黃豆', skill='收割',
                         detail='黃豆', recipe='黃豆', gather_mode='skill')
@@ -235,7 +225,6 @@ def test_late_snapshot_feed_reservation_limits_new_slots_and_stock(monkeypatch):
     old = snap({'原木': 50})
     st = controller.start_life(snapshot=old, now=1000)
     controller.acknowledge_done(st.current.id, now=1010)
-    # The read started before feed completion: conservatively retain reservation.
     monkeypatch.setattr(controller, 'take_snapshot', lambda **k: replace(old, taken_at=1009))
     fresh = controller.tick_facility_progress(now=1600)
     assert sum(p.kind == 'feed' and p.facility == 'wood' for p in fresh.queue) == 4
@@ -263,7 +252,7 @@ def test_scan_started_before_material_finish_cannot_replan_from_old_stock(monkey
         with snapshot._SCAN_LOCK:
             pass
         done = controller.tick_facility_progress(now=1002)
-        assert reads == [1002]  # no scan starts while the last action is still pending
+        assert reads == [1002]
         assert done.snapshot.items['原木'] == 50
         assert sum(p.kind == 'feed' and p.facility == 'wood' for p in done.queue) == 5
     finally:

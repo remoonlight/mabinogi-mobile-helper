@@ -1,4 +1,4 @@
-"""状态栏进程读 logs/life_cmd.json 执行开始/暂停/脱困。外进程点不到 Tk 按钮。"""
+"""状态栏进程读取文件指令；暂停仅通过界面操作。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from mm_assist.config import ROOT
 
 CMD_REL = Path("logs") / "life_cmd.json"
 STALE_S = 30.0
-ALLOWED = frozenset({"start", "pause", "resume", "escape", "test"})
+ALLOWED = frozenset({"start", "resume", "escape", "test"})
 
 
 def cmd_path(*, root: Path | None = None) -> Path:
@@ -22,7 +22,7 @@ def request_life_cmd(cmd: str, *, root: Path | None = None, now: float | None = 
                      scenario: str = "", pause_on_failure: bool = False) -> Path:
     c = str(cmd or "").strip()
     if c not in ALLOWED:
-        raise ValueError(f"life_cmd 只允许 start/pause/resume/escape，收到 {c!r}")
+        raise ValueError(f"life_cmd 只允许 start/resume/escape/test，收到 {c!r}")
     path = cmd_path(root=root)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"cmd": c, "ts": float(now if now is not None else time.time())}
@@ -42,7 +42,6 @@ def request_life_cmd(cmd: str, *, root: Path | None = None, now: float | None = 
 def consume_life_cmd(
     *,
     start_fn: Callable[..., Any] | None = None,
-    pause_fn: Callable[[], Any] | None = None,
     resume_fn: Callable[..., Any] | None = None,
     escape_fn: Callable[[], Any] | None = None,
     test_fn: Callable[[str], Any] | None = None,
@@ -77,8 +76,6 @@ def consume_life_cmd(
         return ""
     if cmd == "start" and start_fn is not None:
         start_fn(pause_on_failure=True) if raw.get("pause_on_failure") is True else start_fn()
-    elif cmd == "pause" and pause_fn is not None:
-        pause_fn()
     elif cmd == "resume" and resume_fn is not None:
         resume_fn(pause_on_failure=True) if raw.get("pause_on_failure") is True else resume_fn()
     elif cmd == "escape" and escape_fn is not None:

@@ -5,22 +5,36 @@
   "notes": "只读核心界面关系图。未采证边 evidence.status=unverified，不可当作可操作路径。禁止边显式列出。enough 永不因本图为真。人手采证边 trigger.who=user_manual；状态栏统一流程（生活备料/10h、一键修理、栏上切换验收）可点的边 trigger.who=agent。本模块只读校验图，不发键鼠。",
   "nodes": [
     {
+      "id": "overlay",
+      "name": "独立窗口",
+      "need_ui": "当前副本窗口原生栈及关闭控件",
+      "signals": {
+        "menu_open": true
+      }
+    },
+    {
       "id": "craft_item_recipe",
       "name": "制作-道具-配方",
       "need_ui": "当前製作父窗与CraftingPanel就绪栈、完整秘藥标题、材料图标、道具标题及返回图共同确认；禁止点被盖住的加工Tab",
-      "signals": {"menu_open": true}
+      "signals": {
+        "menu_open": true
+      }
     },
     {
       "id": "craft_items",
       "name": "制作-道具",
       "need_ui": "当前CraftingFacility与父CraftingHub就绪栈、道具标题及左上返回图同时确认；左侧加工Tab被覆盖",
-      "signals": {"menu_open": true}
+      "signals": {
+        "menu_open": true
+      }
     },
     {
       "id": "stack:CashShopUIState",
       "name": "商城",
       "need_ui": "商城实例已识别；只允许关闭页面",
-      "signals": {"menu_open": true}
+      "signals": {
+        "menu_open": true
+      }
     },
     {
       "id": "main_hud",
@@ -141,7 +155,9 @@
       "id": "craft_shell",
       "name": "製作·分页待确认",
       "need_ui": "製作壳已独立确认，分页未知；仅按当前画面定位切页或关闭，不能当作加工页",
-      "signals": {"menu_open": true}
+      "signals": {
+        "menu_open": true
+      }
     },
     {
       "id": "craft_hub",
@@ -193,18 +209,72 @@
       "signals": {
         "menu_open": true
       }
+    },
+    {
+      "id": "cash_shop",
+      "name": "商城",
+      "need_ui": "当前商城MMML实例、状态、关闭事件及按钮矩形已配对",
+      "signals": {
+        "menu_open": true
+      }
+    },
+    {
+      "id": "ingredient_guide",
+      "name": "材料指南",
+      "need_ui": "当前材料指南取消事件、所属卡片与可见矩形已原生确认",
+      "signals": {
+        "menu_open": true
+      }
+    },
+    {
+      "id": "currency_wallet",
+      "name": "商城",
+      "need_ui": "当前商城MMML实例、状态、关闭事件及按钮矩形已配对",
+      "signals": {
+        "menu_open": true
+      }
     }
   ],
   "edges": [
+    {
+      "id": "system_menu_dungeon_overlay",
+      "from": "system_menu",
+      "to": "overlay",
+      "kind": "allowed",
+      "trigger": {
+        "type": "visible_button",
+        "label": "深淵",
+        "who": "agent"
+      },
+      "need_ui": [
+        "当前系统菜单原生深淵按钮可用"
+      ],
+      "evidence": {
+        "status": "unverified",
+        "params_ok": true,
+        "icon_ok": false,
+        "paths": [
+          "tests/fixtures/mmml_controls/menu_current_20261209.json"
+        ]
+      }
+    },
     {
       "id": "craft_item_recipe_back_craft_items",
       "from": "craft_item_recipe",
       "to": "craft_items",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "返回", "who": "agent"},
+      "trigger": {
+        "type": "visible_button",
+        "label": "返回",
+        "who": "agent"
+      },
       "evidence": {
-        "status": "unverified", "params_ok": true, "icon_ok": true,
-        "paths": ["tests/fixtures/insect_obtain/firefly_recipe_return_20261021.png"],
+        "status": "unverified",
+        "params_ok": true,
+        "icon_ok": true,
+        "paths": [
+          "tests/fixtures/insect_obtain/firefly_recipe_return_20261021.png"
+        ],
         "needs_capture": true
       }
     },
@@ -213,10 +283,18 @@
       "from": "craft_items",
       "to": "craft_make",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "返回", "who": "agent"},
+      "trigger": {
+        "type": "visible_button",
+        "label": "返回",
+        "who": "agent"
+      },
       "evidence": {
-        "status": "unverified", "params_ok": false, "icon_ok": true,
-        "paths": ["tests/fixtures/process_stance/craft_process_tab_failed_20261014.png"],
+        "status": "unverified",
+        "params_ok": false,
+        "icon_ok": true,
+        "paths": [
+          "tests/fixtures/process_stance/craft_process_tab_failed_20261014.png"
+        ],
         "needs_capture": true
       }
     },
@@ -225,34 +303,103 @@
       "from": "craft_shell",
       "to": "craft_hub",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "加工", "who": "agent"},
-      "evidence": {"status": "unverified", "params_ok": false, "icon_ok": false, "paths": []}
+      "trigger": {
+        "type": "visible_button",
+        "label": "加工",
+        "who": "agent"
+      },
+      "evidence": {
+        "status": "unverified",
+        "params_ok": false,
+        "icon_ok": false,
+        "paths": []
+      }
     },
     {
       "id": "craft_shell_tab_craft_make",
       "from": "craft_shell",
       "to": "craft_make",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "制作", "who": "agent"},
-      "evidence": {"status": "unverified", "params_ok": false, "icon_ok": false, "paths": []}
+      "trigger": {
+        "type": "visible_button",
+        "label": "制作",
+        "who": "agent"
+      },
+      "evidence": {
+        "status": "unverified",
+        "params_ok": false,
+        "icon_ok": false,
+        "paths": []
+      }
     },
     {
       "id": "craft_shell_x_main_hud",
       "from": "craft_shell",
       "to": "main_hud",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "右上 X", "who": "agent"},
-      "evidence": {"status": "unverified", "params_ok": false, "icon_ok": false, "paths": []}
+      "trigger": {
+        "type": "visible_button",
+        "label": "右上 X",
+        "who": "agent"
+      },
+      "evidence": {
+        "status": "unverified",
+        "params_ok": false,
+        "icon_ok": false,
+        "paths": []
+      }
+    },
+    {
+      "id": "ingredient_guide_cancel_item_info",
+      "from": "ingredient_guide",
+      "to": "item_info",
+      "kind": "allowed",
+      "trigger": {
+        "type": "visible_button",
+        "label": "取消",
+        "who": "agent"
+      },
+      "preconditions": [
+        "当前缺少工具提示及其取消事件、按钮归属和可见性已原生核对"
+      ],
+      "evidence": {
+        "status": "unverified",
+        "params_ok": true,
+        "icon_ok": false,
+        "paths": [
+          "tests/fixtures/mmml_controls/ingredient_guide_current_20261208.json"
+        ]
+      }
     },
     {
       "id": "cash_shop_close_main_hud",
-      "from": "stack:CashShopUIState",
+      "from": "cash_shop",
       "to": "main_hud",
       "kind": "allowed",
-      "trigger": {"type": "visible_button", "label": "关闭商城", "who": "agent"},
-      "preconditions": ["商城 UI 栈已识别，右上关闭图标匹配"],
-      "evidence": {"status": "verified", "params_ok": true, "icon_ok": true,
-        "paths": ["logs/life_tests/20260913T094933_aeb5e4c7"]}
+      "trigger": {
+        "type": "visible_button",
+        "label": "关闭商城",
+        "who": "agent"
+      },
+      "preconditions": [
+        "当前商城实例／状态／VM绑定与可用关闭事件已由MMML确认"
+      ],
+      "evidence": {
+        "status": "unverified",
+        "params_ok": true,
+        "icon_ok": false,
+        "paths": [
+          "tests/fixtures/mmml_controls/cash_shop_current_20261208.json"
+        ],
+        "historical_image_evidence": {
+          "status": "verified",
+          "params_ok": true,
+          "icon_ok": true,
+          "paths": [
+            "logs/life_tests/20260913T094933_aeb5e4c7"
+          ]
+        }
+      }
     },
     {
       "id": "main_hud_avatar_profile",
@@ -564,7 +711,12 @@
         "label": "製作",
         "who": "user_manual",
         "locator": {
-          "roi": [0.80, 0.12, 0.16, 0.32]
+          "roi": [
+            0.8,
+            0.12,
+            0.16,
+            0.32
+          ]
         }
       },
       "preconditions": [
@@ -699,7 +851,12 @@
         "label": "背包",
         "who": "user_manual",
         "locator": {
-          "roi": [0.72, 0.12, 0.20, 0.28],
+          "roi": [
+            0.72,
+            0.12,
+            0.2,
+            0.28
+          ],
           "source": "logs/life_verify_20261001/life_followup_20261001T205619/fault_game.png",
           "note": "旧ROI底部截断59x70背包模板；新图命中0.981，中心(1446,465)，不改阈值"
         }
@@ -1144,6 +1301,28 @@
         "params_ok": false,
         "icon_ok": false,
         "paths": []
+      }
+    },
+    {
+      "id": "currency_wallet_close_main_hud",
+      "from": "currency_wallet",
+      "to": "main_hud",
+      "kind": "allowed",
+      "trigger": {
+        "type": "visible_button",
+        "label": "关闭钱包",
+        "who": "agent"
+      },
+      "preconditions": [
+        "当前钱包实例／状态／控制器／VM及可用关闭事件由MMML确认"
+      ],
+      "evidence": {
+        "status": "unverified",
+        "params_ok": true,
+        "icon_ok": false,
+        "paths": [
+          "tests/fixtures/mmml_controls/currency_wallet_current_20261208.json"
+        ]
       }
     }
   ]

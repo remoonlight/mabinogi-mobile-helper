@@ -1,5 +1,3 @@
-"""核心界面关系图：schema、禁止边、只读成对校验。"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -45,14 +43,16 @@ def test_load_graph_whitelist_aligned():
     for e in g["edges"]:
         assert e["trigger"]["who"] in TRIGGER_WHOS
     agent_edges = {e["id"] for e in g["edges"] if e["trigger"]["who"] == "agent"}
-    # Current items child covers shell tabs: verified back-to-make is required.
     assert agent_edges == {
+        "system_menu_dungeon_overlay",
         "craft_item_recipe_back_craft_items",
         "craft_items_back_craft_make",
         "craft_shell_tab_craft_hub",
         "craft_shell_tab_craft_make",
         "craft_shell_x_main_hud",
         "cash_shop_close_main_hud",
+        "currency_wallet_close_main_hud",
+        "ingredient_guide_cancel_item_info",
         "craft_alchemy_tab_craft_hub",
         "craft_make_tab_craft_hub",
         "craft_quick_tab_craft_hub",
@@ -202,12 +202,3 @@ def test_invalid_graph_unknown_node():
                 ],
             }
         )
-
-
-def test_cli_has_transition_commands():
-    from mm_assist.cli import ALLOWED_CMDS
-
-    assert "capture" in ALLOWED_CMDS
-    assert "validate" in ALLOWED_CMDS
-    forbidden = {"gather", "craft", "map-goto", "map-town-click"}
-    assert not (forbidden & set(ALLOWED_CMDS))

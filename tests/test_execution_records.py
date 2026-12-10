@@ -1,4 +1,3 @@
-"""Timing is observational: one plan spans polls, pauses and late callbacks."""
 from contextlib import contextmanager
 from types import SimpleNamespace
 import json
@@ -111,7 +110,7 @@ def test_retention_active_long_plan_restart_and_unknown_are_explicit(recorder, c
         mono=lambda:clock.mono, pid=43)
     row = reopened.read()[0]
     assert row['status'] == 'interrupted' and row['pid'] == 42
-    assert row['elapsed_s'] == 2  # no invented execution after the last checkpoint
+    assert row['elapsed_s'] == 2
 
 
 def test_monotonic_elapsed_and_io_failure_do_not_break_executor(recorder, clock, monkeypatch):
@@ -179,7 +178,7 @@ def test_ui_checkpoint_flushes_blocked_worker_and_keeps_repeated_input_requests(
         records.input_requested('click', [123,456], [1920,1440])
         records.input_requested('click', [123,456], [1920,1440])
     advance(clock, 17)
-    # No executor callback: the existing UI timer is the only observer here.
+
     records.checkpoint()
     row=json.loads(recorder.path.read_text(encoding='utf-8'))['plans'][0]
     assert row['elapsed_s']==17 and row['stp_wait_s']==0
@@ -201,7 +200,7 @@ def test_recorder_initialization_failure_and_offline_default_cannot_block_pump(t
     from mm_assist.life_plan import controller
     monkeypatch.setattr(records,'_RECORDER',None)
     monkeypatch.setattr(records,'PATH',tmp_path/'formal.json')
-    assert records._get() is None  # pytest does not create production records
+    assert records._get() is None
     records.checkpoint()
     assert not records.PATH.exists()
     monkeypatch.delenv('PYTEST_CURRENT_TEST')

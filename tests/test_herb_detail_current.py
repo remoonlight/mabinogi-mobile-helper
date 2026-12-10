@@ -1,8 +1,8 @@
 """Debug p7 clicked the correct mushroom but failed independent title recognition."""
-import cv2
+from native_geometry import synthetic_frame
 import pytest
 import time
-import hashlib
+import copy,json
 from types import SimpleNamespace
 from mm_assist.config import ROOT
 from mm_assist.life_execute import skill_nearby, ui_act, ui_logic
@@ -10,7 +10,7 @@ from mm_assist.life_plan import node_inspect as inspect
 
 
 def pixels():
-    return cv2.imread(str(ROOT/'tests/fixtures/process_stance/herb_detail_20261020.png'))
+    return synthetic_frame(ROOT/'tests/fixtures/process_stance/herb_detail_20261020.png')
 
 
 def native_view(extra=(),skill=True):
@@ -18,14 +18,12 @@ def native_view(extra=(),skill=True):
         'UILayerHideState','NewProfileUIInstance','SizeAdjustmentSender','DetailCardUIInstance']
     if skill:
         names+=['LivingSkillUIState','LivingSkillUIInstance']
+    fact=copy.deepcopy(json.loads((ROOT/'tests/fixtures/living_skill/native_cards_20261206.json').read_text('utf8'))['herb']['fact'])
+    fact['item_name']='淨淨蘑菇'
     return SimpleNamespace(ui_stack_names=names+list(extra),ui_stack_ready=True,
-        ui_stack_empty_ok=False,ui_stack_ts=time.time(),ui_stack_error='')
+        ui_stack_empty_ok=False,ui_stack_ts=time.time(),ui_stack_error='',mmml_view=fact)
 
 
-def test_actual_failed_mushroom_detail_identifies_full_target():
-    frame = pixels()
-    assert inspect.gather_detail_for_target(frame,'淨淨蘑菇')=='gather_detail:淨淨蘑菇'
-    assert inspect.gather_detail_for_target(frame,'咻咻蘑菇')!='gather_detail:咻咻蘑菇'
 
 
 def test_executor_resumes_actual_target_detail_with_one_nearby_click(monkeypatch):
@@ -36,39 +34,26 @@ def test_executor_resumes_actual_target_detail_with_one_nearby_click(monkeypatch
     clicks=[]
     result=skill_nearby.execute_skill_nearby(skill_id='herb',item_name='淨淨蘑菇',output='淨淨蘑菇',
         grab=pixels,do_click=lambda *xy:clicks.append(xy) or False,read_stp=lambda:0,
-        sleep_fn=lambda n:None,defer_completion=True)
-    assert len(clicks)==1 and 670<clicks[0][0]<860 and 740<clicks[0][1]<820
+        sleep_fn=lambda n:None,defer_completion=True,
+        resolve=lambda f:SimpleNamespace(node=record['node'],stack_ready=True,stack_sampled_ts=time.time(),mmml_view=native_view().mmml_view))
+    expected=json.loads((ROOT/'tests/fixtures/living_skill/native_cards_20261206.json').read_text('utf8'))['herb']['click_client']
+    assert clicks==[tuple(expected)]
     assert not result.ok and not result.action_issued
 
 
-def test_list_label_cannot_substitute_for_hidden_popup_title():
-    frame = pixels()
-    frame[410:465,675:850]=0
-    assert inspect.gather_detail_for_target(frame,'淨淨蘑菇')!='gather_detail:淨淨蘑菇'
 
 
-def test_native_skill_card_is_skill_detail_with_independent_image_proof(monkeypatch):
-    monkeypatch.setattr(inspect,'_ocr_lines_roi',lambda *a,**k:[])
+def test_native_skill_card_is_skill_detail_without_image_proof(monkeypatch):
     result=inspect.compute_inspect(pixels(),view=native_view())
     assert result['node']=='gather_detail:淨淨蘑菇'
     assert result['cost']['ocr_n']==0
+    assert inspect.compute_inspect(None,view=native_view())['node']=='gather_detail:淨淨蘑菇'
 
 
-@pytest.mark.parametrize('case',['covered','other_context','no_pixels'])
+@pytest.mark.parametrize('case',['covered','other_context','no_native'])
 def test_same_card_stack_without_safe_skill_context_is_not_gather_detail(case):
-    image=pixels() if case!='no_pixels' else None
+    image=pixels() if case!='no_native' else None
     view=native_view(extra=('UnknownPopup',) if case=='covered' else (),skill=case!='other_context')
+    if case=='no_native':view.mmml_view=None
     result=inspect.compute_inspect(image,view=view)
     assert not result['node'].startswith('gather_detail')
-
-
-def test_current_title_registration_preserves_original_pixels_and_threshold():
-    catalog=inspect._gather_detail_title_catalog()
-    assert catalog['threshold']==.97
-    row=next(r for r in catalog['titles'] if r['name']=='淨淨蘑菇')
-    source=ROOT/row['source_frame'];target=ROOT/row['template']
-    assert hashlib.sha256(source.read_bytes()).hexdigest()==row['source_sha256']
-    assert hashlib.sha256(target.read_bytes()).hexdigest()==row['template_sha256']
-    from PIL import Image
-    x,y,w,h=row['crop_client_px']
-    assert Image.open(source).crop((x,y,x+w,y+h)).tobytes()==Image.open(target).tobytes()

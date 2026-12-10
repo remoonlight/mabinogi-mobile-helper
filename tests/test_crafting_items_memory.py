@@ -1,4 +1,3 @@
-"""Bounded craft-window sampling; synthetic bytes are not live calibration."""
 import struct
 import pytest
 from test_facility_memory import arena, sample
@@ -14,8 +13,6 @@ def craft_arena(monkeypatch):
     vmc = struct.unpack('<Q', read(1, roots['inst'] + off['Facility.vmc'], 8))[0]
     rename(vmc, 'CraftingFacilityPopupUIViewModelComponent')
     put(roots['inst'] + 0x50, struct.pack('<Q', roots['ui']))
-    # Synthetic stable crafting render. The source metal fixture contains dirty
-    # padding spacers; do not weaken production rejection to make it pass.
     for e in sample()['render']['elements']:
         field(e['ptr'], 'Element.dirty', 0, 'B')
     # dump.cs 537979/687755/689494/687957 and value struct 3492409-13.
@@ -95,7 +92,6 @@ def test_craft_diagnostic_includes_current_selector_and_raw_subgroup(monkeypatch
         'has_sub_selection': True, 'dropdown_index': -1,
         'identity': [roots['hub'], roots['selector']],
     }
-    # A raw group ID is not a registered 強化 label or click permission.
     assert 'selected_label' not in result['category_state']
     assert 'buttons' not in result
 

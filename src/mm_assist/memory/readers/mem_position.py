@@ -44,10 +44,6 @@ class MemPos:
     def as_xy(self) -> tuple[float, float]:
         return self.x, self.y
 
-    def as_tuple(self) -> tuple[float, float] | tuple[float, float, float]:
-        if self.layout == "xyz_fff" and self.z is not None:
-            return self.x, self.y, self.z
-        return self.x, self.y
 
     def fmt(self, nd: int = 0) -> str:
         if nd <= 0:
@@ -81,13 +77,6 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
             "note": "未锁定；请运行 mem_position_scan 并走动角色做差分",
         }
     return json.loads(p.read_text(encoding="utf-8"))
-
-
-def save_config(cfg: dict[str, Any], path: Path | None = None) -> Path:
-    p = path or default_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return p
 
 
 def resolve_addr(cfg: dict[str, Any]) -> int | None:
@@ -135,11 +124,11 @@ class MemPositionReader:
         return self._layout
 
     def reload(self) -> None:
+        self.close()
         self._cfg = load_config(self.path)
         self._addr = resolve_addr(self._cfg)
         self._layout = str(self._cfg.get("layout") or "xy_ff")
         self._il2cpp.reload()
-        self.close()
 
     def close(self) -> None:
         self._il2cpp.close()
@@ -233,7 +222,7 @@ class MemPositionReader:
                     layout="xy_ff",
                 )
             il_err = self._il2cpp.last_error
-            # 状态栏路径：绝不回退过期绝对地址；定位中/失败都如实返回
+
             if not allow_scan:
                 if self._il2cpp.resolving or il_err in ("resolving", "cache_miss"):
                     self._last_err = "resolving"
@@ -246,17 +235,3 @@ class MemPositionReader:
             self._last_err = il_err or self._last_err or "il2cpp_and_fixed_failed"
             return None
         return self._read_fixed(hwnd=hwnd)
-
-
-_READER: MemPositionReader | None = None
-
-
-def get_reader(path: Path | None = None) -> MemPositionReader:
-    global _READER
-    if _READER is None:
-        _READER = MemPositionReader(path)
-    return _READER
-
-
-def read_world_pos(path: Path | None = None) -> MemPos | None:
-    return get_reader(path).read()

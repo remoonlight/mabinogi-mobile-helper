@@ -1,0 +1,158 @@
+{
+  "diagnostic_only": true,
+  "configuration_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+  "before_names": [
+    "HudUIStepState",
+    "CraftingHubUIState",
+    "DetailCardUIState",
+    "HowToGetSelectUIState",
+    "TutorialTooltipUIState",
+    "AlteringFacilityPopupUIInstance",
+    "AlteringPanelPopupUIInstance",
+    "DetailCardUIInstance",
+    "HowToGetSelectUIInstance"
+  ],
+  "after_names": [
+    "HudUIStepState",
+    "CraftingHubUIState",
+    "DetailCardUIState",
+    "HowToGetSelectUIState",
+    "TutorialTooltipUIState",
+    "AlteringFacilityPopupUIInstance",
+    "AlteringPanelPopupUIInstance",
+    "DetailCardUIInstance",
+    "HowToGetSelectUIInstance"
+  ],
+  "old_fact": null,
+  "old_diagnostics": {
+    "stage": "players",
+    "checked": 33,
+    "elapsed_ms": 0.3,
+    "error": "players"
+  },
+  "added_parent_set": [
+    "AlteringFacilityPopupUIInstance",
+    "AlteringPanelPopupUIInstance",
+    "DetailCardUIInstance"
+  ],
+  "candidate_fact": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1796910263808,
+    "view_root": [
+      1808907189536,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808185207936,
+        "control": 1796940343328,
+        "labels": [
+          "149m",
+          "茶樹"
+        ]
+      }
+    ],
+    "positions": {
+      "茶樹": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "149m": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ]
+    },
+    "buttons": {
+      "茶樹": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808185207936,
+        "control": 1796940343328
+      },
+      "149m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1808185207936,
+        "control": 1796940343328
+      }
+    },
+    "profile": "obtain",
+    "texts": [
+      "獲得方法",
+      "請選擇獲得方法",
+      "茶樹",
+      "149m"
+    ],
+    "item_name": "茶葉",
+    "item_identity": [
+      1808253703616,
+      1808215843968
+    ],
+    "facility": "food",
+    "identity": [
+      1808943662080,
+      1808252551168,
+      1808907189536,
+      1,
+      1796910263808
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "candidate_diagnostics": {
+    "stage": "recheck",
+    "checked": 416,
+    "elapsed_ms": 3.1,
+    "error": ""
+  }
+}

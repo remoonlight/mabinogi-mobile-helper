@@ -1,12 +1,8 @@
-"""A transient invalid capture blocks input without losing the pending action."""
 from types import SimpleNamespace
 import importlib
 
-import cv2
-import numpy as np
 import pytest
 
-from mm_assist.config import ROOT
 from mm_assist.life_plan import bar_ui, controller
 from mm_assist.life_plan.action_finish import StpSample
 from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, PlanItem
@@ -26,7 +22,7 @@ def pending(monkeypatch):
     monkeypatch.setattr('mm_assist.life_plan.execute.try_execute',
         lambda *a, **k: pytest.fail('never resend an issued gather'))
     monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',
-        lambda *a, **k: pytest.fail('invalid pixels never authorize recovery'))
+        lambda *a, **k: pytest.fail('unknown native facts never authorize recovery'))
     m = importlib.import_module('mm_assist.life_plan.game_stop')
     monkeypatch.setattr(m.GameStopWatch, '_evidence', lambda *a: None)
     clock = [10.0]
@@ -34,40 +30,37 @@ def pending(monkeypatch):
     monkeypatch.setattr(m.time, 'sleep', lambda seconds: clock.__setitem__(0, clock[0]+seconds))
     monkeypatch.setattr('mm_assist.life_plan.action_finish.read_completion_stp',
         lambda: StpSample(0, clock[0]+100, 1, True))
-    yield m, clock, first, tail
+    native=SimpleNamespace(ready=False)
+    def observe():
+        if not native.ready:raise m.FrameUnavailable('native stop facts unavailable')
+        return {'windows':[],'popups':[]}
+    monkeypatch.setattr(m,'_native_stop_fact',observe)
+    yield m, clock, first, tail, native
     controller.reset_controller_for_tests()
     bar_ui.reset_pump_settle()
 
 
-def black():
-    # Exact first failed frame, retained as a lossless fixture.
-    frame = cv2.imread(str(ROOT/'tests/fixtures/game_stop/black_20261014.png'))
-    assert frame.shape == (1440, 1920, 3) and np.max(frame) == 0
-    return frame
-
-
-def hud():
-    return cv2.imread(str(ROOT/'tests/fixtures/process_stance/repair_hud_failure_20261011.png'))
+def area():
+    return SimpleNamespace(shape=(1440,1920))
 
 
 @pytest.mark.parametrize('tracking', [False, True])
-def test_transient_black_rechecks_then_observes_same_action_without_dispatch(pending, monkeypatch, tracking):
-    m, clock, first, tail = pending
+def test_transient_native_unknown_rechecks_then_observes_same_action_without_dispatch(pending, monkeypatch, tracking):
+    m, clock, first, tail, native = pending
     controller._STATE.pause_on_failure = tracking
-    frames = iter([black(), hud()])
     seen = []
     def capture(*a):
         assert controller.get_controller().pending_action is not None
-        frame = next(frames, hud())
-        seen.append(frame)
-        return frame
+        seen.append(1)
+        native.ready=len(seen)>1
+        return area()
     monkeypatch.setattr(m, '_capture', capture)
     bar_ui.pump_life_once(None, SimpleNamespace(hwnd=123))
     state = controller.get_controller()
     assert len(seen) >= 2 and state.running and not state.paused
     assert state.pending_action and state.current == first and state.queue == [first, tail]
     assert state.pause_on_failure is tracking
-    # Four seconds of fresh independent stp observations are still required.
+
     for elapsed in [2, 4]:
         clock[0] += 2
         bar_ui.pump_life_once(None, SimpleNamespace(hwnd=123))
@@ -75,10 +68,10 @@ def test_transient_black_rechecks_then_observes_same_action_without_dispatch(pen
 
 
 @pytest.mark.parametrize('tracking', [False, True])
-def test_persistent_black_is_bounded_and_preserves_action(pending, monkeypatch, tracking):
-    m, clock, first, tail = pending
+def test_persistent_native_unknown_is_bounded_and_preserves_action(pending, monkeypatch, tracking):
+    m, clock, first, tail, native = pending
     controller._STATE.pause_on_failure = tracking
-    frame = black()
+    frame = area()
     calls = []
     monkeypatch.setattr(m, '_capture', lambda *a: calls.append(clock[0]) or frame)
     start = clock[0]
@@ -88,16 +81,20 @@ def test_persistent_black_is_bounded_and_preserves_action(pending, monkeypatch, 
     assert state.paused is tracking and state.pending_action and state.current == first
     assert state.running is not tracking
     assert state.queue == [first, tail]
-    monkeypatch.setattr(m, '_capture', lambda *a: hud())
+    native.ready=True
     bar_ui.pump_life_once(None, SimpleNamespace(hwnd=123))
-    assert controller.get_controller().paused is tracking  # Debug requires manual resume.
+    assert controller.get_controller().paused is tracking
 
 
-def test_black_followed_by_stop_dialog_still_pauses(pending, monkeypatch):
-    m, _, first, tail = pending
-    dialog = cv2.imread(str(ROOT/'tests/fixtures/game_stop/both_1920.png'))
-    frames = iter([black(), dialog])
-    monkeypatch.setattr(m, '_capture', lambda *a: next(frames, dialog))
+def test_native_unknown_followed_by_stop_dialog_still_pauses(pending, monkeypatch):
+    from synthetic_stop_facts import stop_fact
+    m, _, first, tail, native = pending
+    seen=[]
+    monkeypatch.setattr(m,'_capture',lambda *a:seen.append(1) or area())
+    def observe():
+        if len(seen)==1:raise m.FrameUnavailable('native stop facts unavailable')
+        return stop_fact('runtime','disconnect')
+    monkeypatch.setattr(m,'_native_stop_fact',observe)
     bar_ui.pump_life_once(None, SimpleNamespace(hwnd=123))
     state = controller.get_controller()
     assert state.paused and state.pending_action and state.queue == [first, tail]
@@ -106,19 +103,20 @@ def test_black_followed_by_stop_dialog_still_pauses(pending, monkeypatch):
 
 @pytest.mark.parametrize('interrupt', ['pause', 'start', 'exception'])
 def test_readonly_wait_cancellation_new_generation_and_exception(pending, monkeypatch, interrupt):
-    m, _, first, tail = pending
+    m, _, first, tail, native = pending
     seen = []
     def capture(*a):
         seen.append(1)
         if len(seen) == 1:
-            return black()
+            return area()
         if interrupt == 'pause':
             controller.pause_life()
         elif interrupt == 'start':
             controller.start_life(snapshot=LifeSnapshot(ok=True), now=2000)
         else:
             raise RuntimeError('capture failed')
-        return hud()
+        native.ready=True
+        return area()
     monkeypatch.setattr(m, '_capture', capture)
     bar_ui.pump_life_once(None, SimpleNamespace(hwnd=123))
     assert len(seen) == 2
@@ -129,13 +127,13 @@ def test_readonly_wait_cancellation_new_generation_and_exception(pending, monkey
         assert state.paused and state.pending_action and state.queue == [first, tail]
 
 
-def test_black_at_input_boundary_never_allows_input_before_valid_pixels(pending, monkeypatch):
-    m, _, _, _ = pending
-    controller._STATE.pause_on_failure = True  # Explicit debug still pauses on invalid pixels.
+def test_unknown_native_input_boundary_never_authorizes_input(pending, monkeypatch):
+    m, _, _, _, native = pending
+    controller._STATE.pause_on_failure = True
     from mm_assist.safety.input import _guard_before_input, AbortRequested
     watch = m.GameStopWatch(None, SimpleNamespace(hwnd=123), controller.get_controller())
     calls = []
-    monkeypatch.setattr(m, '_capture', lambda *a: calls.append(1) or black())
+    monkeypatch.setattr(m, '_capture', lambda *a: calls.append(1) or area())
     token = m._WATCH.set(watch)
     try:
         with pytest.raises(AbortRequested, match='game_stop_paused'):

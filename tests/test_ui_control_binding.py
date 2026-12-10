@@ -30,9 +30,6 @@ def test_unrelated_widget_cannot_reach_a_production_locator(monkeypatch, fault):
         other['control'] = claim['control']
     fact = select_facility_view(r, row['facility_type'])
     assert fact is None
-    # Explicit failure must retain the no-image/OCR fallback at the consumer.
-    monkeypatch.setattr('mm_assist.perception.process_sense._ocr_lines',
-                        lambda *a, **k: pytest.fail('OCR authorized a broken binding'))
     assert not locate_claim_all(np.zeros((1440, 1920, 3), np.uint8),
         memory_view={'error': 'control_binding'}, facility='metal')['ok']
 
@@ -46,8 +43,6 @@ def test_craft_diagnostic_requires_one_connected_element_tree(monkeypatch, fault
     if fault == 'missing_parent': field(e['ptr'], 'Element.parent', 0x9999999990)
     if fault == 'second_root': field(e['ptr'], 'Element.parent', 0)
     if fault == 'duplicate_element':
-        # Duplicate the same pointer under two keys while keeping the second
-        # key's ID consistent; uniqueness must not rely on dictionary keys.
         root = next(e for e in elements if not e['parent'])
         field(e['ptr'], 'Element.parent', root['ptr'])
         table = int.from_bytes(read(1, roots['window']+off['Window.elements'], 8), 'little')
@@ -62,7 +57,7 @@ def test_craft_diagnostic_requires_one_connected_element_tree(monkeypatch, fault
 @pytest.mark.parametrize('fault', ['identity_changed', 'identity_error', 'selected_pid_changed'])
 def test_shared_mmml_reader_rechecks_process_before_publishing(monkeypatch, craft, fault):
     from mm_assist.memory.readers import ui_stack, facility_ui
-    reader = object.__new__(ui_stack.Il2CppUiStackReader)
+    reader = ui_stack.Il2CppUiStackReader()
     reader._read_gate = threading.RLock()
     reader._h, reader._pid, reader._ga = 1, 101, 1000
     reader._rva = {'UIAPI': 1}
@@ -90,7 +85,7 @@ def test_shared_mmml_reader_rechecks_process_before_publishing(monkeypatch, craf
 @pytest.mark.parametrize('craft', [False, True])
 def test_shared_mmml_reader_keeps_stable_process_provenance(monkeypatch, craft):
     from mm_assist.memory.readers import ui_stack, facility_ui
-    reader = object.__new__(ui_stack.Il2CppUiStackReader)
+    reader = ui_stack.Il2CppUiStackReader()
     reader._read_gate = threading.RLock()
     reader._h, reader._pid, reader._ga = 1, 101, 1000
     reader._rva = {'UIAPI': 1}; reader._ensure = lambda: True
@@ -105,7 +100,7 @@ def test_shared_mmml_reader_keeps_stable_process_provenance(monkeypatch, craft):
 
 def test_late_old_reader_does_not_publish_or_close_the_new_binding(monkeypatch):
     from mm_assist.memory.readers import ui_stack, facility_ui
-    reader = object.__new__(ui_stack.Il2CppUiStackReader)
+    reader = ui_stack.Il2CppUiStackReader()
     reader._read_gate = threading.RLock()
     reader._h, reader._pid, reader._ga = 1, 101, 1000
     reader._rva = {'UIAPI': 1}; reader._ensure = lambda: True

@@ -1,0 +1,174 @@
+{
+  "label": "current",
+  "watch_pid": 21852,
+  "game_pid": 19156,
+  "before": {
+    "ts": 1791849394.892427,
+    "stacking": 1925940570704,
+    "map_identity": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ],
+    "ctx": 1926430431344,
+    "ctx_class": "UIInstanceContext`1",
+    "builder": 1926431499776,
+    "stage": 1927155818496,
+    "current_viewing": 1927134220288,
+    "viewing": {
+      "map_type": 2,
+      "geo_key": 54255,
+      "world_key": 54255,
+      "viewing_channel": 975984897,
+      "game_space": 975984897,
+      "additional_channel": 1472084982,
+      "moon_gate": 0,
+      "current_channel": 975984897
+    },
+    "button": 1926153154560,
+    "button_slot": 1926429632384,
+    "image": 1926153380704,
+    "loading": 0,
+    "meta": 1926200156160,
+    "resource_name": "Dunbarton",
+    "data_source": 1926139391456,
+    "selectors": {
+      "depth": {
+        "ptr": 1926145177072,
+        "component": 1926437930016,
+        "tween_value": [
+          0.0
+        ]
+      },
+      "select": {
+        "ptr": 1926145176992,
+        "component": 1926437929728,
+        "tween_value": [
+          0.0
+        ]
+      }
+    },
+    "titles": {
+      "world": {
+        "ptr": 1926439174944,
+        "raw": "<noheight><size=24><y=1><custom=0/>歐拉大陸</y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      },
+      "town": {
+        "ptr": 1926439234688,
+        "raw": "<custom=0/>杜巴頓",
+        "builtin": "<custom=0/>{0}"
+      },
+      "dungeon": {
+        "ptr": 1926439232288,
+        "raw": "<noheight><size=24><y=1><custom=0/></y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      }
+    },
+    "data_source_class": "DataSource`1",
+    "identity_after": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ]
+  },
+  "after": {
+    "ts": 1791849395.0939746,
+    "stacking": 1925940570704,
+    "map_identity": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ],
+    "ctx": 1926430431344,
+    "ctx_class": "UIInstanceContext`1",
+    "builder": 1926431499776,
+    "stage": 1927155818496,
+    "current_viewing": 1927134220288,
+    "viewing": {
+      "map_type": 2,
+      "geo_key": 54255,
+      "world_key": 54255,
+      "viewing_channel": 975984897,
+      "game_space": 975984897,
+      "additional_channel": 1472084982,
+      "moon_gate": 0,
+      "current_channel": 975984897
+    },
+    "button": 1926153154560,
+    "button_slot": 1926429632384,
+    "image": 1926153380704,
+    "loading": 0,
+    "meta": 1926200156160,
+    "resource_name": "Dunbarton",
+    "data_source": 1926139391456,
+    "selectors": {
+      "depth": {
+        "ptr": 1926145177072,
+        "component": 1926437930016,
+        "tween_value": [
+          0.0
+        ]
+      },
+      "select": {
+        "ptr": 1926145176992,
+        "component": 1926437929728,
+        "tween_value": [
+          0.0
+        ]
+      }
+    },
+    "titles": {
+      "world": {
+        "ptr": 1926439174944,
+        "raw": "<noheight><size=24><y=1><custom=0/>歐拉大陸</y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      },
+      "town": {
+        "ptr": 1926439234688,
+        "raw": "<custom=0/>杜巴頓",
+        "builtin": "<custom=0/>{0}"
+      },
+      "dungeon": {
+        "ptr": 1926439232288,
+        "raw": "<noheight><size=24><y=1><custom=0/></y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      }
+    },
+    "data_source_class": "DataSource`1",
+    "identity_after": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ]
+  },
+  "game_frame": {
+    "version": 1,
+    "role": "long_term_detect_operate_frame",
+    "design_resolution": [
+      1920,
+      1440
+    ],
+    "hwnd": 4458980,
+    "title": "瑪奇 Mobile",
+    "screen": {
+      "left": 1061,
+      "top": 223,
+      "width": 1920,
+      "height": 1440
+    },
+    "scale": [
+      1.0,
+      1.0
+    ],
+    "updated": "2026-10-13T07:56:35",
+    "note": "识别截屏与点击均相对此客户区；标定坐标按 design_resolution 缩放"
+  },
+  "frame": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\map_tier_20261013_current_1791849394876248900.png",
+  "frame_sha256": "2726fdb5657a303ad3d79136a846ea72483754f6444662bffd4d4f6d527189a1",
+  "input_events": 0,
+  "offset_sources": [
+    "_ref/il2cpp_dump/dump.cs",
+    "_ref/il2cpp_dump/il2cpp.h:2237081"
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "at": 1796653574.5551984,
+  "source": "logs\\life_verify_20261001\\goal_watch_20261207\\repair_all_animation_native_pairs.json",
+  "source_sha256": "2efa2a0b7e7b2845b896a6b496d4a32956c25a2447d9dd2b076064def912366a",
+  "first": {
+    "profile": "repair_all",
+    "src": "unity_prefab",
+    "present": true,
+    "screen_size": [
+      1920,
+      1440
+    ],
+    "buttons": {
+      "全部修理": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          586.7811802379765,
+          1332.000024318695,
+          293.21906682725967,
+          76.80000305175781
+        ],
+        "control": 1808907653600,
+        "graphic": 1808214888800,
+        "caption": "全部修理"
+      }
+    },
+    "identity": [
+      1807707974464,
+      1811105780720,
+      1811106054864,
+      1811105913264,
+      1811108619968,
+      1810848732592,
+      1808907653600
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "second": {
+    "profile": "repair_all",
+    "src": "unity_prefab",
+    "present": true,
+    "screen_size": [
+      1920,
+      1440
+    ],
+    "buttons": {
+      "全部修理": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          586.5871831146288,
+          1332.0508360882923,
+          293.60706107395504,
+          76.6983795125634
+        ],
+        "control": 1808907653600,
+        "graphic": 1808214888800,
+        "caption": "全部修理"
+      }
+    },
+    "identity": [
+      1807707974464,
+      1811105780720,
+      1811106054864,
+      1811105913264,
+      1811108619968,
+      1810848732592,
+      1808907653600
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  }
+}

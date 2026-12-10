@@ -1,18 +1,7 @@
-"""实机测试授权租约：人工/到期自动开始、60 秒、fail-closed。
-
-协议版本须与 `.cursor/rules/10-live-test.mdc` / `docs/TESTING.md` 一致。
-Agent / scripts/verify 测试入口必须 `assert_protocol_ready()`；无租约不得 SendInput。
-用户主动启动的 life_level_loop 通过 `production_mode()` 旁路租约（仍可 F8）。
-"""
-
 from __future__ import annotations
 
-import atexit
-import json
 import logging
 import os
-import signal
-import sys
 import threading
 import time
 import uuid
@@ -21,18 +10,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 
-from mm_assist.platform.win_spawn import run_hidden
+from mm_assist.safety.protocol import ProtocolContract, SUPPORTED_VERSION, MAX_LEASE_S
 
 log = logging.getLogger(__name__)
 
-PROTOCOL_VERSION = "LIVE_TEST_PROTOCOL_V2"
-DEFAULT_LEASE_S = 60.0
-# 兼容：旧 prepare 默认等待秒数（现 prepare 默认 0）
-DEFAULT_WAIT_START_TIMEOUT_S = 0.0
-# V2：等待「确认测试完毕」默认秒数；到期视为已确认
-DEFAULT_FINISH_ACK_TIMEOUT_S = 3.0
+PROTOCOL_VERSION = SUPPORTED_VERSION
+DEFAULT_LEASE_S = MAX_LEASE_S
 
-# 允许的动作种类（白名单）
+
 ACTION_CLICK = "click"
 ACTION_DRAG = "drag"
 ACTION_KEY = "key"
@@ -77,28 +62,22 @@ class TestLease:
 
 _lock = threading.RLock()
 _lease: TestLease | None = None
-_test_mode: bool = False  # True = Agent/verify 测试，强制租约
-_production: bool = False  # True = 用户长挂，旁路租约
+_test_mode: bool = False
+_production: bool = False
 _lease_scope_active: bool = False
-_armed: bool = False  # 租约已武装（prepare auto-arm）
+_armed: bool = False
 _pending_intent: str = ""
 _pending_actions: tuple[str, ...] = ()
 _pending_hwnd: int = 0
 _pending_lease_s: float = DEFAULT_LEASE_S
 _start_event = threading.Event()
 _cancel_event = threading.Event()
-_session_atexit_registered = False
 
 
 def _repo_root() -> Path:
     from mm_assist.config import ROOT
 
     return ROOT
-
-
-def live_test_registry_path() -> Path:
-    """已登记实机测试会话 PID 的仓库内 registry（logs/ 已 gitignore）。"""
-    return _repo_root() / "logs" / "live_test_sessions.json"
 
 
 def _pid_alive(pid: int) -> bool:
@@ -109,92 +88,6 @@ def _pid_alive(pid: int) -> bool:
     except OSError:
         return False
     return True
-
-
-def _terminate_pid(pid: int) -> None:
-    """终止已登记的测试进程。不按命令行匹配，故不会误杀 life_level_loop。"""
-    if pid <= 0 or pid == os.getpid():
-        return
-    try:
-        if sys.platform == "win32":
-            run_hidden(
-                ["taskkill", "/PID", str(pid), "/F"],
-                capture_output=True,
-                text=True,
-                timeout=8,
-                check=False,
-            )
-        else:
-            os.kill(pid, signal.SIGTERM)
-        log.warning("terminated prior live-test pid=%s", pid)
-    except Exception as exc:
-        log.warning("terminate live-test pid=%s failed: %s", pid, exc)
-
-
-def _read_session_registry() -> list[dict]:
-    path = live_test_registry_path()
-    if not path.is_file():
-        return []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        sessions = data.get("sessions", data if isinstance(data, list) else [])
-        return [s for s in sessions if isinstance(s, dict)]
-    except Exception:
-        return []
-
-
-def _write_session_registry(sessions: list[dict]) -> None:
-    path = live_test_registry_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"sessions": sessions, "protocol": PROTOCOL_VERSION}
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
-
-def claim_test_session() -> None:
-    """新会话：杀掉仍存活的其它已登记测试 PID，清理死 PID，登记本进程。
-
-    仅处理 registry 内 PID，绝不按命令行扫描；故不杀未登记的 life_level_loop。
-    """
-    global _session_atexit_registered
-    my_pid = os.getpid()
-    kept: list[dict] = []
-    for entry in _read_session_registry():
-        try:
-            pid = int(entry.get("pid", 0))
-        except (TypeError, ValueError):
-            continue
-        if pid == my_pid:
-            continue
-        if _pid_alive(pid):
-            log.warning("claim_test_session: ending prior session pid=%s", pid)
-            _terminate_pid(pid)
-        # 死进程 / 已杀：不保留
-    kept.append({"pid": my_pid, "started_at": time.time()})
-    _write_session_registry(kept)
-    if not _session_atexit_registered:
-        atexit.register(release_test_session)
-        _session_atexit_registered = True
-    log.info("claim_test_session: registered pid=%s", my_pid)
-
-
-def release_test_session() -> None:
-    """注销本进程 PID（finish / 退出时调用）。"""
-    my_pid = os.getpid()
-    sessions = []
-    for entry in _read_session_registry():
-        try:
-            pid = int(entry.get("pid", 0))
-        except (TypeError, ValueError):
-            continue
-        if pid != my_pid:
-            sessions.append(entry)
-    try:
-        _write_session_registry(sessions)
-    except Exception:
-        pass
 
 
 def reset_guard_state() -> None:
@@ -230,7 +123,7 @@ def bounded_test_lease(*, hwnd: int, intent: str, lease_s: float = 60.0):
         begin_authorization(hwnd=hwnd, intent=intent, actions=(ACTION_CLICK, ACTION_DRAG), lease_s=lease_s)
         signal_user_start()
         def expire():
-            # 到期只收缴点击；寻找附近后走路/待机等待不再点，不得因租约 abort。
+
             revoke("scenario_timeout")
         timer = threading.Timer(float(lease_s), expire)
         timer.daemon = True
@@ -265,12 +158,34 @@ def production_mode(enabled: bool = True) -> None:
         if enabled and not _lease_scope_active:
             _test_mode = False
         else:
-            # 关 production 时一并关掉「可见鼠标」偏好，避免泄漏到下一段
+
             global _prefer_visible_clicks
             _prefer_visible_clicks = False
 
 
 _prefer_visible_clicks = False
+
+
+def finish_production() -> None:
+    from mm_assist.safety.input import release_mouse_buttons
+
+    production_mode(False)
+    try:
+        release_mouse_buttons()
+    except Exception:
+        pass
+
+
+@contextmanager
+def production_input_scope(enabled: bool):
+    if enabled:
+        production_mode(True)
+        prefer_visible_clicks(True)
+    try:
+        yield
+    finally:
+        if enabled:
+            finish_production()
 
 
 def prefer_visible_clicks(enabled: bool | None = None) -> bool:
@@ -296,32 +211,8 @@ def in_production_mode() -> bool:
 
 
 def assert_protocol_ready() -> None:
-    """启动自检：版本常量可用即通过；缺模块则导入失败。
-
-    测试入口在任何输入前必须调用。失败 → fail-closed。
-    """
-    if not PROTOCOL_VERSION or not PROTOCOL_VERSION.startswith("LIVE_TEST_PROTOCOL_"):
-        raise ProtocolNotReady(f"协议版本无效: {PROTOCOL_VERSION!r}")
-    # 规则文件存在性（仓库根相对）
     try:
-        from mm_assist.config import ROOT
-
-        rule = ROOT / ".cursor" / "rules" / "10-live-test.mdc"
-        proto = ROOT / "docs" / "TESTING.md"
-        if not rule.is_file():
-            raise ProtocolNotReady(f"缺少规则文件: {rule}")
-        text = rule.read_text(encoding="utf-8")
-        if PROTOCOL_VERSION not in text:
-            raise ProtocolNotReady(
-                f"规则文件未声明 {PROTOCOL_VERSION}；禁止「先跑再补」"
-            )
-        if not proto.is_file():
-            raise ProtocolNotReady(f"缺少协议文档: {proto}")
-        ptext = proto.read_text(encoding="utf-8")
-        if PROTOCOL_VERSION not in ptext:
-            raise ProtocolNotReady(f"TESTING.md 未声明 {PROTOCOL_VERSION}")
-    except ProtocolNotReady:
-        raise
+        ProtocolContract(PROTOCOL_VERSION, DEFAULT_LEASE_S, ALLOWED_ACTIONS)
     except Exception as exc:
         raise ProtocolNotReady(f"协议自检失败: {exc}") from exc
     log.info("protocol ready %s", PROTOCOL_VERSION)
@@ -378,7 +269,7 @@ def signal_user_cancel(reason: str = "用户取消") -> None:
     """取消等待或撤权。"""
     revoke(reason)
     _cancel_event.set()
-    _start_event.set()  # 解除 wait
+    _start_event.set()
 
 
 def cancel_requested() -> bool:
@@ -435,9 +326,6 @@ def revoke(reason: str = "revoked") -> None:
         pass
 
 
-# 只有真移系统光标 / 刷 GetLastInputInfo 的路径才预打点。
-# unity_hook / postmessage / sendmessage 不刷 LastInput；误 stamp 后
-# idle_s + 1.5 < hb_age 约 1.6s 内把真人判成 not busy，闸门放行抢焦。
 _STAMP_LAST_INPUT_METHODS = frozenset({"sendinput", "si"})
 
 
@@ -474,8 +362,8 @@ def require_action(
         if _production and not _test_mode:
             stamp_who = "production"
         elif not _test_mode:
-            # 未显式进测试模式：为防 Agent 误触，默认拒绝真输入
-            # 可用环境变量 MM_ALLOW_UNGUARDED=1 仅供紧急调试（文档禁止日常使用）
+
+
             if os.environ.get("MM_ALLOW_UNGUARDED", "").strip() in ("1", "true", "yes"):
                 log.warning("unguarded sendinput allowed by MM_ALLOW_UNGUARDED")
                 stamp_who = "unguarded"
@@ -511,8 +399,8 @@ def require_action(
         if not is_foreground(int(hwnd)):
             revoke("游戏未前台")
             raise NotAuthorized("游戏窗口未前台：请手动切到游戏后再测")
-    # sendinput 预打点：否则刷 GetLastInputInfo 后 FocusWatch 误标 human_busy，
-    # 无租约闸门让行 → 开图 focus_fail 自锁。非 sendinput 不 stamp。
+
+
     if stamp_who and _input_method_stamps_last_input(method):
         try:
             from mm_assist.jobs.focus_watch import stamp_agent_input_heartbeat
@@ -521,12 +409,6 @@ def require_action(
         except Exception:
             pass
     return lease
-
-
-def mark_transition_used(transition_id: str) -> None:
-    with _lock:
-        if _lease is not None:
-            _lease.used_transitions.add(transition_id)
 
 
 def lease_remaining_s() -> float:

@@ -1,0 +1,553 @@
+{
+  "source_frame": "logs/life_fail_shots/item_list_unknown_20261024T175450Z.png",
+  "source_sha256": "ab7eed8247993d28dc307104d7067af1d0a60043c28bcf877ca01bdaa6339f9e",
+  "fixture_sha256": "ab7eed8247993d28dc307104d7067af1d0a60043c28bcf877ca01bdaa6339f9e",
+  "transform": "none; byte-for-byte original",
+  "watch_pid": 99920,
+  "run_started_at": 1792862782.3212235,
+  "plan_id": "p14",
+  "stage": "item_list_unknown",
+  "observed_before_stack": [
+    "HudUIStepState",
+    "NewProfileUIState",
+    "TutorialTooltipUIState",
+    "NewProfileUIInstance",
+    "LivingSkillUIInstance",
+    "SizeAdjustmentSender"
+  ],
+  "observed_after_stack": [
+    "HudUIStepState",
+    "NewProfileUIState",
+    "LivingSkillUIState",
+    "TutorialTooltipUIState",
+    "NewProfileUIInstance",
+    "LivingSkillUIInstance",
+    "SizeAdjustmentSender"
+  ],
+  "recognition_result": {
+    "node": "unknown",
+    "ready": false
+  },
+  "later_fresh_scene": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\memory_efficiency\\debug_20261024_continuous_p14_failure_current_20261024T175539Z.png",
+  "major_action_issued": false,
+  "input_requests": 4,
+  "list_drags_issued": 0,
+  "plan": {
+    "pid": 99920,
+    "run_started_at": 1792862782.3212235,
+    "plan_id": "p14",
+    "plan": "采集 增幅蘑菇",
+    "kind": "gather",
+    "started_at": 1792864451.5981412,
+    "updated_at": 1792864539.1667514,
+    "ended_at": null,
+    "status": "paused",
+    "result": "",
+    "elapsed_s": 87.5686062000459,
+    "active_s": 38.98713680001674,
+    "paused_s": 48.581469400029164,
+    "stp_wait_s": 0.0,
+    "navigation_s": 11.264065900060814,
+    "segments": [
+      {
+        "started_at": 1792864451.5981452,
+        "ended_at": 1792864453.541566,
+        "duration_s": 1.94342060002964,
+        "phase": "准备执行",
+        "kind": "execute",
+        "node": "unknown"
+      },
+      {
+        "started_at": 1792864453.5415702,
+        "ended_at": 1792864454.067025,
+        "duration_s": 0.5254589999676682,
+        "phase": "准备执行",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792864454.0670314,
+        "ended_at": 1792864458.6116376,
+        "duration_s": 4.544612800003961,
+        "phase": "采集 增幅蘑菇",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792864458.6116402,
+        "ended_at": 1792864460.306513,
+        "duration_s": 1.694875800050795,
+        "phase": "采集 增幅蘑菇 点菜单",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792864460.3065152,
+        "ended_at": 1792864463.5053315,
+        "duration_s": 3.198818199976813,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "main_hud"
+      },
+      {
+        "started_at": 1792864463.505335,
+        "ended_at": 1792864464.176749,
+        "duration_s": 0.6714179000118747,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792864464.176752,
+        "ended_at": 1792864465.8055842,
+        "duration_s": 1.6288348999805748,
+        "phase": "采集 增幅蘑菇 点角色",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792864465.8055882,
+        "ended_at": 1792864469.5163484,
+        "duration_s": 3.7107644000207074,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "system_menu"
+      },
+      {
+        "started_at": 1792864469.5163512,
+        "ended_at": 1792864470.9998276,
+        "duration_s": 1.4834792999899946,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "profile:info"
+      },
+      {
+        "started_at": 1792864470.999831,
+        "ended_at": 1792864473.4487545,
+        "duration_s": 2.448926599987317,
+        "phase": "采集 增幅蘑菇 点生活技能",
+        "kind": "execute",
+        "node": "profile:info"
+      },
+      {
+        "started_at": 1792864473.4487586,
+        "ended_at": 1792864476.8052888,
+        "duration_s": 3.3565343000227585,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "profile:info"
+      },
+      {
+        "started_at": 1792864476.8052924,
+        "ended_at": 1792864478.3471665,
+        "duration_s": 1.5418776999576949,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792864478.347169,
+        "ended_at": 1792864480.556385,
+        "duration_s": 2.2092187000089325,
+        "phase": "采集 增幅蘑菇 点技能",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792864480.5563893,
+        "ended_at": 1792864484.9451566,
+        "duration_s": 4.388771300029475,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "life_grid"
+      },
+      {
+        "started_at": 1792864484.9451609,
+        "ended_at": 1792864484.9873657,
+        "duration_s": 0.04220889997668564,
+        "phase": "采集 增幅蘑菇 等新页",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792864484.9873698,
+        "ended_at": 1792864487.5963995,
+        "duration_s": 2.609034100023564,
+        "phase": "采集 增幅蘑菇 点定位 增幅蘑菇",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792864487.5964031,
+        "ended_at": 1792864489.1182613,
+        "duration_s": 1.5218614999903366,
+        "phase": "采集 增幅蘑菇 点定位 增幅蘑菇 2.61s",
+        "kind": "execute",
+        "node": "gather_skill:herb"
+      },
+      {
+        "started_at": 1792864489.118265,
+        "ended_at": 1792864490.5852818,
+        "duration_s": 1.4670207999879494,
+        "phase": "采集 增幅蘑菇 点定位 增幅蘑菇 2.61s",
+        "kind": "execute",
+        "node": "unknown"
+      },
+      {
+        "started_at": 1792864490.5852861,
+        "ended_at": 1792864539.1667514,
+        "duration_s": 48.581469400029164,
+        "phase": "人工暂停",
+        "kind": "paused",
+        "node": "unknown"
+      }
+    ],
+    "events": [
+      {
+        "ts": 1792864452.40178,
+        "event": "stp",
+        "value": 0,
+        "fresh": true,
+        "source_pid": 99920
+      },
+      {
+        "ts": 1792864453.5415766,
+        "event": "page",
+        "node": "main_hud",
+        "ready": true,
+        "stack": [
+          "TutorialTooltipUIState"
+        ]
+      },
+      {
+        "ts": 1792864459.6790597,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1619,
+          54
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792864460.3050187,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1619,
+            54
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1619,
+              54
+            ],
+            "actual_client": [
+              1619,
+              54
+            ],
+            "elapsed_s": 0.08075650001410395,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1619,
+              54
+            ],
+            "actual_client": [
+              1619,
+              54
+            ],
+            "elapsed_s": 0.17132830002810806,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.17133290000492707,
+        "error": ""
+      },
+      {
+        "ts": 1792864463.5053415,
+        "event": "page",
+        "node": "system_menu",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "SideNavigationUIState",
+          "TutorialTooltipUIState",
+          "SideNavigationUIInstance"
+        ]
+      },
+      {
+        "ts": 1792864464.5447283,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          1332,
+          465
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792864465.7928228,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            1332,
+            465
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              1332,
+              465
+            ],
+            "actual_client": [
+              1332,
+              465
+            ],
+            "elapsed_s": 0.08972350001567975,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              1332,
+              465
+            ],
+            "actual_client": [
+              1332,
+              465
+            ],
+            "elapsed_s": 0.687207999988459,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.6872130999690853,
+        "error": ""
+      },
+      {
+        "ts": 1792864469.516358,
+        "event": "page",
+        "node": "profile:info",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "NewProfileUIState",
+          "TutorialTooltipUIState",
+          "NewProfileUIInstance"
+        ]
+      },
+      {
+        "ts": 1792864471.70015,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          96,
+          791
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792864473.4115782,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            96,
+            791
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              96,
+              791
+            ],
+            "actual_client": [
+              96,
+              791
+            ],
+            "elapsed_s": 0.09116050001466647,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              96,
+              791
+            ],
+            "actual_client": [
+              96,
+              791
+            ],
+            "elapsed_s": 1.2191285999724641,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 1.2191338000120595,
+        "error": ""
+      },
+      {
+        "ts": 1792864476.8053,
+        "event": "page",
+        "node": "life_grid",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "NewProfileUIState",
+          "TutorialTooltipUIState",
+          "NewProfileUIInstance"
+        ]
+      },
+      {
+        "ts": 1792864478.6805246,
+        "event": "input_requested",
+        "kind": "click",
+        "coords": [
+          943,
+          240
+        ],
+        "client_size": [
+          1919,
+          1440
+        ]
+      },
+      {
+        "ts": 1792864480.5375402,
+        "event": "pointer_trace",
+        "kind": "click",
+        "hwnd": 4658966,
+        "coordinate_space": "game_frame_client_pixels",
+        "client_origin": [
+          1143,
+          230
+        ],
+        "client_size": [
+          1919,
+          1440
+        ],
+        "planned_client_points": [
+          [
+            943,
+            240
+          ]
+        ],
+        "timing": {
+          "before_down_s": 0.08,
+          "hold_s": 0.02
+        },
+        "samples": [
+          {
+            "phase": "before_down",
+            "requested_client": [
+              943,
+              240
+            ],
+            "actual_client": [
+              943,
+              240
+            ],
+            "elapsed_s": 0.09517360001336783,
+            "error": ""
+          },
+          {
+            "phase": "after_up",
+            "requested_client": [
+              943,
+              240
+            ],
+            "actual_client": [
+              943,
+              240
+            ],
+            "elapsed_s": 0.7964974000351503,
+            "error": ""
+          }
+        ],
+        "elapsed_s": 0.7965038000256754,
+        "error": ""
+      },
+      {
+        "ts": 1792864484.9451702,
+        "event": "page",
+        "node": "gather_skill:herb",
+        "ready": true,
+        "stack": [
+          "HudUIStepState",
+          "NewProfileUIState",
+          "TutorialTooltipUIState",
+          "NewProfileUIInstance",
+          "LivingSkillUIInstance",
+          "SizeAdjustmentSender"
+        ]
+      },
+      {
+        "ts": 1792864489.1182723,
+        "event": "page",
+        "node": "unknown",
+        "ready": false,
+        "stack": []
+      }
+    ]
+  }
+}

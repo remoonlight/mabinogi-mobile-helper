@@ -1,0 +1,245 @@
+{
+  "ts": 1796642254.5887983,
+  "watch_pid": 9456,
+  "run": 1796642224.520992,
+  "diagnostic": {
+    "stage": "recheck",
+    "checked": 835,
+    "elapsed_ms": 4.4,
+    "error": ""
+  },
+  "native": {
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "window": 1808877338112,
+    "view_root": [
+      1810854623872,
+      1
+    ],
+    "button_rows": [
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408256,
+        "control": 1808859467200,
+        "labels": [
+          "530m",
+          "狼之森林任務戰利品",
+          "非常困難"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408576,
+        "control": 1808858656928,
+        "labels": [
+          "530m",
+          "困難",
+          "狼之森林任務戰利品"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408896,
+        "control": 1808858657568,
+        "labels": [
+          "530m",
+          "一般",
+          "狼之森林任務戰利品"
+        ]
+      },
+      {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855409216,
+        "control": 1808858658208,
+        "labels": [
+          "2017m",
+          "寧靜的光群"
+        ]
+      }
+    ],
+    "positions": {
+      "寧靜的光群": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "2017m": [
+        887.9990234375,
+        244.0,
+        640.0,
+        86.0
+      ],
+      "一般": [
+        887.9990234375,
+        342.0,
+        640.0,
+        86.0
+      ],
+      "困難": [
+        887.9990234375,
+        440.0,
+        640.0,
+        86.0
+      ],
+      "非常困難": [
+        887.9990234375,
+        538.0,
+        640.0,
+        86.0
+      ]
+    },
+    "buttons": {
+      "寧靜的光群": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855409216,
+        "control": 1808858658208
+      },
+      "2017m": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          244.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855409216,
+        "control": 1808858658208
+      },
+      "一般": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          342.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408896,
+        "control": 1808858657568
+      },
+      "困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          440.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408576,
+        "control": 1808858656928
+      },
+      "非常困難": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          887.9990234375,
+          538.0,
+          640.0,
+          86.0
+        ],
+        "element": 1810855408256,
+        "control": 1808859467200
+      }
+    },
+    "profile": "obtain",
+    "texts": [
+      "獲得方法",
+      "請選擇獲得方法",
+      "寧靜的光群",
+      "2017m",
+      "狼之森林任務戰利品",
+      "一般",
+      "530m",
+      "狼之森林任務戰利品",
+      "困難",
+      "530m",
+      "狼之森林任務戰利品",
+      "非常困難",
+      "530m"
+    ],
+    "item_name": "幽靈螢火蟲",
+    "item_identity": [
+      1811104016192,
+      1811299106032
+    ],
+    "facility": "medicine",
+    "identity": [
+      1811109490816,
+      1810761671232,
+      1810854623872,
+      1,
+      1808877338112
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "40a0593b90584288c11fff4514e7f1efcd7e99242a2ee4b7a1bd6d1eaa867c7c",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "origin": {
+    "path": "logs\\life_verify_20261001\\goal_watch_20261207\\ghost_obtain_native.json",
+    "sha256": "5c51bea91c3cac7c07777fb13704fc9617185d722f6b28cb344d8a092bcd2708",
+    "kind": "current_readonly_capture",
+    "game_inputs": 0
+  }
+}

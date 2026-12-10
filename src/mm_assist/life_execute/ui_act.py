@@ -7,7 +7,7 @@ from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_ti
 from dataclasses import replace
 from typing import Any, Callable
 
-from mm_assist.life_execute.ui_logic import UiWhere, graph_node, hud_page_pending, recognized_click_xy, resolve_ui_node
+from mm_assist.life_execute.ui_logic import UiWhere, graph_node, hud_page_pending, recognized_click_xy
 from mm_assist.memory.readers.ui_stack import (
     stack_common_popup,
     stack_inv,
@@ -33,23 +33,6 @@ _SKILL_ID = {
     "釣魚": "fish",
     "收割": "harvest",
     "鋤地": "hoe",
-}
-
-
-_PAGE_ZH = {
-    "main_hud": "主界面",
-    "system_menu": "菜单",
-    "profile": "角色",
-    "life_grid": "生活技能",
-    "gather_skill": "生活技能",
-    "gather_detail": "技能详情",
-    "craft_hub": "製作",
-    "facility": "设施",
-    "facility_recipe": "设施",
-    "inventory": "背包",
-    "map_dunbarton": "地图",
-    "dialog": "对话",
-    "currency_wallet": "货币",
 }
 
 
@@ -262,12 +245,14 @@ def _click_popup_and_verify(
 
     from mm_assist.safety.autofarm_gates import apply_stage_verify
 
+    wait_cancelled = pump_wait_aborted if stage == '前往设施确认' else pump_aborted
     dispatched_at: list[float] = []
     err = click_spot(click, xy, label, on_progress=on_progress, root=root,
-        stage=stage, on_dispatch=lambda: dispatched_at.append(time.time()))
+        stage=stage, on_dispatch=lambda: dispatched_at.append(time.time()),
+        wait_cancelled=wait_cancelled)
     if err is not None:
         return err
-    if pump_aborted():
+    if wait_cancelled():
         return _cancel_res()
     view = read_state_ui(root=root)
     raw = view.raw if view is not None and isinstance(view.raw, dict) else {}
@@ -295,8 +280,9 @@ def dismiss_facility_result(
     root: Any = None,
     require: bool = True,
     present: bool | None = None,
+    memory_for: Callable[[Any], dict | None] | None = None,
 ) -> ExecuteResult | None:
-    """栈含「设施结果」时点绿色「確認」。消失=成功；「界面：」不变不算故障。无命中不盲点。"""
+    """关闭设施结果页。"""
     if not (stack_has_facility_result() if present is None else present):
         return None
     from mm_assist.life_execute.ui_logic import recognized_click_xy
@@ -307,7 +293,12 @@ def dismiss_facility_result(
     network_revision = network_wait_seconds()
     captured_at = time.time()
     frame = grab()
-    hit = locate_result_confirm(frame, root=root)
+    if pump_aborted():
+        return _cancel_res()
+    from mm_assist.memory.readers.ui_stack import shared_ui_stack_reader
+    native=memory_for(frame) if memory_for else shared_ui_stack_reader().read_mmml_ui('auto')
+    options={'memory_view':native or {'error':'memory_unavailable'}}
+    hit = locate_result_confirm(frame, root=root,**options)
     xy = recognized_click_xy(hit) if hit.get("ok") else None
     if xy is None:
         if require:
@@ -342,9 +333,11 @@ def confirm_go_facility_popup(
         return None
     from mm_assist.life_execute.ui_logic import recognized_click_xy
     from mm_assist.perception.process_sense import locate_common_popup_confirm
+    from mm_assist.memory.readers.ui_stack import shared_ui_stack_reader
 
     frame = grab()
-    hit = locate_common_popup_confirm(frame, root=root)
+    native=shared_ui_stack_reader().read_popup_ui(*frame.shape[1::-1]) if frame is not None and hasattr(frame,'shape') else None
+    hit = locate_common_popup_confirm(frame,root=root,memory_view=native or {})
     xy = recognized_click_xy(hit) if hit.get("ok") else None
     if xy is None:
         return ExecuteResult(ok=False, status="no_confirm_ui", message="有确认弹窗但看不见確認，不盲点")
@@ -391,24 +384,6 @@ def wait_inspect_menu(
             return True
         sleeper(0.15)
     return inspect_is_menu()
-
-
-def page_zh(node: str) -> str:
-    key = str(node or "").strip()
-    if key in _PAGE_ZH:
-        return _PAGE_ZH[key]
-    if key.startswith("item_info:"):
-        return "物品"
-    if key.startswith("obtain_method:"):
-        return "获得方法"
-    if key.startswith("facility"):
-        return "设施"
-    return key or "?"
-
-
-def format_where_click(where: UiWhere | None, step: str = "") -> str:
-    """计划步骤上的点选。不用认页结果。"""
-    return format_act("", where, step)
 
 
 def format_act(title: str, where: UiWhere | None = None, step: str = "") -> str:
@@ -508,7 +483,7 @@ def gate_ui(where: UiWhere, *, allow_dialog: bool = False) -> ExecuteResult | No
 def pump_aborted() -> bool:
     """停止操作已置位：当前点击链立刻停。"""
     from mm_assist.life_plan.game_stop import game_stop_interrupted
-    if game_stop_interrupted():
+    if game_stop_interrupted(allow_native_wait=True):
         return True
     try:
         from mm_assist.tool_repair import op_cancelled
@@ -519,6 +494,14 @@ def pump_aborted() -> bool:
         pass
     from mm_assist.life_plan.gather_repair import gathering_interrupted
     return gathering_interrupted()
+
+
+def pump_wait_aborted() -> bool:
+    from mm_assist.life_plan.game_stop import game_stop_interrupted
+
+    if game_stop_interrupted(allow_frame_wait=True):
+        return True
+    return pump_aborted()
 
 
 def _cancel_res() -> ExecuteResult:
@@ -535,6 +518,7 @@ def click_spot(
     root: Any = None,
     stage: str = "",
     on_dispatch: Callable[[], None] | None = None,
+    wait_cancelled: Callable[[], bool] | None = None,
 ) -> ExecuteResult | None:
     from mm_assist.life_plan.game_stop import network_wait_seconds, network_input_unchanged
     if pump_aborted():
@@ -570,10 +554,11 @@ def click_spot(
     if wait_refresh:
         from mm_assist.life_execute.ui_logic import wait_ui_params_refresh
 
+        cancelled = wait_cancelled or pump_aborted
         if on_progress:
             on_progress("等界面刷新")
-        if not wait_ui_params_refresh(root=root, cancelled=pump_aborted):
-            if pump_aborted():
+        if not wait_ui_params_refresh(root=root, cancelled=cancelled):
+            if cancelled():
                 return _cancel_res()
             return ExecuteResult(
                 ok=False,
@@ -581,16 +566,6 @@ def click_spot(
                 message="点后界面参数未刷新，不继续",
             )
     return None
-
-
-def click_hit(
-    click: Callable[[int, int], bool],
-    hit: Any,
-    label: str,
-    *,
-    on_progress: Callable[[str], None] | None = None,
-) -> ExecuteResult | None:
-    return click_spot(click, recognized_click_xy(hit), label, on_progress=on_progress)
 
 
 def nav_target(item: PlanItem) -> tuple[str, str, str]:
@@ -604,23 +579,6 @@ def nav_target(item: PlanItem) -> tuple[str, str, str]:
     if kind in {"feed", "claim"}:
         return "facility", "", str(item.facility or "").strip()
     return "", "", ""
-
-
-_OVERLAY = frozenset(
-    {
-        "system_menu",
-        "profile",
-        "life_grid",
-        "gather_skill",
-        "gather_detail",
-        "craft_hub",
-        "facility",
-        "facility_recipe",
-        "currency_wallet",
-        "map_dunbarton",
-        "map_dunbarton_nerys",
-    }
-)
 
 
 def have_layer(where: UiWhere) -> str:
@@ -666,22 +624,14 @@ def layer_aligned(where: UiWhere, target: str) -> bool:
 
 
 def _from_node(where: UiWhere) -> str:
-    have = have_layer(where)
-    node = str(getattr(where, "node", "") or "")
-    if have == "inv":
-        return "inventory"
-    if have == "dlg":
-        return "dialog"
-    if have == "hud":
-        return "main_hud"
-    g = graph_node(node)
-    if node in _OVERLAY or g in _OVERLAY:
-        return g if g in _OVERLAY else node
-    if str(node).startswith("stack:CashShop"):
-        return "stack:CashShopUIState"
-    if _dungeon_overlay_names(getattr(where, "stack_names", ())) or str(node).startswith("stack:"):
+    if _dungeon_overlay_names(where.stack_names):
         return "overlay"
-    return "unknown"
+    node = graph_node(where.node)
+    if where.known:
+        return node
+    return {"inv": "inventory", "dlg": "dialog", "hud": "main_hud"}.get(
+        have_layer(where), "overlay" if node.startswith("stack:") else "unknown"
+    )
 
 
 def prepare_to(
@@ -701,6 +651,7 @@ def prepare_to(
     resolve: Callable[..., Any] | None = None,
     already_ok: Callable[[Any], bool] | None = None,
     leave_wrong_page: Callable[[Any], bool] | None = None,
+    native_only: bool = False,
 ) -> ExecuteResult:
     """正式导航统一沿当前页面走允许边；注入观测器保留兼容测试路径。"""
     import time
@@ -718,10 +669,9 @@ def prepare_to(
 
     sleeper = sleep_fn or time.sleep
     from mm_assist.life_execute.ui_logic import resolve_navigation
-
     def _resolver(frame: Any = None) -> UiWhere:
-        where = resolve_navigation(frame)
-        return promote_true_hud(where)
+        where = resolve_navigation(frame, **({'native_only': True} if native_only else {}))
+        return where if native_only else promote_true_hud(where)
 
     resolver = resolve if resolve is not None else _resolver
 
@@ -729,7 +679,9 @@ def prepare_to(
         where = resolver(frame)
         stamp = float(where.stack_sampled_ts or 0)
         return (where.node == 'main_hud' and where.stack_ready
-                and 0 <= time.time() - stamp <= 3)
+                and 0 <= time.time() - stamp <= 3
+                and (not native_only or where.source == 'direct+mem'
+                     and (where.mmml_view or {}).get('profile') == 'hud'))
 
     def _prog(msg: str) -> None:
         if on_progress:
@@ -748,40 +700,63 @@ def prepare_to(
         except (TypeError, ValueError):
             return None
 
+    def _dismiss_npc():
+        if pump_aborted():
+            return _cancel_res()
+        try:
+            from mm_assist.life_execute.repair_dialog import (
+                dismiss_world_npc_menu,
+                npc_end_dialog_visible,
+                npc_goodbye_visible,
+                wait_hud_after_npc_dismiss,
+            )
+
+            fr0 = grab()
+            end_visible = npc_end_dialog_visible(fr0)
+            if allow_dialog and end_visible:
+                return ExecuteResult(True, 'at_node', 'dialog')
+            if not allow_dialog and end_visible:
+                if not dismiss_world_npc_menu(click, fr0, grab=grab, sleep_fn=sleeper,
+                                               continuous=True, cancelled=pump_aborted,
+                                               verify_hud=npc_returned_hud):
+                    return (_cancel_res() if pump_aborted() else
+                            ExecuteResult(False, 'npc_end_dialog_unverified', '結束對話后未确认主界面，不点其它入口'))
+                _prog("关闭NPC对话")
+            elif npc_goodbye_visible(fr0):
+
+
+                if not wait_hud_after_npc_dismiss(click, grab, sleep_fn=sleeper,
+                                                 continuous=True, cancelled=pump_aborted,
+                                                 verify_hud=npc_returned_hud):
+                    return (_cancel_res() if pump_aborted() else
+                            ExecuteResult(False, 'npc_goodbye_unverified', '告别画面未关闭，不点其它入口'))
+                _prog("关闭NPC告别")
+        except Exception as exc:
+            return (_cancel_res() if pump_aborted() else
+                    ExecuteResult(False, 'npc_dismiss_error', str(exc)))
+
+    if native_only:
+        if pump_aborted():
+            return _cancel_res()
+        dismissed = _dismiss_npc() if resolve is None else None
+        if dismissed is not None:
+            return dismissed
+        where = resolver(grab())
+        if where.node == 'main_hud' and target != 'main_hud':
+            view = read_state_ui(root=root) if read_stp is None else None
+            stop = read_stp() if read_stp is not None else getattr(view, 'stp', None)
+            if stop != 0:
+                return ExecuteResult(False, 'stp_busy' if stop == 1 else 'stp_unknown', '等待原生主界面明确待机')
+        return ensure_node(target, grab=grab, click=click, root=root, skill_id=skill_id,
+            facility=facility, item_name=item_name, on_progress=on_progress,
+            sleep_fn=sleep_fn, already_ok=already_ok, leave_wrong_page=leave_wrong_page,
+            resolve=resolver, native_only=True)
+
     def _align() -> ExecuteResult:
         if resolve is None:
-            if pump_aborted():
-                return _cancel_res()
-            try:
-                from mm_assist.life_execute.repair_dialog import (
-                    dismiss_world_npc_menu,
-                    npc_end_dialog_visible,
-                    npc_goodbye_visible,
-                    wait_hud_after_npc_dismiss,
-                )
-
-                fr0 = grab()
-                if allow_dialog and npc_end_dialog_visible(fr0):
-                    return ExecuteResult(True, 'at_node', 'dialog')
-                if not allow_dialog and npc_end_dialog_visible(fr0):
-                    if not dismiss_world_npc_menu(click, fr0, grab=grab, sleep_fn=sleeper,
-                                                   continuous=True, cancelled=pump_aborted,
-                                                   verify_hud=npc_returned_hud):
-                        return (_cancel_res() if pump_aborted() else
-                                ExecuteResult(False, 'npc_end_dialog_unverified', '結束對話后未确认主界面，不点其它入口'))
-                    _prog("关闭NPC对话")
-                elif npc_goodbye_visible(fr0):
-                    # Repair may continue in an entry dialog, but a goodbye
-                    # must be dismissed before it can start map navigation.
-                    if not wait_hud_after_npc_dismiss(click, grab, sleep_fn=sleeper,
-                                                     continuous=True, cancelled=pump_aborted,
-                                                     verify_hud=npc_returned_hud):
-                        return (_cancel_res() if pump_aborted() else
-                                ExecuteResult(False, 'npc_goodbye_unverified', '告别画面未关闭，不点其它入口'))
-                    _prog("关闭NPC告别")
-            except Exception as exc:
-                return (_cancel_res() if pump_aborted() else
-                        ExecuteResult(False, 'npc_dismiss_error', str(exc)))
+            dismissed = _dismiss_npc()
+            if dismissed is not None:
+                return dismissed
             deadline = operation_monotonic() + VERIFY_TOTAL_S
             where = resolver(grab())
             while (
@@ -805,7 +780,7 @@ def prepare_to(
                 where = resolver(grab())
             if where.node == "unknown":
                 return ExecuteResult(False, "unknown_ui", "当前页面未确认，不点")
-            if where.node == "dialog":
+            if where.node == "dialog" or (allow_dialog and where.node == "dialog_skip"):
                 return (ExecuteResult(True, "at_node", "dialog") if allow_dialog else
                         ExecuteResult(False, "dialog_block", "对话未关，不点"))
             if have_layer(where) == "hud" and want_layer(target) == "overlay" and _stp() == 1:
@@ -857,7 +832,7 @@ def prepare_to(
             err = gate_ui(where, allow_dialog=allow_dialog)
             if err is not None:
                 return err
-            if allow_dialog and str(getattr(where, "node", "") or "") == "dialog":
+            if allow_dialog and str(getattr(where, "node", "") or "") in {"dialog", "dialog_skip"}:
                 return ExecuteResult(ok=True, status="at_node", message="dialog")
             have = have_layer(where)
             stp_now = _stp() if have == "hud" else 0
@@ -875,9 +850,8 @@ def prepare_to(
                     return ExecuteResult(ok=False, status="stp_busy", message="停钮一直亮，不点")
                 continue
             if have == "hud" and want == "inv":
-                # HUD is the bag's navigation origin, not another layer to
-                # close. Let ensure_node follow and verify the registered
-                # entry path; asking for a HUD->HUD exit has no graph edge.
+
+
                 if not where.stack_ready:
                     return ExecuteResult(False, "unknown_ui", "当前栈未就绪，不进入背包")
                 return ExecuteResult(ok=True, status="layer_ok", message=have)
@@ -918,9 +892,11 @@ def prepare_to(
             if skip_click(src, label, menu=getattr(where, "menu", None)):
                 continue
             if is_open_menu_action(label) and clicked_menu:
-                # 菜单已点开，四参滞后时再点会打到角色/製作/背包。
+
                 continue
-            xy = locate_edge(edge, frame, root=root, skill_id=skill_id, facility=facility)
+            native=getattr(where,'mmml_view',None)
+            xy = locate_edge(edge, frame, root=root, skill_id=skill_id, facility=facility,
+                             **({'memory_view':native} if native is not None else {}))
             stage = edge_stage(edge, label=label)
             open_menu = is_open_menu_action(label)
             err = click_spot(

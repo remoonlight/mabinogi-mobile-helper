@@ -130,7 +130,7 @@ def test_exhaustion_refresh_uses_real_snapshot_readers_in_one_handle(monkeypatch
     monkeypatch.setattr(snapshot, 'read_consumable_counts', reader('items', {'羊毛': 40}))
     tools = (ToolDurability('鐮刀', .5),)
     monkeypatch.setattr(snapshot, 'read_equipped_tools', reader('tools', tools))
-    queues = {'metal': (), 'wood': (), 'medicine': (),
+    queues = {'metal': (), 'wood': (), 'medicine': (), 'food': (),
               'cloth': (QueueSlot('布料', False, remain_s=40),)}
     monkeypatch.setattr(snapshot, 'read_facility_queues', reader('facilities', queues))
     caps = {'metal': 5, 'wood': 5, 'cloth': 6, 'medicine': 4}
@@ -171,7 +171,7 @@ def setup(monkeypatch):
 
 
 def request_batch_refresh():
-    # 2026-10-10: asynchronous full reads are only legal at a batch boundary.
+
     controller._STATE.queue = []
     controller._STATE.current = None
     controller._STATE.batch_refresh_pending = True
@@ -190,15 +190,14 @@ def test_lock_delayed_periodic_read_is_consumed_once(monkeypatch, failure):
         with snapshot.heavy_read_lock:
             first = controller.tick_facility_progress(now=1600)
             assert not first.snapshot.ok
-            # Waiting is shown separately from a completed failure.
             assert '内存读取失败' not in bar_ui.format_life_needs_block(first)
-            assert '扫描中' in bar_ui.format_life_process_block(first)
+            assert '读取中' in bar_ui.format_life_process_block(first)
             monkeypatch.setattr('mm_assist.life_plan.execute.try_execute', lambda *a, **k: pytest.fail('pending scan cannot dispatch'))
             bar_ui.pump_life_once(None, None)
             controller.tick_facility_progress(now=1600.1)
             assert not calls
         with snapshot._SCAN_LOCK:
-            pass  # Wait for the real worker to exit before assertions/teardown.
+            pass
         done = controller.tick_facility_progress(now=1601)
         assert done.snapshot.ok is (not failure)
         assert done.snapshot.error == new.error
@@ -216,7 +215,7 @@ def test_lock_delayed_periodic_read_is_consumed_once(monkeypatch, failure):
         else:
             assert controller.get_controller().queue == []
     finally:
-        # This also handles a red assertion before the worker releases its lock.
+
         with snapshot._SCAN_LOCK:
             pass
         controller.reset_controller_for_tests()
@@ -247,7 +246,7 @@ def test_issued_gather_completion_ignores_periodic_read_failure(monkeypatch):
     controller.wait_action_completion('p1', 1000, ExecuteResult(True, 'done', action_issued=True), actions_complete=True)
     controller._STATE.snapshot = LifeSnapshot(ok=False, error='mem_budget')
     from mm_assist.life_plan import action_finish
-    # Use the real 4-second completion logic, with only external samples replaced.
+
     now = [10.0]
     monkeypatch.setattr(action_finish, 'read_completion_stp', lambda: action_finish.StpSample(0, now[0], 1, True))
     monkeypatch.setattr(bar_ui.time, 'monotonic', lambda: now[0])
@@ -324,10 +323,10 @@ def test_forced_refresh_waits_for_other_reader_without_losing_request(monkeypatc
             assert not calls
         with snapshot._SCAN_LOCK:
             pass
-        # Complete before the normal 600-second deadline, without another force.
+
         done = controller.tick_facility_progress(now=1002)
         assert done.snapshot.ok and done.snapshot.items == new.items
-        assert calls == [1, 1]  # One other caller's read and one periodic read.
+        assert calls == [1, 1]
         controller.tick_facility_progress(now=1003)
         assert len(calls) == 2
     finally:

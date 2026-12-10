@@ -10,12 +10,11 @@
   knowledge/ui/config/il2cpp_ui_priority.json（TypeInfo）
   knowledge/ui/config/il2cpp_button_hits.json（ButtonControl 偏移）
 
-探针：`python -m mm_assist.tools.il2cpp_hud_action_probe`
 """
 
 from __future__ import annotations
 
-import json
+import struct
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,29 +22,29 @@ from typing import Any
 
 from mm_assist.memory.readers.button_hits import (
     HitRect,
+    _rect_dict,
     _rect_from_graphic,
     _resolve_graphic_from_button,
     default_config_path as button_hits_config_path,
     load_config as load_button_hits_config,
 )
 from mm_assist.memory.readers.ui_tree import default_priority_path, load_priority
-from mm_assist.memory.il2cpp import module_base, parse_int, resolve_klass, scan_klass_objects
-from mm_assist.memory.process import close_handle, find_game_pid, open_process, read_ptr, read_u8, read_u32
+from mm_assist.memory.il2cpp import parse_int, resolve_klass, scan_klass_objects
+from mm_assist.memory.process import ProcessReader, read_ptr, read_u8, read_u32
 
-# dump.cs 偏移（HudAction 族）
+
 OFF_HA_UI_IS_VISIBLE = 0x42
 OFF_HA_UI_IS_TWEENING = 0x43
 OFF_HA_UI_NEED_UPDATE = 0x44
-OFF_HA_UI_COOLDOWN = 0x70  # float; 2026-11-04 field schema
+OFF_HA_UI_COOLDOWN = 0x70
 
 OFF_BASIC_BASE_CONTROL = 0x18
-OFF_BASIC_ICON_CONTROL = 0x20
-OFF_BASIC_CONTROL_KEY_ID = 0x40  # ControlKeysSheetId.Id; follows RootObject@0x38
+OFF_BASIC_CONTROL_KEY_ID = 0x40
 
 OFF_BASE_IS_VISIBLE = 0x28
 OFF_BASE_BUTTON = 0x38
 
-# 与 Basic 同布局的其它行动钮（2026-11-04：base@0x18 · key@0x40）
+
 BUTTON_CONTROL_KINDS = (
     "BasicHudActionButtonControl",
     "CombatHudActionButtonControl",
@@ -61,7 +60,7 @@ def _boolish(v: int | None) -> bool | None:
 
 
 def _ptr_ok(p: int | None) -> bool:
-    # 本机 64-bit 托管对象多在 >4GB；过滤 0x20120000 一类假指针
+
     return bool(p and p >= 0x1_0000_0000)
 
 
@@ -92,17 +91,7 @@ class HudActionButtonSnap:
             "plausible": self.plausible,
             "notes": self.notes,
         }
-        if self.rect:
-            d["rect"] = {
-                "x": round(self.rect.x, 2),
-                "y": round(self.rect.y, 2),
-                "w": round(self.rect.w, 2),
-                "h": round(self.rect.h, 2),
-                "space": self.rect.space,
-                "xywh": [round(v, 2) for v in self.rect.as_list()],
-            }
-        else:
-            d["rect"] = None
+        d["rect"] = _rect_dict(self.rect)
         return d
 
 
@@ -132,7 +121,7 @@ class HudActionFrame:
         }
 
 
-class Il2CppHudActionReader:
+class Il2CppHudActionReader(ProcessReader):
     def __init__(
         self,
         *,
@@ -147,42 +136,13 @@ class Il2CppHudActionReader:
         )
         self._max_ui = max_ui
         self._max_buttons = max_buttons
-        self._pid: int | None = None
-        self._h = None
-        self._ga: int | None = None
-        self.last_error: str | None = None
-
-    def close(self) -> None:
-        if self._h:
-            close_handle(self._h)
-            self._h = None
-
-    def _ensure(self) -> bool:
-        if self._h and self._ga:
-            return True
-        pid = find_game_pid()
-        if not pid:
-            self.last_error = "process_not_found"
-            return False
-        h = open_process(pid)
-        if not h:
-            self.last_error = "open_process_failed"
-            return False
-        ga = module_base(pid, "GameAssembly.dll")
-        if not ga:
-            close_handle(h)
-            self.last_error = "gameassembly_not_found"
-            return False
-        self._pid = pid
-        self._h = h
-        self._ga = ga
-        return True
+        super().__init__()
 
     def _klass(self, name: str):
         assert self._h and self._ga
         rva = self._priority.get(name)
         if not rva:
-            # 允许从 button 配置以外的硬编码回退（priority 已含）
+
             return None, f"{name}:no_rva"
         klass = resolve_klass(self._h, self._ga, int(rva))
         if not klass:
@@ -207,6 +167,9 @@ class Il2CppHudActionReader:
         t0 = time.perf_counter()
         if not self._ensure():
             return None
+        if stop_on_strong and not need_rect:
+            return self._capture_current(client_w, client_h,
+                (max_wall_s if max_wall_s is not None else .6)-(time.perf_counter()-t0))
         assert self._pid and self._h and self._ga
         frame = HudActionFrame(
             pid=self._pid,
@@ -236,7 +199,6 @@ class Il2CppHudActionReader:
 
         strong = False
 
-        # --- HudActionUIComponent ---
         klass, err = self._klass("HudActionUIComponent")
         if err:
             frame.errors.append(err)
@@ -255,7 +217,7 @@ class Il2CppHudActionReader:
                 tw = _boolish(read_u8(self._h, addr + OFF_HA_UI_IS_TWEENING))
                 need = _boolish(read_u8(self._h, addr + OFF_HA_UI_NEED_UPDATE))
                 if vis is None and tw is None and need is None:
-                    continue  # 幽灵
+                    continue
                 cool = None
                 try:
                     from mm_assist.memory.process import read_floats
@@ -274,9 +236,8 @@ class Il2CppHudActionReader:
                         "cooldownRemaining": cool,
                     }
                 )
-                # 层可见不作 early-stop 条件（易假阳）；仅记组件
 
-        # --- Basic / Combat HudActionButtonControl → Button → rect ---
+
         for kind in BUTTON_CONTROL_KINDS:
             if _over_wall():
                 frame.errors.append("wall_timeout_buttons")
@@ -301,7 +262,7 @@ class Il2CppHudActionReader:
                     break
                 snap = HudActionButtonSnap(address=addr, kind=kind)
                 key = read_u32(self._h, addr + OFF_BASIC_CONTROL_KEY_ID)
-                # ControlKeysSheetId.Id 通常为小正整数；过大当幽灵
+
                 if key is not None and 0 <= int(key) < 1_000_000:
                     snap.control_key_id = int(key)
                 else:
@@ -345,7 +306,7 @@ class Il2CppHudActionReader:
                     or snap.enabled is not None
                 )
                 frame.buttons.append(snap)
-                # 强候选：可见且（可点或有尺寸）——与 summarize 幽灵过滤对齐
+
                 if snap.base_visible is True and (
                     snap.interactable is True or snap.rect is not None
                 ):
@@ -353,12 +314,137 @@ class Il2CppHudActionReader:
                     if stop_on_strong:
                         break
 
-        # 优先保留 plausible
+
         good = [b for b in frame.buttons if b.plausible]
         if good:
             frame.buttons = good
 
         frame.age_ms = (time.perf_counter() - t0) * 1000
+        return frame
+
+    def read_stop_state(self, *, client_w=1920, client_h=1440, max_wall_s=.6, diagnostics=None):
+        from mm_assist.memory.il2cpp import ui_memory_read_slot
+        from mm_assist.memory.process import MemorySnapshot,find_game_pid,read_identity
+        from mm_assist.memory.readers.living_skill_ui import _Objects
+        from mm_assist.memory.readers.scene import load_config
+        from mm_assist.memory.readers.system_containers import current_entity_components
+
+        def reject(reason):
+            if diagnostics is not None:diagnostics['error']=reason
+            return None
+        deadline=time.perf_counter()+max_wall_s
+        with ui_memory_read_slot(timeout_s=min(.25,max(0,max_wall_s))) as acquired:
+            if not acquired:return reject('reader_busy')
+            if time.perf_counter()>=deadline:return reject('budget')
+            if not self._ensure():return reject(self.last_error or 'attach')
+            try:
+                identity=read_identity(self._h,self._pid)
+                if not identity.get('verified') or identity.get('build_id') not in self._btn_cfg['world_geometry_builds']:return reject('unsupported_identity')
+                snapshot=MemorySnapshot(self._h,deadline=deadline);o=_Objects(snapshot)
+                key=(self._pid,self._ga,identity['birth']);cached=getattr(self,'_stop_metadata',None)
+                components,metadata=current_entity_components(snapshot,self._ga,load_config()['typeinfo_rva']['FrameworkSingleton'],
+                    {'HudActionComponent','HudActionUIComponent','MainButtonStateComponent'},
+                    metadata=cached[1] if cached and cached[0]==key else None)
+                action,=components['HudActionComponent'];hud,=components['HudActionUIComponent'];core,=components['MainButtonStateComponent']
+                state=o.integer(o.field(core,'<MainButtonState>k__BackingField'))
+                last=o.integer(o.field(action,'lastMainButtonState'))
+                if diagnostics is not None:diagnostics.update(state=state,last_state=last)
+                if not 0<=state<=8 or state!=last:return reject('state_mismatch')
+                scope=o.link(hud,'uiResourceScope','UIResourceScope')
+                if o.flag(o.field(scope,'isDestroyed')) or o.flag(o.field(hud,'isTweening')) or o.flag(o.field(hud,'isNeedUpdate')):return reject('ui_unready')
+                ui=o.link(hud,'ui','HudActionUI');controller=o.link(hud,'uiController','HudActionUIController')
+                if o.link(controller,'resourceScope')!=scope:return reject('scope_binding')
+                models=o.link(controller,'mainSlotButtons','List`1');data=o.link(controller,'uiDataCache','HudActionUIData')
+                if o.link(data,'MainSlotButtons')!=models or not 0<=o.integer(o.field(models,'_size'))<=16:return reject('model_binding')
+                if state==1:
+                    remaining=deadline-time.perf_counter()
+                    if remaining<=0:return reject('budget')
+                    frame=self._read_current_geometry(snapshot,o,hud,state,client_w,client_h,deadline-max_wall_s)
+                    if frame is None or frame.pid!=self._pid or not any(c.get('address')==hex(hud) for c in frame.ui_components):return reject('positive_geometry')
+                if not snapshot.validate() or read_identity(self._h,self._pid)!=identity or find_game_pid()!=self._pid:return reject('snapshot_or_identity')
+                self._stop_metadata=(key,metadata)
+                return {'stop_visible':state==1,'state':state,'ui':ui,'game_pid':self._pid,'process_identity':identity}
+            except (OSError,ValueError,KeyError,TypeError,struct.error) as exc:return reject(str(exc))
+
+    def _capture_current(self, width, height, budget):
+        from mm_assist.memory.process import MemorySnapshot, find_game_pid, read_identity
+        from mm_assist.memory.readers.living_skill_ui import _Objects
+        from mm_assist.memory.readers.scene import load_config
+        from mm_assist.memory.readers.system_containers import current_components
+        began = time.perf_counter()
+        try:
+            identity = read_identity(self._h, self._pid)
+            if identity.get('build_id') not in self._btn_cfg['world_geometry_builds']:
+                return None
+            snapshot = MemorySnapshot(self._h, deadline=began+budget)
+            key = (self._pid, self._ga, identity['birth'])
+            cached = self._current_fields if getattr(self, '_current_field_identity', None) == key else None
+            _, components, metadata = current_components(snapshot, self._ga,
+                parse_int(load_config()['typeinfo_rva']['FrameworkSingleton']),
+                {'HudActionComponent', 'HudActionUIComponent'}, metadata=cached)
+            o = _Objects(snapshot)
+            state = o.integer(o.field(components['HudActionComponent'], 'lastMainButtonState'))
+            if state != 1:
+                return None
+            frame = self._read_current_geometry(snapshot, o, components['HudActionUIComponent'], state, width, height, began)
+            if not snapshot.validate() or read_identity(self._h, self._pid) != identity or find_game_pid() != self._pid:
+                return None
+            self._current_fields = metadata
+            self._current_field_identity = key
+            return frame
+        except (OSError, ValueError, KeyError, TypeError, struct.error):
+            return None
+
+    def _read_current_geometry(self, snapshot, o, hud, state, width, height, began):
+        from mm_assist.memory.readers.button_hits import overlay_rect
+        scope = o.link(hud, 'uiResourceScope', 'UIResourceScope')
+        if o.flag(o.field(scope, 'isDestroyed')):raise ValueError('destroyed HUD')
+        if o.flag(o.field(hud, 'isTweening')) or o.flag(o.field(hud, 'isNeedUpdate')):
+            raise ValueError('HUD updating')
+        ui = o.link(hud, 'ui', 'HudActionUI')
+        controller = o.link(hud, 'uiController', 'HudActionUIController')
+        if o.link(controller, 'resourceScope') != scope:raise ValueError('HUD scope binding')
+        models = o.link(controller, 'mainSlotButtons', 'List`1')
+        array = o.link(models, '_items')
+        if o.integer(o.field(models, '_size')) != 1 or o.integer(array+0x18) < 1:
+            raise ValueError('main model count')
+        data = o.typed(o.ptr(array+0x20), 'BasicHudActionButtonData')
+        group = o.link(ui, 'buttonSlotGroupControl', 'HudActionButtonSlotGroupControl')
+        slot = o.link(group, 'mainSlotControl', 'HudActionButtonSlotControl')
+        current = o.link(slot, 'showButtonControl', 'BasicHudActionButtonControl')
+        if (o.integer(o.field(current, '<HudActionSheetId>k__BackingField'))
+                != o.integer(o.field(data, '<HudActionSheetId>k__BackingField'))):
+            raise ValueError('main model binding')
+        base = o.link(current, 'baseControl', 'BaseHudActionButtonControl')
+        if o.link(base, 'owner') != current or o.link(base, '<CurrentSlot>k__BackingField') != slot:
+            raise ValueError('main slot binding')
+        button = o.link(base, '<Button>k__BackingField', 'ButtonControl')
+        raw = o.typed(o.ptr(o.link(button, 'uiSlot', 'UISlot`1')+0x28), 'ButtonSlot')
+        graphic = o.link(raw, 'RaycastTarget', 'NonDrawingGraphic')
+        if o.ptr(o.link(button, '<RaycastTarget>k__BackingField')+0x28) != graphic:
+            raise ValueError('main ray binding')
+        off = self._btn_cfg['offsets']
+        if (not o.flag(o.ptr(graphic+0x10)+off['NativeBehaviour.active'])
+                or not o.flag(graphic+off['Graphic.m_RaycastTarget'])):
+            raise ValueError('inactive main graphic')
+        transform = o.typed(o.ptr(graphic+off['Graphic.m_RectTransform'])
+            or o.ptr(graphic+off['UIBehaviour.rectTransformCached']), 'RectTransform')
+        canvas = o.typed(o.ptr(graphic+off['Graphic.m_Canvas']), 'Canvas')
+        rect = overlay_rect(snapshot, transform, canvas, width, height)
+        visible = o.flag(o.field(base, '<IsVisible>k__BackingField'))
+        enabled = o.flag(o.field(button, 'enabled'))
+        interactable = o.flag(o.field(button, 'interactable'))
+        if rect is None or not visible or not enabled or not interactable:return None
+        execute = o.field(button, 'canExecuteNullable')
+        if o.flag(execute) and not o.flag(execute+1):return None
+        layer = o.flag(o.field(hud, 'isVisible'))
+        control_key = o.integer(o.field(current, '<ControlKeyId>k__BackingField'))
+        frame = HudActionFrame(self._pid, self._ga, width, height, (time.perf_counter()-began)*1000)
+        frame.ui_components.append({'address': hex(hud), 'IsVisible': layer,
+                                    'MainButtonState': state, 'source': 'current_component'})
+        frame.buttons.append(HudActionButtonSnap(current, control_key_id=control_key,
+            base_visible=visible, button_addr=button, enabled=enabled, interactable=interactable,
+            rect=HitRect(*rect, space='client'), rect_source='current_component'))
         return frame
 
 

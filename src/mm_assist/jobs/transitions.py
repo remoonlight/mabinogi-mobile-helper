@@ -22,7 +22,11 @@ NODE_IDS = frozenset(
     {
         "main_hud",
         "stack:CashShopUIState",
+        "cash_shop",
+        "currency_wallet",
+        "ingredient_guide",
         "system_menu",
+        "overlay",
         "inventory",
         "map_dunbarton",
         "map_dunbarton_nerys",
@@ -338,7 +342,7 @@ def _provenance_ok(job: dict[str, Any], *, role: str, capture_id: str) -> list[s
 
 
 _PROFILE_SHELL_NODES = frozenset({"profile", "life_grid", "gather_detail"})
-# 人物壳内 Tab 切换时内存 profile_open 常滞后，画面已到位仍报 miss
+
 _SHELL_PROBE_EXEMPT = frozenset({"profile_open"})
 
 
@@ -362,11 +366,6 @@ def _profile_shell_edge(edge: dict[str, Any]) -> bool:
         str(edge.get("from") or "") in _PROFILE_SHELL_NODES
         and str(edge.get("to") or "") in _PROFILE_SHELL_NODES
     )
-
-
-def profile_shell_edge(edge: dict[str, Any]) -> bool:
-    """供 harness 判断 arrival 是否须画面确认。"""
-    return _profile_shell_edge(edge)
 
 
 def _signal_delta(src: dict[str, Any], dst: dict[str, Any]) -> int:
@@ -486,5 +485,3 @@ def format_validate_transition_report(result: dict[str, Any]) -> str:
     if tags:
         lines.append("fail_tags: " + ", ".join(str(t) for t in tags))
     return "\n".join(lines) + "\n"
-
-

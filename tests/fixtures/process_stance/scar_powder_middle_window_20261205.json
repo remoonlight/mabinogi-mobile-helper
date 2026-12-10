@@ -1,0 +1,16 @@
+{
+  "source_frame": "tests/fixtures/process_stance/scar_powder_middle_window_20261205.png",
+  "source_sha256": "8caaeedc2e1194880e1a22e1f0bb082d5c0c4896da7ed7a33077f26a1966e881",
+  "source_dimensions": [
+    1924,
+    1500
+  ],
+  "client_box_in_source": [
+    2,
+    58,
+    1920,
+    1440
+  ],
+  "transform": "exact client crop; no resize",
+  "coordinate_source": "same 1924x1500 window border and title bar as supplied before-scroll image; 1920x1440 game_frame"
+}

@@ -1,37 +1,19 @@
-# -*- coding: utf-8 -*-
 from __future__ import annotations
 
 from mm_assist.benchmarks.memory import (
-    CURRENT_PRODUCTION,
     ReadMeter,
     build_scorecard,
     decide_default,
     rank_static,
     run_sparse_poll,
     run_static_ladder,
-    sha256_hex,
 )
-
-
-def test_heap_scan_does_not_shadow_chunk_size():
-    import inspect
-
-    from mm_assist.memory import il2cpp
-
-    src = inspect.getsource(il2cpp._scan_multi)
-    assert "n = min(chunk," not in src
-    assert "payload = read_chunk" in src
-    assert "on_first_hit" in src
 
 
 def test_usb_safe_sizes_skip_megabyte():
     from mm_assist.benchmarks.memory import USB_SAFE_SIZES
 
     assert max(USB_SAFE_SIZES) <= 65536
-
-
-def test_production_is_rpm_into():
-    assert CURRENT_PRODUCTION == "rpm_into"
 
 
 def test_scorecard_keeps_rpm_into():
@@ -80,7 +62,6 @@ def test_static_ladder_mock(monkeypatch):
     assert rows
     assert all(r["hash_match"] for r in rows)
     assert all(r["method"] == "rpm_into" for r in rows)
-    assert sha256_hex(payload[:8]) == sha256_hex(payload[:8])
 
 
 def test_sparse_poll_records_ok(monkeypatch):

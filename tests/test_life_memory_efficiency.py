@@ -1,4 +1,3 @@
-"""Facility updates must retain the skill evidence acquired in the same read."""
 
 from mm_assist.life_plan import controller, facility_sim
 from mm_assist.life_plan.types import LifeSnapshot, QueueSlot, SkillGrowth

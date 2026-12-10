@@ -1,4 +1,3 @@
-"""Resident pointer dispatch with simulated windows; never sends desktop input."""
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -124,7 +123,6 @@ def test_click_window_move_during_settle_never_presses(dispatch):
 
 @pytest.mark.parametrize('change', ['focus', 'pointer', 'geometry'])
 def test_click_revalidates_after_slow_final_stack_check(dispatch, monkeypatch, change):
-    """Already-foreground work has no activation timer, but cannot reuse old input facts."""
     checks = []
     def guard(*a, **kw):
         checks.append(1)
@@ -211,7 +209,6 @@ def test_slow_trace_cannot_bypass_focus_deadline(dispatch, monkeypatch, operatio
             with pytest.raises(RuntimeError, match='focus_click_timeout'):
                 inputs.click_client(dispatch.win, 20, 20)
         else:
-            # Drag has one diagnostic read; make its initial focus budget smaller.
             monkeypatch.setattr(inputs, '_focus_for_dispatch', lambda _: .5)
             with pytest.raises(RuntimeError, match='focus_click_timeout'):
                 inputs.drag_client(dispatch.win, 20, 300, 20, 100)
@@ -309,7 +306,7 @@ def test_resident_pump_routes_all_plan_kinds_through_shared_input(dispatch, monk
     bar_ui.reset_pump_settle()
     bar_ui.reset_recovery_for_tests()
     item = PlanItem('p1', kind, 'offline plan', recipe='木材' if kind == 'feed' else '',
-                    facility='wood', skill='伐木', detail='樹木')
+                    facility='wood', skill='伐木', detail='樹木', gather_mode='skill' if kind == 'gather' else None)
     monkeypatch.setattr(controller, 'plan_life', lambda *a, **k: [item])
     monkeypatch.setattr(bar_ui, '_execution_page_ready', lambda _: True)
     monkeypatch.setattr('mm_assist.life_execute.ui_act.pump_aborted', lambda: False)
@@ -327,7 +324,6 @@ def test_resident_pump_routes_all_plan_kinds_through_shared_input(dispatch, monk
         assert inputs.foreground_input_enabled(11)
         assert inputs.click_client(dispatch.win, 20, 20)
         assert inputs.drag_client(dispatch.win, 20, 300, 20, 100, steps=2)
-        # Legacy map branches omit win; the resident pump must still bind Esc.
         inputs.press_escape()
         return ExecuteResult(False, 'cancel')
     monkeypatch.setattr(executor, execute)
@@ -342,7 +338,6 @@ def test_resident_pump_routes_all_plan_kinds_through_shared_input(dispatch, monk
         assert len(traces) == (2 if enabled else 0)
         assert row['pid'] == 42 and row['run_started_at'] == 1000. and row['plan_id'] == 'p1'
         assert not inputs.foreground_input_enabled(11)
-        # The formal scope must not leak into unrelated later input.
         assert inputs.drag_client(dispatch.win, 20, 300, 20, 100, steps=2)
         assert len([e for e in rec.read()[0]['events'] if e['event'] == 'pointer_trace']) == len(traces)
     finally:

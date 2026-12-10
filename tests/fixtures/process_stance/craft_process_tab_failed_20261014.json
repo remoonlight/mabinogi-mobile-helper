@@ -1,0 +1,10 @@
+{
+  "watch_pid": 59380,
+  "run": 1791963745.0237198,
+  "plan": "p1",
+  "original": "logs\\life_fail_shots\\鍔犲伐_20261014T074232Z.png",
+  "sha256": "c1c4ca5089927535d5cab60f3ec7ab174cb7af119ca58b34c8cee603ec13d8d4",
+  "native_pair": "logs/life_verify_20261001/craft_items_exit_20261014_native.json",
+  "action_issued": false,
+  "meaning": "Items child window, not exposed crafting shell tabs."
+}

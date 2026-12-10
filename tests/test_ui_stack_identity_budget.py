@@ -10,7 +10,7 @@ def reader(monkeypatch):
     value._h, value._pid, value._ga = 7, 123, 456
     value._state_stacks = [789]
     monkeypatch.setattr(ui_stack, 'process_handle_alive', lambda _: True)
-    monkeypatch.setattr(value, '_ensure_state_stacks', lambda: None)
+    monkeypatch.setattr(value, '_ensure_state_stacks', lambda: True)
     monkeypatch.setattr(value, '_names_from_state_lists', lambda: (['TutorialTooltipUIState'], None))
     monkeypatch.setattr(value, '_names_from_players', lambda: ([], 0))
     monkeypatch.setattr(value, '_active_map_listener', lambda _: None)
@@ -74,3 +74,38 @@ def test_binding_changed_during_initial_check_cannot_read_memory(reader, monkeyp
     monkeypatch.setattr(reader, '_names_from_state_lists', lambda: pytest.fail('changed binding must not read'))
     result = reader.read(force=True)
     assert not result.ready and not result.names and result.error == 'process_binding_changed'
+
+
+@pytest.mark.parametrize('profile', [None, 'auto', 'craft', 'item','network'])
+def test_current_widgets_check_identity_exactly_before_and_after(reader, monkeypatch, profile):
+    from mm_assist.memory.readers import facility_ui,item_card_ui,network_ui
+    from mm_assist.memory.readers.button_hits import load_config
+    calls = []
+    identity={'pid':123,'birth':1}
+    if profile in {'item','network'}:identity['build_id']=load_config()['world_geometry_builds'][0]
+    monkeypatch.setattr(ui_stack, 'find_game_pid', lambda: 123)
+    monkeypatch.setattr(ui_stack, 'read_identity', lambda h, pid:
+                        calls.append((h, pid)) or dict(identity))
+    for name in ('read_active_facility', 'read_active_craft_render'):
+        monkeypatch.setattr(facility_ui, name, lambda *a, **k: {'window': 9})
+    monkeypatch.setattr(item_card_ui,'read_item_card',lambda *a,**k:{'window':9})
+    monkeypatch.setattr(network_ui,'read_network_dialog',lambda *a,**k:{'window':9})
+    result = (reader.read_network_ui(1920,1440) if profile=='network' else
+              reader.read_item_card_ui(1920,1440) if profile=='item' else
+              reader.read_craft_render() if profile == 'craft' else
+              reader.read_mmml_ui(profile) if profile else reader.read_facility_ui())
+    assert result['window'] == 9 and result['process_identity'] == identity
+    assert calls == [(7, 123), (7, 123)]
+
+
+@pytest.mark.parametrize('changed', ['handle', 'pid', 'base'])
+def test_widget_binding_changed_during_initial_check_cannot_read_memory(reader, monkeypatch, changed):
+    from mm_assist.memory.readers import facility_ui
+    monkeypatch.setattr(ui_stack, 'find_game_pid', lambda: 123)
+    def identity(h, pid):
+        setattr(reader, {'handle': '_h', 'pid': '_pid', 'base': '_ga'}[changed], 999)
+        return {'pid': pid, 'birth': 1}
+    monkeypatch.setattr(ui_stack, 'read_identity', identity)
+    monkeypatch.setattr(facility_ui, 'read_active_facility',
+                        lambda *a, **k: pytest.fail('changed binding must not read'))
+    assert reader.read_mmml_ui('auto') is None

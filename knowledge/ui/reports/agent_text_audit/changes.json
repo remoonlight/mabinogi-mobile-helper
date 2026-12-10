@@ -1,0 +1,102 @@
+[
+  {
+    "path": "AGENTS.md",
+    "bytes_before": 8131,
+    "bytes_after": 1737
+  },
+  {
+    "path": ".cursor/README.md",
+    "bytes_before": 1287,
+    "bytes_after": 387
+  },
+  {
+    "path": ".cursor/rules/10-live-test.mdc",
+    "bytes_before": 1732,
+    "bytes_after": 0
+  },
+  {
+    "path": "docs/ARCHITECTURE.md",
+    "bytes_before": 6513,
+    "bytes_after": 591
+  },
+  {
+    "path": "docs/PRODUCT.md",
+    "bytes_before": 35189,
+    "bytes_after": 34287
+  },
+  {
+    "path": "docs/TESTING.md",
+    "bytes_before": 39667,
+    "bytes_after": 35085
+  },
+  {
+    "path": "docs/KNOWLEDGE.md",
+    "bytes_before": 2937,
+    "bytes_after": 2961
+  },
+  {
+    "path": "knowledge/ui/CODEMAP_statusbar.md",
+    "bytes_before": 45214,
+    "bytes_after": 27790
+  },
+  {
+    "path": "src/mm_assist/safety/lease.py",
+    "bytes_before": 13083,
+    "bytes_after": 11768
+  },
+  {
+    "path": "src/mm_assist/safety/protocol.py",
+    "bytes_before": 0,
+    "bytes_after": 955
+  },
+  {
+    "path": "scripts/check_agent_policy.py",
+    "bytes_before": 0,
+    "bytes_after": 4430
+  },
+  {
+    "path": "scripts/audit_ablation.py",
+    "bytes_before": 0,
+    "bytes_after": 4304
+  },
+  {
+    "path": "scripts/audit_agent_text.py",
+    "bytes_before": 0,
+    "bytes_after": 9754
+  },
+  {
+    "path": "scripts/code_symbols.py",
+    "bytes_before": 0,
+    "bytes_after": 2020
+  },
+  {
+    "path": "tests/test_protocol_contract.py",
+    "bytes_before": 0,
+    "bytes_after": 4033
+  },
+  {
+    "path": "tests/test_agent_policy.py",
+    "bytes_before": 0,
+    "bytes_after": 2269
+  },
+  {
+    "path": "tests/test_ablation_evidence.py",
+    "bytes_before": 0,
+    "bytes_after": 2434
+  },
+  {
+    "path": "tests/test_agent_text_inventory.py",
+    "bytes_before": 0,
+    "bytes_after": 1561
+  },
+  {
+    "path": "tests/test_code_symbols.py",
+    "bytes_before": 0,
+    "bytes_after": 1716
+  },
+  {
+    "path": ".github/workflows/check.yml",
+    "bytes_before": 0,
+    "bytes_after": 441
+  }
+]

@@ -1,0 +1,1342 @@
+{
+  "at": 1796528960.361471,
+  "identity": [
+    2067144271872,
+    2066205336704,
+    2066482576192,
+    1,
+    2068346117120
+  ],
+  "stable": true,
+  "nodes": {
+    "1": [
+      {
+        "name": "itemName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "uiData",
+        "type": 7,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "closeButtonEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16327,
+        "value": 0
+      },
+      {
+        "name": "subTitle",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      }
+    ],
+    "2": [
+      {
+        "name": "HowToGetButtonDataList",
+        "type": 7,
+        "high": 0,
+        "low": 0,
+        "value": 3
+      }
+    ],
+    "4": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 168
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 0
+      }
+    ],
+    "5": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": -1
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 1
+      }
+    ],
+    "6": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 981
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 2
+      }
+    ],
+    "7": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 1445
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 3
+      }
+    ],
+    "8": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 189
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 4
+      }
+    ],
+    "9": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 189
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 5
+      }
+    ],
+    "10": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 189
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 3
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 6
+      }
+    ],
+    "11": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 317
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 7
+      }
+    ],
+    "12": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 317
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 8
+      }
+    ],
+    "13": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 364
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 9
+      }
+    ],
+    "14": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 364
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 10
+      }
+    ],
+    "15": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 364
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 3
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 11
+      }
+    ],
+    "16": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 486
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 12
+      }
+    ],
+    "17": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 486
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 13
+      }
+    ],
+    "18": [
+      {
+        "name": "displayText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "iconPath",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "distance",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 486
+      },
+      {
+        "name": "difficultyType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 398
+      },
+      {
+        "name": "difficulty",
+        "type": 3,
+        "high": 0,
+        "low": 0,
+        "value": 3
+      },
+      {
+        "name": "difficultyName",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "difficultyDisplayName",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "isEnabled",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 1
+      },
+      {
+        "name": "isRecommended",
+        "type": 1,
+        "high": 0,
+        "low": 0,
+        "value": 2
+      },
+      {
+        "name": "fieldBossAppearingType",
+        "type": 5,
+        "high": 0,
+        "low": 0,
+        "value": 39183
+      },
+      {
+        "name": "fieldBossAppearingText",
+        "type": 6,
+        "high": 0,
+        "low": 0,
+        "value": 0
+      },
+      {
+        "name": "onClickItemEvent",
+        "type": 8,
+        "high": 2,
+        "low": 16326,
+        "value": 14
+      }
+    ]
+  }
+}

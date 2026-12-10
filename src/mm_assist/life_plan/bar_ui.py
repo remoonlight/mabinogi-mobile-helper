@@ -14,17 +14,17 @@ _FACILITY_ZH = {
     "wood": "木材",
     "cloth": "布料",
     "medicine": "藥品",
+    "food": "食材加工",
 }
 
-_IDLE_HOLD_S = 2.0
-_HUD_IDLE_SINCE = 0.0
 IDLE_STALL_S = 300.0
-SENSE_TIMEOUT_S = 30.0
 _IDLE_KEY = ""
 _IDLE_T0 = -1.0
 _INPUT_PAGE_WAIT_KEY = None
 _INPUT_PAGE_WAIT_SINCE = 0.0
 INPUT_PAGE_WAIT_S = 60.0
+_INPUT_YIELD = None
+INPUT_YIELD_COOLDOWN_S = 20.0
 _UNISSUED_BUSY_KEY = None
 _UNISSUED_BUSY_STAMP = 0.0
 _RECOVERY_KEY = None
@@ -33,6 +33,10 @@ _RECOVERY_FAILURE = None
 _RECOVERY_AFTER = 0.0
 _RECOVERY_WAIT_SINCE = None
 RECOVERY_PAGE_WAIT_S = 60.0
+RECOGNITION_MISS_LIMIT = 3
+_RECOGNITION_KEY = None
+_RECOGNITION_COUNT = 0
+_RECOGNITION_RECOVERED = False
 
 
 def reset_recovery_for_tests() -> None:
@@ -41,15 +45,17 @@ def reset_recovery_for_tests() -> None:
     _RECOVERY_FAILURE, _RECOVERY_AFTER = None, 0.0
     global _RECOVERY_WAIT_SINCE
     _RECOVERY_WAIT_SINCE = None
+    global _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED
+    _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED = None, 0, False
 
 
 def reset_pump_settle() -> None:
-    global _HUD_IDLE_SINCE, _IDLE_KEY, _IDLE_T0
+    global _IDLE_KEY, _IDLE_T0, _INPUT_YIELD
+    _INPUT_YIELD = None
     global _INPUT_PAGE_WAIT_KEY, _INPUT_PAGE_WAIT_SINCE
     global _UNISSUED_BUSY_KEY, _UNISSUED_BUSY_STAMP
     global _RECOVERY_WAIT_SINCE
     _RECOVERY_WAIT_SINCE = None
-    _HUD_IDLE_SINCE = 0.0
     _IDLE_KEY = ""
     _IDLE_T0 = -1.0
     _INPUT_PAGE_WAIT_KEY = None
@@ -113,40 +119,6 @@ def _maybe_idle_stall(win):
     return ExecuteResult(False, 'idle_stall', 'stp!=1 五分钟计划与四参未变')
 
 
-def _main_hud_stp0(view: object | None) -> bool:
-    """主界面待机只信栏上「界面：」。family=unknown 不得否决待机。"""
-    if view is None:
-        return False
-    stp = getattr(view, "stp", None)
-    try:
-        stp_i = int(stp) if stp is not None else None
-    except (TypeError, ValueError):
-        stp_i = None
-    if stp_i == 1:
-        return False
-    from mm_assist.life_execute.ui_act import inspect_is_hud_idle
-
-    return inspect_is_hud_idle()
-
-
-def _pump_wait_hud_idle(_win) -> bool:
-    """开链前只认真主界面待机；2 秒保持在寻找附近之后（skill_nearby）。pytest 跳过。"""
-    global _HUD_IDLE_SINCE
-    from mm_assist.life_execute.ui_logic import skip_wait_ui_params
-    from mm_assist.life_plan.controller import set_current_action
-
-    if skip_wait_ui_params():
-        return True
-    from mm_assist.perception.state_ui import read_state_ui
-
-    if _main_hud_stp0(read_state_ui()):
-        _HUD_IDLE_SINCE = 0.0
-        return True
-    _HUD_IDLE_SINCE = 0.0
-    set_current_action("准备中 等主界面待机")
-    return False
-
-
 def format_process_status(
     *,
     ok: bool,
@@ -154,18 +126,17 @@ def format_process_status(
     slots: dict[str, tuple[QueueSlot, ...]] | None = None,
     slot_caps: dict[str, int] | None = None,
 ) -> str:
-    """每格 1=完成 / 2=加工或排队 / —=空。不读百分比。"""
     if not ok:
         if float(last_scan_at) <= 0:
-            return "加工状态：未开始（暂无进度）"
-        return "加工状态：扫描失败（不使用旧数据）"
+            return "加工状态：未开始"
+        return "加工状态：读取失败"
     lines = ["加工状态："]
     data = slots or {}
     for fac in FACILITY_ORDER:
         cap = facility_slot_cap(slot_caps, fac)
         codes = ["1" if s.done else "2" for s in data.get(fac) or ()]
         if cap is None:
-            codes.append("容量待確認")
+            codes.append("？")
         else:
             codes.extend(["—"] * (cap - len(codes)))
         lines.append(f"{_FACILITY_ZH[fac]}：{' '.join(codes)}")
@@ -189,6 +160,8 @@ def format_need_items(
     *,
     status: bool | None,
     have: dict[str, int] | None = None,
+    projected_have: dict[str, int] | None = None,
+    storage_have: dict[str, int] | None = None,
     error: str = "",
     taken_at: float = 0.0,
     remain_s: float | None = None,
@@ -197,7 +170,7 @@ def format_need_items(
     if status is False:
         why = error or "unknown"
         if why == "mem_pending":
-            return "必要物品：读取中（等待本次扫描完成）"
+            return "必要物品：读取中"
         return f"必要物品：内存读取失败：{why}"
     if status is None or have is None:
         return "必要物品：未读取"
@@ -209,19 +182,21 @@ def format_need_items(
         stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(taken_at)))
         extra = f"；最长剩余：{int(remain_s)}s" if remain_s is not None else ""
         lines.append(f"读数时刻：{stamp}{extra}")
-    desired = necessary_desired(have)
+    actual_stock = dict(have)
+    for name, amount in (storage_have or {}).items():
+        actual_stock[name] = actual_stock.get(name, 0) + amount
+    planning_stock = actual_stock if projected_have is None else projected_have
+    desired = necessary_desired(planning_stock)
     from mm_assist.life_plan.acquisition import acquisition_plan
-    routes = acquisition_plan(have, desired)
+    routes = acquisition_plan(planning_stock, desired)
     labels = {row['name']: label for key, label in
-              [('manual_materials', '自行准备'), ('manual_processing', '人工加工'),
-               ('manual_crafting', '人工製作')]
+              [('manual_materials', '自行准备'), ('manual_processing', '人工加工')]
               for row in routes[key]}
-    from mm_assist.life_plan.recipes import GATHER_NODE, material_recipes
-    from mm_assist.life_plan.elixir_reserve import RESERVE_GOALS
-    automatic = set(GATHER_NODE) | set(material_recipes()) | set(RESERVE_GOALS)
-    for name, got, want in display_need_totals(have, desired):
-        if name not in automatic:
-            continue
+    labels.update({row['name']: {'purchase':'购买待核对','barter':'兑换待核对',
+        'drop':'掉落待核对'}.get(row['source']['kind'],'来源待核对')
+        for row in routes['manual_materials']})
+    for name, _, want in display_need_totals(planning_stock, desired):
+        got = int(actual_stock.get(name, 0))
         marker = f'（{labels[name]}）' if name in labels else ''
         lines.append(f"{name} {got}/{want}{marker}")
     return "\n".join(lines)
@@ -229,8 +204,6 @@ def format_need_items(
 
 _PUMP: threading.Thread | None = None
 _PUMP_LOCK = threading.Lock()
-_REPAIR: threading.Thread | None = None
-_REPAIR_LOCK = threading.Lock()
 
 
 def pump_thread_alive() -> bool:
@@ -241,58 +214,6 @@ def pump_thread_alive() -> bool:
 def pump_is_current_thread() -> bool:
     t = _PUMP
     return t is not None and threading.current_thread() is t
-
-
-def repair_busy() -> bool:
-    t = _REPAIR
-    return t is not None and t.is_alive()
-
-
-def try_start_one_click_repair(cfg, get_win, on_hint) -> bool:
-    """状态栏「一键修理」。生活调度运行中或已在修则拒绝。"""
-    from mm_assist.life_plan.controller import get_controller
-    from mm_assist.tool_repair import clear_op_cancel
-
-    if get_controller().running or pump_thread_alive():
-        on_hint("生活调度进行中，先暂停")
-        return False
-    with _REPAIR_LOCK:
-        global _REPAIR
-        if repair_busy():
-            on_hint("修理中…先点停止操作")
-            return False
-        clear_op_cancel()
-        try:
-            from mm_assist.config import ROOT
-            import json as _json
-
-            p = ROOT / "logs" / "repair_click.json"
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(
-                _json.dumps({"ts": time.time(), "via": "statusbar_one_click"}, ensure_ascii=False),
-                encoding="utf-8",
-            )
-        except Exception:
-            pass
-
-        def _run() -> None:
-            from mm_assist.life_execute.repair import execute_repair
-
-            try:
-                on_hint("修理中…")
-                win = get_win() if get_win is not None else None
-                r = execute_repair(cfg, win, force=True, on_progress=on_hint)
-                if r.status == "cancel":
-                    on_hint("已停止")
-                else:
-                    on_hint(r.message)
-            except Exception as exc:
-                on_hint(f"异常:{exc}")
-
-        t = threading.Thread(target=_run, daemon=True, name="one-click-repair")
-        _REPAIR = t
-        t.start()
-    return True
 
 
 def request_stop_repair() -> None:
@@ -319,14 +240,11 @@ def format_life_plan_block(state: LifeController) -> str:
         lines.append("状态：未开始")
     cur = state.current
     lines.append(f"当前计划：{cur.id + ' ' + cur.title if cur else '—'}")
-    lines.append(f"当前动作：{state.current_action or '—'}")
+    action = (state.current_action or '—').removeprefix('已暂停：')
+    if action == '已暂停':
+        action = cur.title if cur is not None else '—'
+    lines.append(f"当前动作：{action}")
     lines.append(f"计划表（{len(state.queue)}/{PLAN_CAP}）:")
-    started = float(getattr(state, "life_started_at", 0.0) or 0.0)
-    if started > 0:
-        lines.append(
-            "  本次开始："
-            + time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started))
-        )
     if not state.queue:
         lines.append("  （空）")
     else:
@@ -341,7 +259,7 @@ def format_life_process_block(state: LifeController) -> str:
 
     peek = peek_facility_sim()
     if not peek.ok and peek.error == "mem_pending":
-        return "加工状态：扫描中（等待本次读取完成）"
+        return "加工状态：读取中"
     caps = state.snapshot.facility_slot_caps if state.snapshot is not None else None
     return format_process_status(ok=peek.ok, last_scan_at=peek.last_scan_at, slots=peek.slots,
                                  slot_caps=caps)
@@ -350,9 +268,14 @@ def format_life_process_block(state: LifeController) -> str:
 def format_life_needs_block(state: LifeController) -> str:
     snap = state.snapshot
     if snap is not None and (snap.ok or snap.items):
+        from dataclasses import replace
+        from mm_assist.life_plan.planner import _stock_totals, _virtual_have
+
+        total = _stock_totals(snap)
         return format_need_items(
             status=True,
-            have=dict(snap.items),
+            have=total,
+            projected_have=_virtual_have(replace(snap, items=total)) if snap.ok else None,
             taken_at=float(snap.taken_at or 0.0),
             remain_s=max_remain_s(snap.facilities),
         )
@@ -371,44 +294,41 @@ def format_life_needs_columns(state: LifeController) -> tuple[str, str, str]:
     if not lines or lines[0] != '必要物品：':
         return '\n'.join(lines), '', ''
     caption = []
-    if len(lines) > 1 and lines[1].startswith('读数时刻：'):
+    while len(lines) > 1 and lines[1].startswith('读数时刻：'):
         caption.append(lines.pop(1))
     rows = lines[1:]
     split = (len(rows) + 1) // 2
     return '\n'.join(caption), '\n'.join(rows[:split]), '\n'.join(rows[split:])
 
 
-def format_life_panel(state: LifeController) -> str:
-    return "\n".join(
-        [
-            format_life_plan_block(state),
-            format_life_process_block(state),
-            format_life_needs_block(state),
-        ]
-    )
 
 
 def _note_fail_and_continue(*, win, item, reason: str, extra: str = "", trigger: str = "",
                             run_started_at: float | None = None) -> None:
     """正常运行留证并跳过；显式错误跟踪暂停保留计划。"""
     from mm_assist.life_plan.controller import get_controller, skip_current, pause_life, set_current_action
-    from mm_assist.life_plan.anomalies import cache_fail_shot, log_life_anomaly
+    from mm_assist.life_plan.anomalies import cache_fail_shot, log_life_anomaly, backup_recognition_failure
     st = get_controller()
-    if (not st.running or st.current is None or st.current.id != item.id
+    if (not st.running or st.paused or st.current is None or st.current.id != item.id
             or (run_started_at is not None and st.life_started_at != run_started_at)):
         return
     pending = st.pending_action
     if pending is not None and pending.actions_complete:
         return
     try:
-        shot = cache_fail_shot(win, tag=str(reason or "fail"))
+        if reason in {'recognition_exhausted', 'recovery_page_timeout'}:
+            shot = backup_recognition_failure(win, item=item, run_started_at=st.life_started_at,
+                action=st.current_action, reason=reason, extra=extra)
+            extra = f'{extra}；现场备份={shot}'
+        else:
+            shot = cache_fail_shot(win, tag=str(reason or "fail"))
         if shot:
             log_life_anomaly(plan_title=item.title, plan_id=item.id, kind=item.kind,
                              tag="fail_shot", extra=shot, stage=reason)
     except Exception:
         pass
     latest = get_controller()
-    if not latest.running or latest.life_started_at != st.life_started_at or latest.current != item:
+    if not latest.running or latest.paused or latest.life_started_at != st.life_started_at or latest.current != item:
         return
     repair_needed = False
     if item.kind == 'gather' and item.gather_mode == 'skill':
@@ -428,7 +348,6 @@ def _note_fail_and_continue(*, win, item, reason: str, extra: str = "", trigger:
         return
     skip_current(reason=reason or "fail", extra=extra, action=st.current_action, stage=reason,
                  run_started_at=st.life_started_at, item_id=item.id, repair_needed=repair_needed)
-
 
 
 def _finish_pending_action() -> None:
@@ -464,15 +383,9 @@ def _finish_pending_action() -> None:
         run_started_at=pending.run_started_at)
     acknowledge_done(item.id, run_started_at=pending.run_started_at,
                      claim_received=pending.result.ok and pending.result.status == 'done')
-    # acknowledge_done clears this action atomically; never clear a new generation here.
 
 
 def _execution_page_ready(win) -> bool:
-    """An empty ready stack can precede the actual HUD during loading.
-
-    Gate new dispatch only, independently of the user's stp completion rule.
-    Known facilities and other pages keep their executor's preparation path.
-    """
     if not int(getattr(win, 'hwnd', 0) or 0):
         return True
     from mm_assist.life_execute.ui_logic import resolve_navigation, graph_node, hud_page_pending
@@ -480,16 +393,24 @@ def _execution_page_ready(win) -> bool:
     from mm_assist.memory.readers.ui_stack import (
         input_blocking_layers, facility_travel_popup_has_only_own_shield,
     )
-    from mm_assist.platform.capture import grab_client
+    from mm_assist.life_plan.game_stop import sample_client
 
     frame_started_at = time.time()
-    frame = grab_client(win)
-    where = resolve_navigation(frame)
+    frame = sample_client(win)
+    from mm_assist.life_plan.node_inspect import _usable_inspect_frame
+    if not _usable_inspect_frame(frame):return False
+    from mm_assist.life_plan.controller import get_controller
+    item = get_controller().current
+    native_only = bool(item and item.kind == 'gather' and item.gather_mode != 'skill')
+    where = resolve_navigation(frame, **({'native_only': True} if native_only else {}))
     if (input_blocking_layers(where.stack_names)
             and not facility_travel_popup_has_only_own_shield(where.stack_names)):
-        # A known loading/input shield is a readonly wait, not a failed plan
-        # or permission to close the visible page underneath it.
+
+
         return False
+    if native_only and graph_node(where.node) == 'unknown':
+        from mm_assist.life_execute.repair_dialog import npc_dialog_visible
+        return npc_dialog_visible(frame)
     if hud_page_pending(where):
         return False
     _verify_late_edges(where, frame_started_at=frame_started_at)
@@ -497,10 +418,12 @@ def _execution_page_ready(win) -> bool:
         return False
     if graph_node(where.node) != 'main_hud':
         return True
+    if native_only:
+        return (where.source == 'direct+mem' and (getattr(where, 'mmml_view', None) or {}).get('profile') == 'hud')
     if _hud_xy(frame, 'menu', root=None) is not None:
         return True
-    # A recognized NPC exit is ready for the executor's preparation, even
-    # though the HUD menu is covered. Loading/unknown frames remain blocked.
+
+
     from mm_assist.life_execute.repair_dialog import npc_end_dialog_visible, npc_goodbye_visible
 
     return npc_end_dialog_visible(frame) or npc_goodbye_visible(frame)
@@ -539,7 +462,7 @@ from mm_assist.life_plan.game_stop import guard_life_pump
 @execution_records.trace_pump
 @guard_life_pump
 def pump_life_once(cfg, win, *, initial_result=None) -> None:
-    """采集完成等两段2秒；未发失败最多两次已验脱困，再决定跳过。"""
+    """采集完成等两段2秒；识别失败三次脱困，再三次留证跳过。"""
     from mm_assist.life_plan.controller import (select_ready_current, get_controller, execution_items,
         set_action, set_current_action, wait_action_completion)
     from mm_assist.life_plan.execute import try_execute
@@ -547,6 +470,21 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
     from mm_assist.life_execute.ui_act import pump_aborted
     st = select_ready_current()
     if not st.running or st.current is None or pump_aborted():
+        return
+    global _INPUT_YIELD, _IDLE_KEY, _IDLE_T0
+    plan_key = (st.life_started_at, st.current.id)
+    if (_INPUT_YIELD is not None and _INPUT_YIELD[0] == plan_key
+            and time.monotonic() < _INPUT_YIELD[1]):
+        return
+    if _INPUT_YIELD is not None:
+        if _INPUT_YIELD[0] == plan_key:
+            initial_result = None
+        _INPUT_YIELD = None
+    from mm_assist.life_execute.repair_dialog import handle_life_dialog_skip
+    if handle_life_dialog_skip(win, st):
+        return
+    from mm_assist.life_execute.attendance import handle_attendance
+    if handle_attendance(win, st):
         return
     from mm_assist.life_plan.gather_repair import GatherRepairWatch, REPAIR_REQUIRED, watch_gather_repair
     if st.current.kind == 'gather':
@@ -601,8 +539,8 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
         page_failure = ExecuteResult(False, 'input_page_timeout',
                                      '当前界面60秒仍未就绪；未发出动作')
     _INPUT_PAGE_WAIT_KEY, _INPUT_PAGE_WAIT_SINCE = None, 0.0
-    # Each executor prepares its own page. Repair must reach prepare_to(main_hud)
-    # from a facility; waiting for HUD here prevents that navigation from running.
+
+
     set_action(item.title)
     def issued():
         wait_action_completion(item.id, run_at, ExecuteResult(False,'action_pending',action_issued=True))
@@ -617,6 +555,7 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
                         cfg=cfg, win=win, items=execution_items(st),
                         facilities=st.snapshot.facilities, on_progress=progress,
                         facility_slot_caps=st.snapshot.facility_slot_caps,
+                        planning_snapshot=st.snapshot,
                         defer_completion=True, on_action_issued=issued)
         if watch.check():
             r = ExecuteResult(False, REPAIR_REQUIRED,
@@ -627,17 +566,33 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
     if game_stop_interrupted(force=True):
         return
     now_st = get_controller()
-    was_issued = bool(r.action_issued or now_st.pending_action is not None or (r.ok and r.status=='done'))
-    waiting = r.status in {'stp_busy', 'recovery_wait', 'stock_read_wait', 'input_layer_wait'} and not was_issued
+    was_issued = bool(r.action_issued or r.action_started or now_st.pending_action is not None or (r.ok and r.status=='done'))
+    temporary_yield = (
+        not was_issued and not now_st.pause_on_failure and now_st.running
+        and now_st.current == item and now_st.life_started_at == run_at
+        and _human_input_yield(r)
+    )
+    waiting = temporary_yield or (
+        r.status in {'stp_busy', 'recovery_wait', 'recognition_wait', 'stock_read_wait', 'input_layer_wait'} and not was_issued
+    )
     log_life_anomaly(plan_title=item.title, plan_id=item.id, kind=item.kind,
         action=now_st.current_action, tag='action_waiting' if waiting else 'execute_result', stage=r.status,
         extra=r.message, ok=r.ok, elapsed_s=round(time.monotonic()-started,3), run_started_at=run_at)
     if now_st.life_started_at != run_at:
         return
+    if r.status == 'material_satisfied' and not was_issued:
+        from mm_assist.life_plan.controller import acknowledge_done
+        acknowledge_done(item.id, run_started_at=run_at, gather_satisfied=True,
+                         result_message=r.message)
+        return
     if r.status == REPAIR_REQUIRED:
         _interrupt_gather_for_repair(win, item, run_at, evidence=r.message)
         return
-    if r.status == 'recovery_wait':
+    if temporary_yield:
+        _INPUT_YIELD = (plan_key, time.monotonic() + INPUT_YIELD_COOLDOWN_S)
+        _IDLE_KEY, _IDLE_T0 = "", -1.0
+        return
+    if r.status in {'recovery_wait', 'recognition_wait'}:
         return
     if r.status == 'input_layer_wait' and waiting:
         if now_st.running:
@@ -668,6 +623,20 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
     _note_fail_and_continue(win=win, item=item, reason=r.status, extra=r.message)
 
 
+def _human_input_yield(result) -> bool:
+    """Only known transient refusals before the business action was dispatched."""
+    if result.ok or result.action_issued or result.action_started:
+        return False
+    if result.status not in {"error", "recovery_yield", "human_busy", "click_focus_lost", "click_pointer_moved", "not_foreground"}:
+        return False
+    if result.status == "recovery_yield" and _RECOVERY_AFTER:
+        return False
+    parts = f"{result.status} {result.message}".lower()
+    return any(token in parts for token in (
+        "click_focus_lost", "click_pointer_moved", "human_busy", "not_foreground"
+    ))
+
+
 def _known_input_layer_refusal(message: str) -> bool:
     from mm_assist.memory.readers.ui_stack import INPUT_BLOCKING_NAMES
     text = str(message or '')
@@ -688,7 +657,7 @@ def _known_input_layer_refusal(message: str) -> bool:
 
 
 def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
-    """Keep the same item; two verified recoveries, never replay an issued action."""
+    """Retry recognition in two groups of three, preserving input and recovery budgets."""
     from mm_assist.life_plan.controller import get_controller, set_current_action
     from mm_assist.life_plan.anomalies import cache_fail_shot, log_life_anomaly
     from mm_assist.life_execute.ui_recover import MAX_RECOVERIES, recover_once
@@ -699,10 +668,11 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
     run_at = initial.life_started_at
     global _RECOVERY_KEY, _RECOVERY_COUNT, _RECOVERY_FAILURE, _RECOVERY_AFTER
     global _RECOVERY_WAIT_SINCE
+    global _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED
 
     def active():
         st = get_controller()
-        return (st.running and st.life_started_at == run_at
+        return (st.running and not st.paused and st.life_started_at == run_at
                 and st.current == item and not pump_aborted())
 
     def call():
@@ -710,9 +680,8 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
             result = execute(item, **kwargs)
         except Exception as exc:
             result = ExecuteResult(False, 'exec_exception', str(exc))
-        # This exact native refusal proves this input never reached mouse-down.
-        # The next pump must reacquire a new frame/stack and locate again; no
-        # coordinates or old authorization survive this readonly wait.
+
+
         if (not result.ok and not result.action_issued
                 and get_controller().pending_action is None
                 and _known_input_layer_refusal(result.message)):
@@ -725,27 +694,50 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
                   'may_click=false', 'lease', 'request_stop')
         text = f'{result.status} {result.message}'.lower()
         return (active() and not st.pause_on_failure and not result.ok
-                and not result.action_issued and st.pending_action is None
+                and not result.action_issued and not result.action_started and st.pending_action is None
                 and result.status not in {'cancel', 'stp_busy', 'stock_read_wait', 'input_layer_wait', 'no_mats', 'not_ready', 'gather_repair_required'}
                 and not any(token in text for token in safety))
 
     result = initial_result if initial_result is not None else call()
     if not eligible(result):
+        if active() and (result.ok or result.action_issued or result.action_started):
+            _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED = None, 0, False
         return result
     key = (run_at, item.id)
     if _RECOVERY_KEY != key:
         _RECOVERY_KEY, _RECOVERY_COUNT = key, 0
         _RECOVERY_FAILURE, _RECOVERY_AFTER = None, 0.0
         _RECOVERY_WAIT_SINCE = None
+    from mm_assist.life_plan.execute import is_sense_result
+    recognition = (is_sense_result(result) or result.status in {
+        'no_process_btn', 'no_claim_ui', 'no_confirm_ui', 'no_facility_page', 'wrong_gather_detail',
+        'item_not_visible', 'item_list_unknown', 'item_list_moving', 'gather_source_missing'
+    } or str(result.status).endswith(('_miss', '_not_found')))
+    if recognition and _RECOVERY_FAILURE is None:
+        miss_key = (*key, result.status)
+        if _RECOGNITION_KEY != miss_key:
+            _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED = miss_key, 0, False
+        _RECOGNITION_COUNT += 1
+        if _RECOGNITION_COUNT < RECOGNITION_MISS_LIMIT:
+            set_current_action(f'{item.title}：连续识别失败 {_RECOGNITION_COUNT}/{RECOGNITION_MISS_LIMIT}，'
+                + ('脱困后重试当前动作' if _RECOGNITION_RECOVERED else '重新识别当前动作'),
+                run_started_at=run_at)
+            return ExecuteResult(False, 'recognition_wait', result.message)
+        if _RECOGNITION_RECOVERED:
+            return ExecuteResult(False, 'recognition_exhausted',
+                f'同动作脱困前后各连续{RECOGNITION_MISS_LIMIT}次识别失败；{result.status} {result.message}')
+        _RECOGNITION_RECOVERED, _RECOGNITION_COUNT = True, 0
+    elif not recognition:
+        _RECOGNITION_KEY, _RECOGNITION_COUNT, _RECOGNITION_RECOVERED = None, 0, False
     recovery_capture = {}
     if (item.kind == 'repair' and kwargs.get('cfg') is not None
             and int(getattr(kwargs.get('win'), 'hwnd', 0) or 0)):
         from mm_assist.nav.map_atlas import _grab_navigation_client
-        # Keep repair recovery on the same rendered-frame backend as its map
-        # navigation; never authorize Esc from the known stale BitBlt map.
+
+
         recovery_capture['grab'] = lambda: _grab_navigation_client(kwargs['cfg'], kwargs['win'])
-    # Capture once, before any recovery input. Waiting for a fresh page must
-    # neither replace the original failure frame nor flood the evidence folder.
+
+
     if _RECOVERY_FAILURE is None:
         try:
             shot = cache_fail_shot(kwargs.get('win'), tag=str(result.status or 'fail'))
@@ -768,14 +760,26 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
             set_current_action(f'脱困 {_RECOVERY_COUNT}/{MAX_RECOVERIES}：Esc已发出，等待刷新后验页',
                                run_started_at=run_at)
         try:
-            recovered = recover_once(result.status, win=kwargs.get('win'),
-                                     cancelled=lambda: not active(),
-                                     after_input_at=_RECOVERY_AFTER, on_dispatch=dispatched,
-                                     **recovery_capture) or {}
+            repair_ready = ''
+            if (not _RECOVERY_AFTER and item.kind == 'repair'
+                    and result.status in {'entry', 'equipped', 'confirm'} and kwargs.get('win') is not None):
+                from mm_assist.life_execute.repair_dialog import _repair_control_view
+                for profile in ('repair_all', 'repair_intro'):
+                    if _repair_control_view(kwargs['win'], profile) is not None:
+                        repair_ready = profile
+                        break
+            if repair_ready:
+                recovered = {'ok': True, 'action': f'resume_{repair_ready}', 'where_node': 'dialog'}
+            else:
+                recovered = recover_once(result.status, win=kwargs.get('win'),
+                                         cancelled=lambda: not active(),
+                                         after_input_at=_RECOVERY_AFTER, on_dispatch=dispatched,
+                                         **({'native_only': True} if item.kind == 'gather' and item.gather_mode != 'skill' else {}),
+                                         **recovery_capture) or {}
         except Exception as exc:
             recovered = {'ok': False, 'error': str(exc), 'waiting': bool(_RECOVERY_AFTER)}
-        # Older injected executors do not expose dispatch metadata. Production
-        # always reports esc_sent and calls dispatched before waiting/observing.
+
+
         if 'esc_sent' not in recovered and _RECOVERY_COUNT == count_before and not _RECOVERY_AFTER:
             _RECOVERY_COUNT += 1
         if recovered.get('esc_sent') and _RECOVERY_COUNT == count_before:
@@ -792,7 +796,7 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
             return ExecuteResult(False, 'recovery_yield', str(recovered))
         if recovered.get('waiting'):
             if recovered.get('status') == 'stp_busy':
-                # Known movement is not a recognition failure or a retry.
+
                 _RECOVERY_WAIT_SINCE = None
             else:
                 now = time.monotonic()
@@ -804,13 +808,7 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
                         tag='recovery_page_timeout', stage=result.status, extra=message,
                         run_started_at=run_at)
                     if _RECOVERY_AFTER:
-                        # Ordinary preparation continues observing this exact
-                        # input; a recognition timeout cannot pause the run or
-                        # refund the Esc. Manual stops remain authoritative.
-                        _RECOVERY_WAIT_SINCE = now
-                        set_current_action('等待已发脱困动作验页，继续生活备料；' + message,
-                                           run_started_at=run_at)
-                        return ExecuteResult(False, 'recovery_wait', message)
+                        message += '；已发脱困输入未核验，不重发或重试业务动作'
                     _RECOVERY_FAILURE = None
                     _RECOVERY_WAIT_SINCE = None
                     return ExecuteResult(False, 'recovery_page_timeout', message)
@@ -824,15 +822,17 @@ def _execute_with_recovery(execute, item, *, initial_result=None, **kwargs):
         if recovered.get('ok'):
             set_current_action(f'脱困已确认：继续{item.title}', run_started_at=run_at)
             result = call()
+            if recognition:
+                _RECOVERY_FAILURE = None
+                return _execute_with_recovery(execute, item, initial_result=result, **kwargs)
             if recovered.get('esc_sent') is False:
-                # Already independently at HUD: don't open its menu with Esc,
-                # nor repeatedly replay a failing executor without an input.
+
+
                 break
         elif recovered.get('esc_sent') is False and not recovered.get('sent_at'):
             break
     _RECOVERY_FAILURE = None
     return result
-
 
 
 def _resolve_life_win(cfg, get_win):
@@ -924,7 +924,7 @@ def start_scenario_test(cfg, get_win, scenario: str, on_hint) -> bool:
         raise ValueError("未知测试场景")
     global _PUMP
     with _PUMP_LOCK:
-        if pump_thread_alive() or repair_busy() or get_controller().running or get_controller().preparing:
+        if pump_thread_alive() or get_controller().running or get_controller().preparing:
             on_hint("已有任务运行，不能同时测试")
             return False
         def run():
@@ -945,7 +945,7 @@ def start_escape_recovery(cfg, get_win, on_hint) -> bool:
 
     global _PUMP
     with _PUMP_LOCK:
-        if pump_thread_alive() or repair_busy() or get_controller().running or get_controller().preparing:
+        if pump_thread_alive() or get_controller().running or get_controller().preparing:
             on_hint('正在停止操作，结束后再脱困')
             return False
         run_at = get_controller().life_started_at
@@ -1014,7 +1014,7 @@ def start_life_prepare(cfg, get_win, *, snapshot_fn=None, on_hint=None,
 
     global _PUMP
     with _PUMP_LOCK:
-        if pump_thread_alive() or repair_busy() or get_controller().running or get_controller().preparing:
+        if pump_thread_alive() or get_controller().running or get_controller().preparing:
             return False
         token, _ = mark_life_preparing(pause_on_failure=pause_on_failure)
 
@@ -1073,15 +1073,19 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
     need_caption = tk.StringVar()
     need_left = tk.StringVar()
     need_right = tk.StringVar()
-    plan_fr = tk.LabelFrame(box, text="计划表", font=font)
-    plan_fr.pack(fill="x", padx=6, pady=(0, 4))
+    overview_fr = tk.Frame(box)
+    overview_fr.pack(fill="x", padx=6, pady=(0, 4))
+    overview_fr.columnconfigure(0, weight=1, uniform='overview_columns')
+    overview_fr.columnconfigure(1, weight=1, uniform='overview_columns')
+    plan_fr = tk.LabelFrame(overview_fr, text="计划表", font=font)
+    plan_fr.grid(row=0, column=0, sticky="nsew", padx=(0, 3))
     tk.Label(
-        plan_fr, textvariable=plan_var, font=font, justify="left", wraplength=640, anchor="nw"
+        plan_fr, textvariable=plan_var, font=font, justify="left", wraplength=300, anchor="nw"
     ).pack(anchor="w", padx=4, pady=2)
-    proc_fr = tk.LabelFrame(box, text="加工状态", font=font)
-    proc_fr.pack(fill="x", padx=6, pady=(0, 4))
+    proc_fr = tk.LabelFrame(overview_fr, text="加工状态", font=font)
+    proc_fr.grid(row=0, column=1, sticky="nsew", padx=(3, 0))
     tk.Label(
-        proc_fr, textvariable=proc_var, font=font, justify="left", wraplength=640, anchor="nw"
+        proc_fr, textvariable=proc_var, font=font, justify="left", wraplength=300, anchor="nw"
     ).pack(anchor="w", padx=4, pady=2)
     need_fr = tk.LabelFrame(box, text="必要物品", font=font)
     need_fr.pack(fill="x", padx=6, pady=(0, 4))
@@ -1105,7 +1109,7 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
     _refresh()
 
     def _start(*, pause_on_failure: bool = False) -> None:
-        if pump_thread_alive() or repair_busy():
+        if pump_thread_alive():
             _hint("已有任务运行，先停止再开始")
             return
         _hint("准备中")
@@ -1121,7 +1125,7 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         _refresh()
 
     def _resume(*, pause_on_failure: bool | None = None) -> None:
-        if pump_thread_alive() or repair_busy():
+        if pump_thread_alive():
             _hint("已有任务仍在结束，请稍后恢复")
             return
         try:
@@ -1139,27 +1143,11 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
     def _hint(msg: str) -> None:
         def _apply() -> None:
             hint.set(str(msg)[:160])
-            try:
-                if str(msg).startswith("修理中"):
-                    repair_btn.configure(text="修理中…")
-                else:
-                    repair_btn.configure(text="一键修理")
-            except Exception:
-                pass
 
         try:
             parent.after(0, _apply)
         except Exception:
             _apply()
-
-    def _one_click() -> None:
-        try:
-            if cfg is None or get_win is None:
-                _hint("无游戏窗上下文")
-                return
-            try_start_one_click_repair(cfg, get_win, _hint)
-        except Exception as exc:
-            _hint(f"异常:{exc}")
 
     def _stop_ops() -> None:
         try:
@@ -1179,20 +1167,15 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         _hint("已停止操作")
 
     tk.Button(btns, text="生活备料", command=_start, font=font).pack(side="left", padx=4)
-    tk.Button(btns, text="生活備料（調試）", command=lambda: _start(pause_on_failure=True),
-              font=font).pack(side="left", padx=4)
     tk.Button(btns, text="暂停", command=_pause, font=font).pack(side="left", padx=4)
     tk.Button(btns, text="恢复", command=_resume, font=font).pack(side="left", padx=4)
     tk.Button(btns, text="执行记录", command=lambda: execution_records.show_records(parent), font=font).pack(side="left", padx=4)
-    repair_btn = tk.Button(btns, text="一键修理", command=_one_click, font=font)
-    repair_btn.pack(side="left", padx=4)
     tk.Button(btns, text="停止操作", command=_stop_ops, font=font).pack(side="left", padx=4)
 
     def _test(scenario: str) -> None:
         start_scenario_test(cfg, get_win, scenario, _hint)
 
     def _escape_via_cmd() -> None:
-        _pause()
         start_escape_recovery(cfg, get_win, _hint)
 
     def _poll() -> None:
@@ -1202,15 +1185,12 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
 
             applied = consume_life_cmd(
                 start_fn=_start,
-                pause_fn=_pause,
                 resume_fn=_resume,
                 escape_fn=_escape_via_cmd,
                 test_fn=_test,
             )
             if applied == "start":
                 _hint("已按文件指令开始")
-            elif applied == "pause":
-                _hint("已按文件指令暂停")
             elif applied == "resume":
                 _hint("已按文件指令恢复")
         except Exception:

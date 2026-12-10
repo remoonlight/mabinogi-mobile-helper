@@ -1,7 +1,7 @@
-"""Arrival HUD/stp may settle before the current claimable MMML pair is ready."""
+from native_geometry import synthetic_frame
+
 import copy
 from types import SimpleNamespace
-import cv2
 import pytest
 from mm_assist.config import ROOT
 from mm_assist.life_execute import medicine_process as process,ui_act,ui_logic
@@ -16,7 +16,7 @@ def test_travel_arrival_waits_for_current_memory_without_repeating_go(monkeypatc
     reset_stage_gates_for_tests()
     away=select_facility_view(sample()['render'],0)
     arrived=select_facility_view(sample('metal_arrived')['render'],0)
-    image=cv2.imread(str(ROOT/'tests/fixtures/facility_memory/arrival_pending_20261014.png'))
+    image=synthetic_frame(ROOT/'tests/fixtures/facility_memory/arrival_pending_20261014.png')
     state={'travel':False,'landed':False,'stp_reads':0,'memory_reads':0,'result':False,'clock':0.0}
     clicks=[]
     def stp():
@@ -42,6 +42,7 @@ def test_travel_arrival_waits_for_current_memory_without_repeating_go(monkeypatc
         return True
     def sleep(n):state['clock']+=n
     monkeypatch.setattr(process.time,'monotonic',lambda:state['clock'])
+    monkeypatch.setattr(process.time,'time',lambda:1000+state['clock'])
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:case=='pause' and state['landed'] and state['memory_reads']>0)
     monkeypatch.setattr(ui_act,'stack_has_facility_recipe',lambda **k:False)
     monkeypatch.setattr(ui_act,'stack_has_common_popup',lambda **k:False)
@@ -57,7 +58,7 @@ def test_travel_arrival_waits_for_current_memory_without_repeating_go(monkeypatc
         sleep_fn=sleep,read_stp=stp,defer_completion=True,memory_reader=memory)
     assert result.ok is (case=='ready')
     assert clicks==([(223,305),(187,1087)] if case=='ready' else [(223,305)])
-    assert state['clock']<=2.5
+    assert state['clock']<=2.5+(process.ARRIVAL_IDLE_S if case=='timeout' else 0)
     if case=='timeout':assert result.status=='facility_memory_pending'
     if case=='pause':assert result.status=='cancel'
     reset_stage_gates_for_tests()

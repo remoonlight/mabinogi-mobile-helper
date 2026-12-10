@@ -1,12 +1,10 @@
-"""Retired processing has no entry; pre-existing slots remain occupied."""
 from importlib.util import find_spec
 import json
 import time
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
 import pytest
+from native_geometry import recorded_geometry
 
 from mm_assist.config import ROOT
 from mm_assist.life_plan import planner
@@ -14,7 +12,7 @@ from mm_assist.life_plan.elixir_reserve import MOUNTAIN_NAME
 from mm_assist.life_plan.live_test import scenarios
 from mm_assist.life_plan.types import LifeSnapshot, PlanItem, QueueSlot
 
-RETIRED = ('魔力起爆劑','蘊含魔力的石頭','魔力藥草','閃閃發亮的苔蘚')
+RETIRED = ('魔力起爆劑','蘊含魔力的石頭','閃閃發亮的苔蘚')
 
 
 def stock():
@@ -72,10 +70,9 @@ def test_retained_native_pixels_no_longer_register_a_recipe_or_input_target(monk
     from mm_assist.life_plan import node_inspect
     from mm_assist.perception.process_sense import locate_process_recipe
     registration=json.loads((ROOT/'knowledge/templates/detonator/catalog.json').read_text('utf-8'))
-    frame=cv2.imdecode(np.frombuffer((ROOT/'tests/fixtures/detonator/recipe.png').read_bytes(),np.uint8),1)
+    frame=recorded_geometry(ROOT/'tests/fixtures/detonator/recipe.png')
     view=SimpleNamespace(ui_stack_names=registration['sources']['recipe']['stack']['names'],
         ui_stack_ready=True,ui_stack_ts=time.time(),ui_stack_error='',fresh=True,pid_alive=True)
-    monkeypatch.setattr(node_inspect,'_ocr_blob',lambda *a,**kw:RETIRED[0])
     node=node_inspect.compute_inspect(frame,view=view)['node']
     assert not any(name in node for name in RETIRED)
     assert not locate_process_recipe(frame,facility='medicine',name=RETIRED[0])['ok']

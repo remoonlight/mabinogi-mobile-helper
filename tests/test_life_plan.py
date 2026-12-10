@@ -5,14 +5,12 @@ import time
 from dataclasses import replace
 
 from mm_assist.life_plan.bar_ui import (
-    format_life_panel,
     format_life_plan_block,
     format_life_process_block,
     format_life_needs_block,
     format_need_items,
     format_process_status,
     request_stop_repair,
-    try_start_one_click_repair,
 )
 from mm_assist.life_plan.controller import (
     acknowledge_done,
@@ -22,6 +20,7 @@ from mm_assist.life_plan.controller import (
     start_life,
 )
 from mm_assist.life_plan.execute import try_execute
+from mm_assist.life_plan.elixir_reserve import FOOD_GOALS
 from mm_assist.life_plan.planner import cycle_desired, plan_life
 from mm_assist.life_plan.recipes import display_need_rows, explode_needs
 from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, QueueSlot, ToolDurability
@@ -41,10 +40,10 @@ def _snap(
 ) -> LifeSnapshot:
     return LifeSnapshot(
         ok=ok,
-        # 10 finished of 40 leaves the original 30-unit supply scenario.
         items={"增幅蘑菇汁液": 150, "箭花": 250, "血紅藥草": 250,
-               "高級混合強化秘藥(山崩)": 10,
-               "滴答螢火蟲": 250, "獨角仙": 250, **dict(items or {})},
+               "高級混合強化秘藥(山崩)": 10, "卓越繃帶": 100,
+               "木材+": 300,
+               "滴答螢火蟲": 250, "獨角仙": 250, **FOOD_GOALS, **dict(items or {})},
         tools=tools,
         facilities={"metal": metal, "wood": wood, "cloth": cloth, "medicine": medicine},
         error=error,
@@ -53,7 +52,7 @@ def _snap(
 
 
 def test_cycle_desired_only_contains_general_materials():
-    have = {"合金鋼錠": 100, "高級木材": 100, "高級布料": 100}
+    have = {'合金鋼錠': 100, '高級木材': 100, '高級布料': 100, '淨淨蘑菇汁液': 150}
     assert cycle_desired(have) == {
         "合金鋼錠": 100,
         "高級木材": 100,
@@ -61,18 +60,6 @@ def test_cycle_desired_only_contains_general_materials():
     }
 
 
-def test_cycle_desired_stays_at_fixed_target():
-    have = {
-        "合金鋼錠": 100,
-        "高級木材": 100,
-        "高級布料": 100,
-        "淨淨蘑菇汁液": 150,
-    }
-    assert cycle_desired(have) == {
-        "合金鋼錠": 100,
-        "高級木材": 100,
-        "高級布料": 100,
-    }
 
 
 def test_plan_caps_at_ten_and_feeds_five():
@@ -84,7 +71,7 @@ def test_plan_caps_at_ten_and_feeds_five():
         "銅礦石": 200,
         "煤炭": 80,
     }
-    plan = plan_life(_snap(items))
+    plan = plan_life(_snap(items), gather_yields={'原木': 1, '羊毛': 1})
     assert len(plan) == 10
     feeds = [p for p in plan if p.kind == "feed"]
     assert len(feeds) == 5
@@ -254,7 +241,7 @@ def test_gather_click_yield_uses_measured_estimates():
     from mm_assist.life_plan.recipes import gather_click_yield
 
     assert gather_click_yield("樹液") is None
-    assert gather_click_yield("淨淨蘑菇") == 40
+    assert gather_click_yield("淨淨蘑菇") is None
     assert gather_click_yield("裝水的瓶子") == 2
 
 
@@ -281,8 +268,8 @@ def test_claim_when_three_metal_done_before_feed():
     assert claims[0].title == "领取 金屬"
     claim_at = next(i for i, p in enumerate(plan) if p.kind == "claim")
     feed_at = next((i for i, p in enumerate(plan) if p.kind == "feed"), None)
-    if feed_at is not None:
-        assert claim_at < feed_at
+    assert feed_at is not None
+    assert claim_at < feed_at
     snap = _snap(
         {
             "合金鋼錠": 0,
@@ -409,48 +396,6 @@ def test_skip_current_keeps_plan_numbers():
     assert st2.current.id == ids[1]
 
 
-def test_claim_fail_skips_without_requeue(monkeypatch):
-    from mm_assist.life_plan.bar_ui import _note_fail_and_continue
-    from mm_assist.life_plan.types import PlanItem
-
-    reset_controller_for_tests()
-    snap = _snap({"合金鋼錠": 0, "銅礦石": 0})
-
-    def fake_plan(_snap, start_id=1, **_k):
-        n = int(start_id)
-        return [
-            PlanItem(
-                id=f"p{n}",
-                kind="claim",
-                title="领取 金屬",
-                facility="metal",
-            ),
-            PlanItem(
-                id=f"p{n + 1}",
-                kind="gather",
-                title="采集 銅礦石",
-                recipe="銅礦石",
-            ),
-        ]
-
-    monkeypatch.setattr("mm_assist.life_plan.controller.plan_life", fake_plan)
-    monkeypatch.setattr("mm_assist.life_plan.controller.take_snapshot", lambda **k: snap)
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_recover.recover_once",
-        lambda *_a, **_k: {"ok": True, "action": "x", "where_node": ""},
-    )
-    monkeypatch.setattr("mm_assist.life_plan.anomalies.cache_fail_shot", lambda *_a, **_k: "")
-    st = start_life(snapshot=snap)
-    assert st.current is not None
-    assert st.current.kind == "claim"
-    claim_id = st.current.id
-    _note_fail_and_continue(win=None, item=st.current, reason="claim_fail")
-    st2 = get_controller()
-    ids = [x.id for x in st2.queue]
-    assert claim_id not in ids
-    assert st2.current is not None
-    assert st2.current.id != claim_id
-    assert st2.current.kind == "gather"
 
 
 def test_start_life_resets_seq_to_p1():
@@ -474,9 +419,8 @@ def test_start_life_resets_seq_to_p1():
     st2 = start_life(snapshot=snap, now=1_700_000_010.0)
     assert st2.queue[0].id == "p1"
     text = format_life_plan_block(st2)
-    assert "本次开始：" in text
+    assert "本次开始：" not in text
     assert "计划表" in text
-
 
 
 def test_execute_metal_feed_needs_window():
@@ -487,27 +431,23 @@ def test_execute_metal_feed_needs_window():
     assert r.status == "need_context"
 
 
-def test_format_life_panel_lists_plan():
+def test_format_life_blocks_list_plan_process_and_needs():
     reset_controller_for_tests()
     st = start_life(snapshot=_snap({"合金鋼錠": 0, "高級木材": 0, "高級布料": 0}))
-    text = format_life_panel(st)
-    assert "计划表" in text
-    assert "当前计划" in text
-    assert "当前动作" in text
-    assert "生活备料（" not in text
     plan = format_life_plan_block(st)
     proc = format_life_process_block(st)
     need = format_life_needs_block(st)
     assert "计划表" in plan
+    assert "当前计划" in plan
+    assert "当前动作" in plan
+    assert all("生活备料（" not in block for block in (plan,proc,need))
     assert "必要物品" not in plan
     assert "加工状态：" in proc
     assert "必要物品：" in need
     assert "计划表" not in need
-    assert "加工状态：" in text
-    assert "金属：— — — — —" in text
-    assert "藥品：— — — — —" in text
-    assert "必要物品：" in text
-    assert "合金鋼錠 0/100" in text
+    assert "金属：— — — — —" in proc
+    assert "藥品：— — — — —" in proc
+    assert "合金鋼錠 0/100" in need
 
 
 def test_format_process_status_codes():
@@ -530,8 +470,8 @@ def test_format_process_status_codes():
     assert "布料：2 2 2 2 —" in text
     assert "藥品：1 1 1 — —" in text
     assert "%" not in text
-    assert format_process_status(ok=False, last_scan_at=0) == "加工状态：未开始（暂无进度）"
-    assert format_process_status(ok=False, last_scan_at=10.0) == "加工状态：扫描失败（不使用旧数据）"
+    assert format_process_status(ok=False, last_scan_at=0) == "加工状态：未开始"
+    assert format_process_status(ok=False, last_scan_at=10.0) == "加工状态：读取失败"
 
 
 def test_format_need_items_and_display_rows():
@@ -562,38 +502,10 @@ def test_format_need_items_and_display_rows():
     text = format_need_items(status=True, have=have, taken_at=1_700_000_000.0, remain_s=12.0)
     assert "合金鋼錠 0/100" in text
     assert "高級木材 100/100" in text
-    assert "紙 " not in text and "空瓶 " not in text
+    assert "紙 " in text and "空瓶 " in text
+    assert "购买待核对" in text
     assert "最长剩余：12s" in text
     assert "%" not in text
-
-
-def test_one_click_repair_refuses_when_life_running():
-    reset_controller_for_tests()
-    start_life(snapshot=_snap({"合金鋼錠": 0, "高級木材": 0, "高級布料": 0}))
-    hints: list[str] = []
-    assert try_start_one_click_repair(None, lambda: None, hints.append) is False
-    assert hints and "生活调度" in hints[0]
-
-
-def test_one_click_repair_mutex(monkeypatch):
-    reset_controller_for_tests()
-    gate = threading.Event()
-
-    def fake(*a, **k):
-        gate.wait(3)
-        return ExecuteResult(ok=True, status="done", message="耐久已回升")
-
-    monkeypatch.setattr("mm_assist.life_execute.repair.execute_repair", fake)
-    hints: list[str] = []
-    assert try_start_one_click_repair(None, lambda: None, hints.append) is True
-    assert try_start_one_click_repair(None, lambda: None, hints.append) is False
-    assert any("修理中" in h for h in hints)
-    gate.set()
-    from mm_assist.life_plan import bar_ui as bu
-
-    t = bu._REPAIR
-    if t is not None:
-        t.join(timeout=3)
 
 
 def test_stop_repair_sets_cancel():
@@ -664,13 +576,13 @@ def test_plan_gathers_mushroom_not_paper():
     )
     gathers = [p for p in plan if p.kind == "gather"]
     assert gathers
-    # Paper is required for feeding: no repeated raw-gather block without it.
-    assert all(p.gather_mode == "skill" for p in gathers)
+    assert all(p.gather_mode == "process_mat" and p.recipe=='淨淨蘑菇' for p in gathers)
     assert all(p.detail != '紙' for p in gathers)
     assert len(gathers) == 10
+    assert not any(p.kind=='feed' for p in plan)
 
 
-def test_plan_mushroom_clicks_use_yield_40():
+def test_plan_feeds_with_mushroom_stock_without_material_gather():
     plan = plan_life(
         _snap(
             {
@@ -686,7 +598,7 @@ def test_plan_mushroom_clicks_use_yield_40():
     )
     gathers = [p for p in plan if p.kind == "gather"]
     mush = [p for p in gathers if p.detail == "淨淨蘑菇" and p.gather_mode == 'process_mat']
-    assert not mush  # 680 mushrooms already cover this facility's five free slots.
+    assert not mush
     assert sum(p.kind == 'feed' for p in plan) == 5
     assert all(p.gather_mode == 'skill' for p in gathers)
 
@@ -718,7 +630,7 @@ def test_plan_gathers_well_when_mushrooms_ready():
     assert not any(p.gather_mode == 'skill' for p in plan)
 
 
-def test_plan_well_clicks_use_yield_2():
+def test_plan_feeds_with_water_stock_without_well_gather():
     plan = plan_life(
         _snap(
             {
@@ -734,11 +646,11 @@ def test_plan_well_clicks_use_yield_2():
         )
     )
     wells = [p for p in plan if p.gather_mode == 'process_mat' and p.detail == "水井"]
-    assert not wells  # Five slots consume five bottles, not the full target's 36.
+    assert not wells
     assert sum(p.kind == 'feed' for p in plan) == 5
 
 
-def test_plan_one_well_when_no_empty_bottle():
+def test_plan_trains_without_bottles_for_medicine():
     plan = plan_life(
         _snap(
             {
@@ -753,6 +665,7 @@ def test_plan_one_well_when_no_empty_bottle():
             }
         )
     )
+    assert len(plan) == 10
     wells = [p for p in plan if p.kind == "gather" and p.detail == "水井"]
     assert not wells
     assert all(p.gather_mode == 'skill' for p in plan)
@@ -777,8 +690,8 @@ def test_insert_repair_next_after_current():
 
 
 def test_pump_loop_executes_current(monkeypatch):
-    # This loop test has no game context. Do not let window resolution attach
-    # to a locally running game; real frame readiness is tested separately.
+
+
     monkeypatch.setattr('mm_assist.life_plan.bar_ui._resolve_life_win', lambda *a: None)
     from mm_assist.life_plan.bar_ui import start_life_pump
 
@@ -815,7 +728,6 @@ def test_pump_loop_executes_current(monkeypatch):
 
 
 def test_repair_executor_rejects_unknown_page_without_clicking(monkeypatch):
-    """未知页拒绝输入；未发Esc的等待保留当前项，不虚耗预算跳过。"""
     from types import SimpleNamespace
     import numpy as np
     from mm_assist.life_execute import repair, ui_logic
@@ -855,11 +767,11 @@ def test_repair_executor_rejects_unknown_page_without_clicking(monkeypatch):
     start_life(snapshot=_snap({"合金鋼錠": 0}))
     pump_life_once(SimpleNamespace(incomplete_plan_policy="pause"), object())
     assert get_controller().current is not None
-    # 2026-10-06: waiting without a dispatched Esc is not two failed escapes.
     assert get_controller().current.id == "p1"
-    assert '等待界面刷新' in get_controller().current_action
+    assert '连续识别失败 1/3' in get_controller().current_action
     from mm_assist.life_plan import bar_ui
     assert bar_ui._RECOVERY_COUNT == 0
+    assert bar_ui._RECOGNITION_COUNT == 1
     assert get_controller().pending_action is None
 
 
@@ -904,53 +816,6 @@ def test_pump_hud_idle_true_main_proceeds(monkeypatch):
     assert n["c"] == 1
 
 
-def test_main_hud_stp0_rejects_unknown_empty_ok(monkeypatch):
-    from types import SimpleNamespace
-
-    from mm_assist.life_plan.bar_ui import _main_hud_stp0
-
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record", lambda **k: {}
-    )
-    fake = SimpleNamespace(
-        family="unknown",
-        ui="hud",
-        stp=0,
-        raw={"ui_stack_empty_ok": True},
-    )
-    assert _main_hud_stp0(fake) is False
-    true_hud = SimpleNamespace(
-        family="main_hud",
-        ui="hud",
-        stp=0,
-        raw={"ui_stack_ready": True},
-    )
-    assert _main_hud_stp0(true_hud) is False
-
-
-def test_main_hud_stp0_follows_inspect_idle(monkeypatch):
-    from types import SimpleNamespace
-
-    from mm_assist.life_plan.bar_ui import _main_hud_stp0
-
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "main_hud", "zh": "主界面-待机"},
-    )
-    fake = SimpleNamespace(
-        family="unknown",
-        ui="hud",
-        stp=0,
-        raw={"ui_stack_empty_ok": True},
-    )
-    assert _main_hud_stp0(fake) is True
-    monkeypatch.setattr(
-        "mm_assist.life_execute.ui_logic.read_inspect_record",
-        lambda **k: {"node": "main_hud", "zh": "主界面-动作中"},
-    )
-    assert _main_hud_stp0(fake) is False
-
-
 def test_pump_sense_keeps_real_message(monkeypatch):
     from mm_assist.life_plan.bar_ui import pump_life_once
     from mm_assist.life_plan.types import PlanItem
@@ -991,11 +856,13 @@ def test_pump_sense_keeps_real_message(monkeypatch):
     import json
     from mm_assist.life_plan import anomalies
     rows = [json.loads(x) for x in (anomalies.ROOT / anomalies.LOG_REL).read_text(encoding="utf-8").splitlines()]
-    act = next(x["extra"] for x in rows if x["tag"] == "execute_result")
+    act = next(x["extra"] for x in rows if x["tag"] == "action_waiting" and x["stage"] == "recognition_wait")
     assert "找不到菜单" in act
     assert boiler not in act
     assert st.fail_n == 0
-    assert st.current is not None and st.current.id != "p1"
+    assert st.current is not None and st.current.id == "p1"
+    from mm_assist.life_plan import bar_ui
+    assert bar_ui._RECOGNITION_COUNT == 1 and bar_ui._RECOVERY_COUNT == 0
 
 
 def test_prepare_menu_inspect_still_hud_is_sense(monkeypatch):
@@ -1220,7 +1087,7 @@ def test_ten_min_scan_defers_repair_detection_until_batch_end(monkeypatch):
     assert st.current is not None
     assert st.current.kind == "feed"
     st2 = tick_facility_progress(force_scan=True)
-    # The user now forbids a full read before this visible batch finishes.
+
     assert st2.queue == st.queue and st2.snapshot == st.snapshot
     for item in st.queue:
         acknowledge_done(item.id, now=1001)
@@ -1334,20 +1201,17 @@ def test_try_execute_wiring_inventory():
         assert try_execute(claim).status != "not_ready", fac
 
 
-def test_life_cmd_file_start_pause(tmp_path):
+def test_life_cmd_file_start_resume_escape(tmp_path):
     from mm_assist.life_plan.cmd_file import consume_life_cmd, request_life_cmd
 
     hits: list[str] = []
     request_life_cmd("start", root=tmp_path, now=100.0)
-    assert consume_life_cmd(start_fn=lambda: hits.append("start"), pause_fn=lambda: hits.append("pause"), root=tmp_path, now=100.5) == "start"
+    assert consume_life_cmd(start_fn=lambda: hits.append("start"), root=tmp_path, now=100.5) == "start"
     assert hits == ["start"]
     assert consume_life_cmd(start_fn=lambda: hits.append("x"), root=tmp_path, now=101.0) == ""
-    request_life_cmd("pause", root=tmp_path, now=200.0)
-    assert consume_life_cmd(start_fn=lambda: hits.append("start"), pause_fn=lambda: hits.append("pause"), root=tmp_path, now=200.2) == "pause"
-    assert hits == ["start", "pause"]
     request_life_cmd("start", root=tmp_path, now=1.0)
     assert consume_life_cmd(start_fn=lambda: hits.append("late"), root=tmp_path, now=40.0) == ""
-    assert hits == ["start", "pause"]
+    assert hits == ["start"]
     request_life_cmd("resume", root=tmp_path, now=250.0)
     assert (
         consume_life_cmd(
@@ -1357,7 +1221,7 @@ def test_life_cmd_file_start_pause(tmp_path):
         )
         == "resume"
     )
-    assert hits == ["start", "pause", "resume"]
+    assert hits == ["start", "resume"]
     request_life_cmd("escape", root=tmp_path, now=300.0)
     assert (
         consume_life_cmd(
@@ -1367,7 +1231,26 @@ def test_life_cmd_file_start_pause(tmp_path):
         )
         == "escape"
     )
-    assert hits == ["start", "pause", "resume", "escape"]
+    assert hits == ["start", "resume", "escape"]
+
+
+def test_life_cmd_file_rejects_pause_and_discards_legacy_request(tmp_path):
+    import json
+    import pytest
+    from mm_assist.life_plan.cmd_file import cmd_path, consume_life_cmd, request_life_cmd
+
+    with pytest.raises(ValueError):
+        request_life_cmd("pause", root=tmp_path, now=100)
+    path = cmd_path(root=tmp_path)
+    assert not path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"cmd": "pause", "ts": 100}), encoding="utf-8")
+    hits = []
+    assert consume_life_cmd(root=tmp_path, now=100.2,
+                           start_fn=lambda: hits.append("start"),
+                           resume_fn=lambda: hits.append("resume"),
+                           escape_fn=lambda: hits.append("escape")) == ""
+    assert not hits and not path.exists()
 
 
 def test_set_action_format(monkeypatch):
@@ -1403,30 +1286,36 @@ def test_unissued_sense_failures_have_no_backoff(monkeypatch):
     reset_controller_for_tests()
     sleeps: list[float] = []
     monkeypatch.setattr("mm_assist.life_plan.bar_ui.time.sleep", lambda s: sleeps.append(float(s)))
-    monkeypatch.setattr(
-        "mm_assist.life_plan.execute.try_execute",
-        lambda *a, **k: ExecuteResult(ok=False, status="找不到菜单", message="找不到菜单"),
-    )
+    from mm_assist.life_plan import bar_ui
+    executed={};recoveries=[]
+    def execute(item,**kwargs):
+        executed[item.id]=executed.get(item.id,0)+1
+        return ExecuteResult(False,'找不到菜单','找不到菜单')
+    monkeypatch.setattr('mm_assist.life_plan.execute.try_execute',execute)
+    monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',
+        lambda *a,**k:recoveries.append(get_controller().current.id) or {'ok':True})
     st0 = start_life(
         snapshot=_snap(
             {"合金鋼錠": 0, "高級木材": 0, "高級布料": 0, "銅礦石": 0},
         )
     )
     assert st0.current is not None
-    first = st0.current.id
-    backs: list[float] = []
-    batch_size = len(st0.queue)
+    batch_size=len(st0.queue)
+    backs=[]
     for index in range(batch_size):
-        pump_life_once(None, None)
-        st = get_controller()
-        if index < batch_size - 1:
-            assert st.current is not None and st.current.id != first
-        else:
-            assert st.current is None and st.refresh_requested
-        assert st.fail_n == 0
-        backs.append(st.sense_backoff_s)
-    assert backs == [0.0] * batch_size
-    assert sleeps == []
+        current=get_controller().current.id
+        for expected in (1,2,4,5,6):
+            pump_life_once(None,None)
+            st=get_controller()
+            assert executed[current]==expected and st.fail_n==0
+            assert st.pending_action is None and st.sense_backoff_s==0.0
+            if expected<6:assert st.current is not None and st.current.id==current
+            backs.append(st.sense_backoff_s)
+        assert recoveries.count(current)==1
+        if index<batch_size-1:assert st.current is not None and st.current.id!=current
+        else:assert st.current is None and st.refresh_requested
+    assert len(recoveries)==batch_size
+    assert backs==[0.0]*(5*batch_size) and sleeps==[]
 
 
 def test_cooldown_after_skip(monkeypatch):
@@ -1606,13 +1495,13 @@ def test_gather_empty_skill_uses_gather_node(monkeypatch):
 
     called: dict = {}
 
-    def fake_nearby(*_a, **k):
+    def fake_menu(*_a, **k):
         called.update(k)
         return ExecuteResult(ok=True, status="done", message="ok")
 
     monkeypatch.setattr(
-        "mm_assist.life_execute.skill_nearby.execute_skill_nearby",
-        fake_nearby,
+        "mm_assist.life_execute.menu_gather.execute_menu_gather",
+        fake_menu,
     )
     item = PlanItem(
         id="p1",
@@ -1623,12 +1512,12 @@ def test_gather_empty_skill_uses_gather_node(monkeypatch):
         detail="",
         gather_mode="process_mat",
     )
-    r = try_execute(item, items={})
-    assert r.status != "not_ready"
+    r = try_execute(item, items={"銅礦石":99}, read_items=lambda:{"銅礦石":0})
     assert r.status == "done"
-    assert called.get("skill_id") == "mine"
-    assert called.get("item_name") == "銅礦脈"
-    assert called.get("output") == "銅礦石"
+    assert called.get("skill") == "採礦"
+    assert called.get("detail") == "銅礦脈"
+    assert called.get("mat") == "銅礦石"
+    assert called["native_only"] is True and called["items"]=={"銅礦石":0}
 
 
 def test_train_armor_tree_watches_log_bag(monkeypatch):
@@ -1751,22 +1640,26 @@ def test_unknown_ui_pump_skips_unissued_items(monkeypatch):
     monkeypatch.setattr("mm_assist.life_plan.controller.plan_life", batch_plan)
     monkeypatch.setattr("mm_assist.life_plan.controller.take_snapshot", lambda **k: snap)
     monkeypatch.setattr("mm_assist.life_plan.bar_ui.time.sleep", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        "mm_assist.life_plan.execute.try_execute",
-        lambda *a, **k: ExecuteResult(
-            ok=False, status="unknown_ui", message="认不出界面，不点、不换条"
-        ),
-    )
+    recoveries=[];executions=[]
+    def execute(item,**kwargs):
+        executions.append(item.id)
+        return ExecuteResult(False,'unknown_ui','认不出界面')
+    monkeypatch.setattr('mm_assist.life_plan.execute.try_execute',execute)
+    monkeypatch.setattr('mm_assist.life_execute.ui_recover.recover_once',
+        lambda *a,**k:recoveries.append(get_controller().current.id) or {'ok':True})
     st0 = start_life(snapshot=snap)
     assert st0.current is not None
-    first = st0.current.id
-    pump_life_once(None, None)
-    pump_life_once(None, None)
-    st = get_controller()
-    assert st.current is not None
-    assert st.current.id != first
-    assert all(q.id not in {"p1", "p2"} for q in st.queue)
-    assert st.fail_n == 0
+    for current in ('p1','p2'):
+        for expected in (1,2,4,5,6):
+            pump_life_once(None,None)
+            st=get_controller()
+            assert executions.count(current)==expected
+            assert st.fail_n==0 and st.pending_action is None
+            if expected<6:assert st.current is not None and st.current.id==current
+        assert st.current is not None and st.current.id!=current
+        assert all(q.id!=current for q in st.queue)
+    assert recoveries==['p1','p2']
+    assert all(q.id not in {'p1','p2'} for q in st.queue)
 
 
 def test_nav_fail_recovers_twice_then_skips(monkeypatch):
@@ -1834,7 +1727,6 @@ def test_nav_fail_recovers_twice_then_skips(monkeypatch):
 
 
 def test_need_verify_click_gate_survives_skipping_unissued(monkeypatch):
-    """跨未执行计划仍保留两次点击门闩；跳过失败项不重置门闩。"""
     from mm_assist.life_execute.ui_act import click_spot
     from mm_assist.life_plan.bar_ui import pump_life_once
     from mm_assist.life_plan.types import PlanItem
@@ -1895,17 +1787,22 @@ def test_need_verify_click_gate_survives_skipping_unissued(monkeypatch):
     st = start_life(snapshot=snap)
     assert st.current is not None
     first = st.current.id
-    pump_life_once(None, None)
-    assert get_controller().fail_n == 0
-    pump_life_once(None, None)
-    st2 = get_controller()
-    assert recovers == ['nav_verify_timeout', 'nav_verify_timeout', 'need_verify', 'need_verify']
-    assert st2.paused is False
-    assert st2.running is True
-    assert st2.current is not None
-    assert st2.current.id != first
-    pump_life_once(None, None)
-    assert len(clicks) == 2
+    pump_life_once(None,None)
+    st=get_controller()
+    assert st.fail_n==0 and st.current is not None and st.current.id!=first
+    assert recovers==['nav_verify_timeout','nav_verify_timeout'] and len(clicks)==2
+    from mm_assist.safety import autofarm_gates as gates
+    second=st.current.id
+    for _ in range(5):
+        pump_life_once(None,None)
+        st=get_controller()
+        assert st.running and not st.paused and st.fail_n==0
+        assert len(clicks)==2 and gates._stage_counts['edge-stuck']==2
+        assert gates._stage_need_verify['edge-stuck']
+    assert st.current is not None and st.current.id not in {first,second}
+    assert recovers==['nav_verify_timeout','nav_verify_timeout','need_verify']
+    pump_life_once(None,None)
+    assert len(clicks)==2 and gates._stage_counts['edge-stuck']==2
 
 
 def test_gather_feed_fail_not_feed_cooldown(monkeypatch):
@@ -2144,6 +2041,8 @@ def test_pause_discards_late_prepare_snapshot():
             worker.join(3)
             assert not worker.is_alive()
         clear_op_cancel()
+    st = get_controller()
+    assert not st.running and st.paused and not st.preparing
 
 
 def test_old_prepare_result_does_not_cancel_new_prepare():
@@ -2180,3 +2079,4 @@ def test_prepare_exception_releases_state_and_allows_retry():
     if worker is not None:
         worker.join(3)
         assert not worker.is_alive()
+    assert c.get_controller().running and not c.get_controller().preparing

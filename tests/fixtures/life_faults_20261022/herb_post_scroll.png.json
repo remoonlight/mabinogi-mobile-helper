@@ -1,0 +1,6 @@
+{
+  "source": "logs/life_fail_shots/item_list_unknown_20261022T062922Z.png",
+  "fixture": "tests\\fixtures\\life_faults_20261022\\herb_post_scroll.png",
+  "sha256": "79cf0ef0f70b4c86b40f05cb50e304fd8220233036a81024cacea0552d048105",
+  "transform": "original game_frame; no crop or resize"
+}

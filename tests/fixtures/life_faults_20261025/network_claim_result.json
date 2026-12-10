@@ -1,0 +1,7 @@
+{
+  "source": "logs/life_fail_shots/input_layer_wait_20261024T165357Z.png",
+  "sha256": "7b04bffeb8945588f0a1fd4a843f239e776014d39d5c2339ad52241710744310",
+  "watch_pid": 93056,
+  "run_started_at": 1792860525.051363,
+  "transform": "byte-for-byte raw frame; no crop or repaint"
+}

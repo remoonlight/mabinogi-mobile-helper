@@ -38,6 +38,23 @@
         1356
       ],
       "coordinate_source": "Native game_frame p72 repair-complete frame; complete 結束對話 text only, no inferred coordinates."
+    },
+    {
+      "template": "knowledge/ui/repair/05d_end_dialog_label_1920x1431.png",
+      "source": "tests/fixtures/repair/nerys_end_20261127.png",
+      "source_sha256": "c4e46c12e41f9a1ef7788b2c7b784dadecef8d2c5ea6aeee8b3ae4e2a60e9429",
+      "template_sha256": "754931c8369e6557b066340d957bdc304e8ac02c70db3751e74000bb21b07152",
+      "source_size": [
+        1920,
+        1431
+      ],
+      "crop_box": [
+        1077,
+        1312,
+        1202,
+        1347
+      ],
+      "coordinate_source": "Native game_frame failure end_20261126T161415Z (2026-11-27 00:14:15 Asia/Shanghai), watch 19896, run 1795709520.3530684 p1. Complete 結束對話 label only; original frame preserved byte for byte."
     }
   ]
 }

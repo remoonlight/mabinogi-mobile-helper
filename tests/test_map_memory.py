@@ -1,4 +1,4 @@
-"""Maps register as listeners rather than stacking players; reject retained objects."""
+from mm_assist.platform import match as _image_match
 import time
 from types import SimpleNamespace as NS
 
@@ -7,6 +7,12 @@ import pytest
 from mm_assist.life_execute import ui_logic
 from mm_assist.life_plan import node_inspect
 from mm_assist.memory.readers import ui_stack as stack
+from scalar_memory import install_scalar_memory
+
+
+@pytest.fixture(autouse=True)
+def forbid_pixels(monkeypatch):
+    monkeypatch.setattr(_image_match, 'match_template', lambda *a, **kw: pytest.fail('map regression requested image matching'))
 
 
 @pytest.fixture
@@ -24,8 +30,9 @@ def memory(monkeypatch):
     monkeypatch.setattr(stack, 'read_u32', lambda h,p:values.get(p))
     monkeypatch.setattr(stack, 'read_u8', lambda h,p:values.get(p))
     monkeypatch.setattr(stack, 'klass_simple_name', lambda h,p,o:names.get(p,''))
+    install_scalar_memory(monkeypatch,stack,ptrs,values,byte_addresses=(0x500f8,0x500f9,0x70020))
     yield reader, ptrs, values, names
-    reader._h = None  # Mock handle never reaches Windows cleanup.
+    reader._h = None
 
 
 def test_live_map_listener_needs_current_registration_and_live_resource(memory):
@@ -75,12 +82,9 @@ def test_reader_to_navigation_uses_listener_map_without_image_or_ocr(memory, mon
     reader, _, _, _ = memory
     monkeypatch.setattr(reader, '_ensure', lambda:True)
     reader._state_stacks = [0x12000]
-    monkeypatch.setattr(reader, '_ensure_state_stacks', lambda:None)
+    monkeypatch.setattr(reader, '_ensure_state_stacks', lambda: True)
     monkeypatch.setattr(reader, '_names_from_state_lists', lambda:(['TutorialTooltipUIState'],None))
     monkeypatch.setattr(reader, '_players_for_read', lambda *a,**k:([],0x10000))
-    for method in ('_tmpl','_ocr_blob','_inspect_map_how'):
-        monkeypatch.setattr(node_inspect, method,
-                            lambda *a,**kw:pytest.fail('active map needs no visual recognition'))
     snap = reader.read(force=True)
     assert 'MapUIInstance' in snap.names and snap.map_identity == (0x50000,0x60000,0x70000)
     where = ui_logic.resolve_navigation(object(), reader=reader)
@@ -99,7 +103,7 @@ def test_map_listener_never_promotes_covering_stack(memory, monkeypatch, cover):
     reader, _, _, _ = memory
     monkeypatch.setattr(reader, '_ensure', lambda:True)
     reader._state_stacks = [0x12000]
-    monkeypatch.setattr(reader, '_ensure_state_stacks', lambda:None)
+    monkeypatch.setattr(reader, '_ensure_state_stacks', lambda: True)
     monkeypatch.setattr(reader, '_names_from_state_lists', lambda:([cover],None))
     monkeypatch.setattr(reader, '_players_for_read', lambda *a,**k:([],0x10000))
     snap = reader.read(force=True)
@@ -107,7 +111,7 @@ def test_map_listener_never_promotes_covering_stack(memory, monkeypatch, cover):
 
 
 @pytest.mark.parametrize('fault', ['stale','future','unready','reused','invalid','covered'])
-def test_invalid_map_fact_keeps_existing_visual_path(fault):
+def test_invalid_map_fact_waits_for_current_native_detail(fault):
     view = NS(ui_stack_names=['MapUIInstance'], ui_stack_ready=True,
               ui_stack_ts=time.time(), map_identity=(0x50000,0x60000,0x70000))
     if fault == 'stale': view.ui_stack_ts -= 10
@@ -117,7 +121,7 @@ def test_invalid_map_fact_keeps_existing_visual_path(fault):
     if fault == 'invalid': view.map_identity = (0,1,2)
     if fault == 'covered': view.ui_stack_names += ['UnknownPopup']
     assert not node_inspect._map_node_from_view(view)
-    assert node_inspect.inspect_needs_grab('map',view)
+    assert not node_inspect.inspect_needs_grab('map',view)
 
 
 def test_map_fact_clears_on_close_or_unready_stack():
@@ -136,15 +140,17 @@ def test_map_fact_clears_on_close_or_unready_stack():
         assert ms.map_identity is None
 
 
-@pytest.mark.parametrize('map_type,node', [(None,'map'),(1,'map'),(2,'map'),(3,'map')])
-def test_listener_never_upgrades_generic_map_enum_to_specific_region(map_type,node,monkeypatch):
-    monkeypatch.setattr(node_inspect,'_inspect_map_how',lambda *a:pytest.fail('no visual map refinement'))
-    view = NS(ui_stack_names=['MapUIInstance'],ui_stack_ready=True,ui_stack_ts=time.time(),
-              map_identity=(0x50000,0x60000,0x70000),map_type=map_type)
+def test_listener_identity_does_not_read_generic_scene_map_type():
+    class CurrentMapView(NS):
+        @property
+        def map_type(self):
+            pytest.fail('current map listener queried the generic scene map type')
+    view = CurrentMapView(ui_stack_names=['MapUIInstance'],ui_stack_ready=True,ui_stack_ts=time.time(),
+                         map_identity=(0x50000,0x60000,0x70000))
     result = node_inspect.compute_inspect(object(),view=view)
-    assert result['node'] == node and result['source'] == 'stack+mem' and result['map_mem']
-    assert node_inspect._stack_sn_from_mem(view) == node
-    assert ui_logic.node_from_mem(view)[0] == node
+    assert result['node'] == 'map' and result['source'] == 'stack+mem' and result['map_mem']
+    assert node_inspect._stack_sn_from_mem(view) == 'map'
+    assert ui_logic.node_from_mem(view)[0] == 'map'
 
 
 def test_navigation_rejects_map_closed_or_reopened_during_read():

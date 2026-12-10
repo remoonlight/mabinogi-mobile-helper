@@ -5,29 +5,28 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-FacilityId = Literal["metal", "wood", "cloth", "medicine"]
+FacilityId = Literal["metal", "wood", "cloth", "medicine", "food"]
 PlanKind = Literal["repair", "claim", "feed", "gather"]
 GatherMode = Literal["process_mat", "skill"]
 
 TARGETS = ("合金鋼錠", "高級木材", "高級布料")
-FACILITY_ORDER: tuple[FacilityId, ...] = ("metal", "wood", "cloth", "medicine")
+FACILITY_ORDER: tuple[FacilityId, ...] = ("metal", "wood", "cloth", "medicine", "food")
 FACILITY_TARGET: dict[FacilityId, str] = {
     "metal": "合金鋼錠",
     "wood": "高級木材",
     "cloth": "高級布料",
     "medicine": "淨淨蘑菇汁液",
+    "food": "飯",
 }
-SLOT_CAP = 5  # 旧快照及未传容量的调用沿用原口径。
+SLOT_CAP = 5
 CLAIM_DONE_MIN = 3
 FACILITY_SCAN_INTERVAL_S = 600.0
 PLAN_CAP = 10
-CYCLE_SIZE = 100
 CYCLE_SIZES: dict[str, int] = {
     "合金鋼錠": 100,
     "高級木材": 100,
     "高級布料": 100,
 }
-SNAPSHOT_TTL_S = 600.0
 DURABILITY_REPAIR_BELOW = 1.0
 
 
@@ -72,6 +71,8 @@ class LifeSnapshot:
     taken_at: float = 0.0
     evidence: dict = field(default_factory=dict)
     facility_slot_caps: dict[FacilityId, int] | None = None
+    storage_items: dict[str, dict[str, int]] | None = None
+    storage_error: str = ""
 
 
 @dataclass(frozen=True)

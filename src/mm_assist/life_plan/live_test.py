@@ -1,4 +1,3 @@
-"""状态栏内的单场景实机验收；复用正式执行器，一次租约、一次执行、不自动重试。"""
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +13,7 @@ from typing import Callable
 
 from mm_assist.config import ROOT
 from mm_assist.life_plan.recipes import GATHER_NODE, RECIPES, RETIRED_ITEMS, SKILL_GATHER, TRAINING_UPGRADES, can_afford
-from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, PlanItem, SkillGrowth, facility_slot_cap
+from mm_assist.life_plan.types import ExecuteResult, LifeSnapshot, PlanItem, SkillGrowth, facility_slot_cap, FACILITY_ORDER
 from mm_assist.perception.item_sense import fold_zh
 
 GATHER_VERIFY_S = 90.0
@@ -29,7 +28,7 @@ def scenarios() -> dict[str, PlanItem]:
     out.update({f"feed:{name}": PlanItem("test", "feed", f"投料 {name}", recipe=name, facility=rec.facility)
                 for name, rec in RECIPES.items()})
     out.update({f"claim:{fac}": PlanItem("test", "claim", f"领取 {fac}", facility=fac)
-                for fac in ("metal", "wood", "cloth", "medicine")})
+                for fac in FACILITY_ORDER})
     upgrades = ((skill, detail) for skill, tiers in TRAINING_UPGRADES.items()
                 for _, detail in tiers)
     for skill, detail in (*SKILL_GATHER, *upgrades):
@@ -38,14 +37,17 @@ def scenarios() -> dict[str, PlanItem]:
     from mm_assist.perception.item_sense import GATHER_SKILL_IDS, iter_tier_items
 
     nav_targets = [
-        "main_hud", "system_menu", "profile", "life_grid", "inventory",
+        "main_hud", "system_menu", "profile", "life_grid", "inventory", "dungeon_list", "abyss_select",
         "craft_hub", "craft_quick", "craft_make", "craft_alchemy", "insect_items",
+        "insect_recipe:獨角仙", "insect_recipe:滴答螢火蟲",
         "obtain_method:wood:樹液",
         "item_info:wood:樹液",
-        "facility:metal", "facility:wood", "facility:cloth", "facility:medicine",
+        "facility:metal", "facility:wood", "facility:cloth", "facility:medicine", "facility:food",
         "facility_recipe:metal:鋼錠", "facility_recipe:wood:木材",
+        "facility_recipe:wood:柔軟木材",
         "facility_recipe:cloth:布料", "facility_recipe:medicine:淨淨蘑菇孢子",
     ]
+    nav_targets.extend(f'facility_recipe:food:{name}' for name,rec in RECIPES.items() if rec.facility=='food')
     nav_targets.extend(f"gather_skill:{sid}" for sid in GATHER_SKILL_IDS)
     nav_targets.extend(f"item_info:{row['skill_id']}:{row['name']}" for row in iter_tier_items()
                        if row['name'] not in RETIRED_ITEMS)
@@ -62,6 +64,7 @@ def parse_nav_detail(detail: str) -> tuple[str, str, str, str]:
     parts = [p for p in str(detail or "").split(":") if p != ""]
     target = parts[0] if parts else ""
     rest = parts[1:]
+    if target in {'dungeon_list','abyss_select'}:return 'overlay', '', '', ''
     if target == "facility_recipe":
         return target, "", rest[0] if rest else "", rest[1] if len(rest) > 1 else ""
     if target in {"gather_detail", "item_info", "obtain_method"}:
@@ -89,18 +92,40 @@ def _token_in_node(node: str, token: str) -> bool:
     return any(fold_zh(p) == want for p in parts[1:])
 
 
-def insect_items_navigation_node(frame, where, *, captured_at: float) -> str:
+def insect_items_navigation_node(frame, where, *, captured_at: float, recipe: str='') -> str:
     """Independent current-frame proof for the page-only calibration scene."""
     from mm_assist.life_execute.ui_logic import graph_node
-    from mm_assist.perception.insect_obtain_sense import phase
+    from mm_assist.perception.insect_obtain_sense import POTIONS
     if (not getattr(where, 'stack_ready', False)
             or getattr(where, 'stack_sampled_ts', 0) <= captured_at
-            or graph_node(where.node) not in {'craft_shell', 'craft_make', 'craft_items'}):
+            or graph_node(where.node) not in {'craft_shell', 'craft_make', 'craft_items','craft_item_recipe','item_info'}):
         return ''
-    return 'insect_items' if phase(frame, '滴答螢火蟲') == 'items' else ''
+    memory=getattr(where,'mmml_view',None) or {}
+    if recipe:
+        return ('insect_recipe:'+recipe if memory.get('profile')=='craft_recipe'
+                and POTIONS[recipe] in memory.get('texts',()) else '')
+    return 'insect_items' if memory.get('profile')=='craft' and '道具' in memory.get('texts',()) else ''
+
+
+def dungeon_navigation_node(where) -> str:
+    names=list(where.stack_names)
+    return ('dungeon_list' if where.stack_ready and where.node=='overlay'
+            and names.count('DungeonListUIInstance')==names.count('DungeonListUIState')==1
+            and set(names)<={'DungeonListUIInstance','DungeonListUIState','HudUIStepState','TutorialTooltipUIState','UILayerHideState'} else '')
+
+
+def abyss_navigation_node(where) -> str:
+    from mm_assist.memory.readers.overlay_ui import ABYSS_INSTANCE,ABYSS_STATE,ABYSS_STACK_NAMES
+    names=list(where.stack_names);view=getattr(where,'mmml_view',None) or {}
+    return ('abyss_select' if where.stack_ready and where.node=='overlay'
+            and names.count(ABYSS_INSTANCE)==names.count(ABYSS_STATE)==1 and set(names)<=ABYSS_STACK_NAMES
+            and view.get('profile')=='overlay' and view.get('owner_kind')=='abyss_select'
+            and view.get('src')=='mmml' and view.get('present') is True
+            and not view.get('error') and not view.get('diagnostic_only') else '')
 
 
 def nav_page_matched(observed: str, detail: str) -> bool:
+    if detail.startswith('insect_recipe:'):return observed==detail
     from mm_assist.life_execute.ui_logic import graph_node
 
     node = str(observed or "")
@@ -302,38 +327,28 @@ def snapshot_after_execute(
     timeout_s: float | None = None,
     include_skills: bool = False,
 ) -> LifeSnapshot:
-    """gather 非 nav：等主界面待机后再读材料/技能，3s 快照可重试到净增或超时。"""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     if not result.ok:
         return LifeSnapshot(ok=False, error="execution_failed")
     budget = 12.0 if include_skills else SNAP_VERIFY_BUDGET_S
     snap_kw = {"include_tools": include_tools, "include_skills": include_skills}
-    if item.kind == "claim":
-        deadline = clock() + 8.0
-        after = take_snapshot(budget_s=budget, **snap_kw)
-        status, reason = verdict(item, before, after, result)
-        while clock() < deadline and status != "passed":
-            if reason != "claim_not_verified":
-                break
-            sleep(0.4)
-            after = take_snapshot(budget_s=budget, **snap_kw)
-            status, reason = verdict(item, before, after, result)
-        return after
-    if item.kind != "gather":
+    if item.kind not in ("claim", "gather"):
         return take_snapshot(budget_s=budget, **snap_kw)
-    deadline = clock() + float(GATHER_VERIFY_S if timeout_s is None else timeout_s)
-    while clock() < deadline:
-        if _gather_idle(read_ui() or {}):
-            break
-        sleep(0.2)
+    claim = item.kind == "claim"
+    deadline = clock() + (8.0 if claim else float(GATHER_VERIFY_S if timeout_s is None else timeout_s))
+    if not claim:
+        while clock() < deadline:
+            if _gather_idle(read_ui() or {}):
+                break
+            sleep(0.2)
     after = take_snapshot(budget_s=budget, **snap_kw)
     status, reason = verdict(item, before, after, result)
     while clock() < deadline and status != "passed":
-        if reason not in _GATHER_RETRY:
+        if (reason != "claim_not_verified") if claim else (reason not in _GATHER_RETRY):
             break
-        sleep(0.5)
-        if clock() < deadline and not _gather_idle(read_ui() or {}):
+        sleep(0.4 if claim else 0.5)
+        if not claim and clock() < deadline and not _gather_idle(read_ui() or {}):
             while clock() < deadline and not _gather_idle(read_ui() or {}):
                 sleep(0.2)
         after = take_snapshot(budget_s=budget, **snap_kw)
@@ -529,6 +544,7 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
     global _ACTIVE
     item = scenarios()[scenario]
     navigation_only = scenario.startswith("nav:")
+    insect_navigation=scenario=='nav:insect_items' or scenario.startswith('nav:insect_recipe:')
     require_state_watch_running()
     if win is None:
         raise RuntimeError("无游戏窗口")
@@ -580,8 +596,11 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
             frame = grab_client(win)
             capture_ms = round((time.monotonic() - t0) * 1000, 1)
             where = resolve_navigation(frame)
-            node = (insect_items_navigation_node(frame, where, captured_at=captured_at)
-                    if scenario == 'nav:insect_items' else '') or where.node
+            node = (insect_items_navigation_node(frame, where, captured_at=captured_at,
+                        **({'recipe':scenario.rsplit(':',1)[-1]} if scenario.startswith('nav:insect_recipe:') else {}))
+                    if insect_navigation else '') or where.node
+            if scenario=='nav:dungeon_list':node=dungeon_navigation_node(where) or node
+            elif scenario=='nav:abyss_select':node=abyss_navigation_node(where) or node
             return {"node": node, "stack_ready": where.stack_ready,
                     "cost_ms": {"capture": capture_ms, **getattr(where, "cost_ms", {})}}
         current = wait_start_ui(navigation_record if navigation_only else read_inspect_record, stopped=op_cancelled)
@@ -645,7 +664,7 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
                 focus_attempted = True
                 if op_cancelled():
                     raise RuntimeError("cancel")
-                # Capture and recognition finish in the background before this point.
+
                 if not focus_window(win.hwnd, force=True):
                     raise RuntimeError("focus_failed")
                 focused_at = time.monotonic()
@@ -668,11 +687,11 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
             save()
         report["status"] = "running"
         save()
-        if not navigation_only or scenario == 'nav:insect_items':
+        if not navigation_only or insect_navigation:
             evidence.note("wait_stp_pre_lease")
             def start_record():
                 rec = read_inspect_record()
-                if scenario == 'nav:insect_items':
+                if insect_navigation:
                     from mm_assist.life_plan.action_finish import read_completion_stp
                     sample = read_completion_stp()
                     if not sample.fresh or sample.stp != 0:
@@ -697,18 +716,20 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
                 from mm_assist.platform.capture import grab_client
                 from mm_assist.safety.input import click_client, drag_client
                 target, skill, facility, item_name = parse_nav_detail(item.detail)
-                if scenario == 'nav:insect_items':
+                if insect_navigation:
                     from mm_assist.life_execute.insect_obtain import execute_insect_obtain
-                    result = execute_insect_obtain(cfg, win, mat='滴答螢火蟲', entry_only=True,
+                    result = execute_insect_obtain(cfg, win, mat=scenario.rsplit(':',1)[-1] if scenario.startswith('nav:insect_recipe:') else '滴答螢火蟲',
+                        entry_only=scenario=='nav:insect_items',recipe_only=scenario.startswith('nav:insect_recipe:'),
                         grab=lambda: grab_client(win),
                         do_click=lambda x, y: click_client(win, x, y, hold_s=0.08),
+                        do_drag=lambda x0,y0,x1,y1,**kw:drag_client(win,x0,y0,x1,y1,**kw),
                         on_progress=progress)
                 else:
                     result = ensure_node(
                         target, skill_id=skill, facility=facility, item_name=item_name,
                         grab=lambda: grab_client(win),
                         click=lambda x, y: click_client(win, x, y, hold_s=0.08),
-                        drag_fn=lambda x0, y0, x1, y1: drag_client(win, x0, y0, x1, y1),
+                        drag_fn=lambda x0, y0, x1, y1: drag_client(win, x0, y0, x1, y1, end_hold_s=0.4),
                         on_progress=progress,
                     )
         elif item.kind == "repair":
@@ -747,9 +768,8 @@ def run_scenario(cfg, win, scenario: str, on_hint=lambda _: None) -> dict:
         evidence.note("after")
         evidence.capture("after")
         if navigation_only:
-            # An independent final read may land on a short stack rescan even
-            # after navigation confirmed arrival. Wait for fresh evidence only;
-            # never repeat the successful click or reuse its previous reading.
+
+
             observed = wait_start_ui(navigation_record, stopped=op_cancelled, timeout_s=6.0)
             matched = nav_page_matched(str(observed.get("node") or ""), item.detail)
             report.update(status="passed" if result.ok and matched else "failed",

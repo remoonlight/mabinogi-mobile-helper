@@ -96,7 +96,6 @@ def test_incomplete_claim_pauses_without_erasing_slots(monkeypatch):
 @pytest.mark.parametrize('kind',['feed','claim','repair'])
 def test_non_gather_chain_completes_without_stp_wait(monkeypatch,kind):
     first,nxt,calls,tick=setup(monkeypatch,ExecuteResult(True,'done',action_issued=True),kind=kind)
-    monkeypatch.setattr(bar_ui,'_pump_wait_hud_idle',lambda _:True)
     from mm_assist.life_plan import action_finish
     monkeypatch.setattr(action_finish,'read_completion_stp',lambda:(_ for _ in ()).throw(AssertionError('no completion stp read')))
     tick(0,1)
@@ -139,7 +138,7 @@ def test_count_starts_after_all_plan_steps_return(monkeypatch):
     def chain(item,**kwargs):
         kwargs['on_action_issued']()
         assert controller.get_controller().pending_action.idle.zero_since is None
-        clock[0]=10.0  # Further planned steps, including result confirmation.
+        clock[0]=10.0
         assert not controller.observe_action_completion(action_finish.StpSample(0,11,1,True),
             now=10,item_id=item.id,run_started_at=1000)
         assert controller.get_controller().current==first
@@ -159,7 +158,7 @@ def test_repeated_frame_cannot_supply_two_idle_segments():
     idle=IdleSegments()
     for t in (0,1,2,3,4):
         assert not idle.observe(StpSample(0,1,1,True),t)
-    assert idle.zero_since==3  # Lost observation continuity resets the streak.
+    assert idle.zero_since==3
 
 
 @pytest.mark.parametrize('change', ['gap','pid','clock','stamp','invalid_clock'])

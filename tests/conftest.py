@@ -1,7 +1,8 @@
-# -*- coding: utf-8 -*-
 from __future__ import annotations
 
 import pytest
+
+
 
 
 @pytest.fixture(autouse=True)
@@ -18,7 +19,6 @@ def _offline_life_snapshot(monkeypatch):
     """离线快照不得受正在运行的游戏影响；内存单测显式注入读数。"""
     monkeypatch.setattr("mm_assist.life_plan.snapshot.find_game_pid", lambda: None)
     monkeypatch.setattr("mm_assist.life_plan.snapshot.prepare_hints", lambda pid: True)
-    # Synthetic reader handles must never reach OS identity queries.
     monkeypatch.setattr("mm_assist.life_plan.snapshot.read_identity", lambda h, pid:
                         {'pid': pid, 'birth': 'offline-fixture', 'build_id': 'offline-fixture'})
     monkeypatch.setattr("mm_assist.memory.component_hints._birth", lambda pid: (_ for _ in ()).throw(RuntimeError("offline")))
@@ -28,12 +28,14 @@ def _offline_life_snapshot(monkeypatch):
     for reader in ('scene', 'position'):
         monkeypatch.setattr(f"mm_assist.memory.readers.{reader}.read_identity", lambda h, pid:
                             {'pid': pid, 'birth': 'offline-fixture', 'build_id': 'offline-fixture'})
-    # The Life dialog guard must not capture a real window in offline tests.
-    # Dedicated dialog tests replace this with retained actual client pixels.
     import numpy as np
     monkeypatch.setattr("mm_assist.life_plan.game_stop._capture",
                         lambda *a: np.full((720,960,3),30,np.uint8))
     monkeypatch.setattr("mm_assist.life_plan.game_stop._FRAME_FAILURE", None)
+    monkeypatch.setattr("mm_assist.life_plan.game_stop._network_retry_point",lambda frame,win:None)
+    monkeypatch.setattr("mm_assist.life_plan.game_stop._native_stop_fact",
+                        lambda:{"windows":[],"popups":[]})
+    monkeypatch.setattr("mm_assist.perception.network_toast.network_unstable",lambda frame=None,**kw:False)
 
 
 @pytest.fixture(autouse=True)

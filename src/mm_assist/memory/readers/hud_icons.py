@@ -1,123 +1,27 @@
-"""IL2CPP 只读：MainHud 快捷钮（背包 / ESC / 左下 / 右上摄影机）可见态 + Button 本地矩形。
-
-链（dump.cs）：
-  InventoryButtonUIComponent.ui@0x10 → InventoryButtonUI.buttonControl@0x20
-    → MainHudButtonControl.buttonControl@0x28 → ButtonControl → Graphic → RectTransform local@+0xB8
-  可见：buttonState@0x3C（MainHudButtonState: Invalid=0 Show=1 Hide=2 Combat=3）
-       · isMainHudModularUIVisible@0x38 · MainHudButtonControl.currentState@0x38
-
-  MainMenuButtonUIComponent.ui@0x10 → MainMenuButtonUI.buttonControl@0x18 → …
-    可见：isVisible@0x31 · isMainHudModularUIVisible@0x30
-
-  MainHudLeftBottomButtonUIComponent：同 Menu 布局；buttonState@0x34
-
-  MainHudTopRightButtonSetUIComponent.ui@0x10 → … .cameraButtonControl@0x30 → ButtonControl
-    可见：isVisible@0x31
-
-出现机制：各 Component.Update(...) 吃 ``HudUIVisibleComponent`` + 战斗/教程/解锁等，
-写入 Show/Hide/Combat；非独立「Icon_* 贴图指针」。
-
-探针：``python -m mm_assist.tools.il2cpp_hud_main_icons_probe``
-"""
-
+"""当前HUD组件的只读可见态、控件状态与客户区矩形。"""
 from __future__ import annotations
 
+import struct
+import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass,field
 from pathlib import Path
 from typing import Any
 
-from mm_assist.memory.readers.button_hits import (
-    HitRect,
-    _rect_from_graphic,
-    _resolve_graphic_from_button,
-    default_config_path as button_hits_config_path,
-    load_config as load_button_hits_config,
-)
-from mm_assist.memory.readers.ui_tree import default_priority_path, load_priority
-from mm_assist.memory.il2cpp import module_base, parse_int, resolve_klass, scan_klass_objects
-from mm_assist.memory.process import close_handle, find_game_pid, open_process, read_ptr, read_u8, read_u32
+from mm_assist.memory.il2cpp import ui_memory_read_slot
+from mm_assist.memory.process import ProcessReader,MemorySnapshot,read_identity,find_game_pid
+from mm_assist.memory.readers.button_hits import HitRect,overlay_rect,load_config,default_config_path,_rect_dict
+from mm_assist.memory.readers.ui_tree import default_priority_path,load_priority
+from mm_assist.memory.readers.living_skill_ui import _Objects
+from mm_assist.memory.readers.system_containers import current_entity_components
 
-BUTTON_STATE = {0: "Invalid", 1: "Show", 2: "Hide", 3: "Combat"}
-
-# Component → (ui_off, path_to_MainHudButtonControl_or_Button, fields)
-# path steps are offsets from previous object; last targets ButtonControl unless noted.
-SPECS: dict[str, dict[str, Any]] = {
-    "InventoryButtonUIComponent": {
-        "ui": 0x10,
-        # InventoryButtonUI.buttonControl@0x20 → MainHudButtonControl
-        "to_mhb": (0x20,),
-        "mod_vis": 0x38,
-        "button_state": 0x3C,
-        "icon": "Icon_Inventory",
-    },
-    "MainMenuButtonUIComponent": {
-        "ui": 0x10,
-        # MainMenuButtonUI.buttonControl@0x18
-        "to_mhb": (0x18,),
-        "mod_vis": 0x30,
-        "is_visible": 0x31,
-        "icon": "Icon_Menu",
-    },
-    "MainHudLeftBottomButtonUIComponent": {
-        "ui": 0x10,
-        "to_mhb": (0x18,),
-        "mod_vis": 0x30,
-        "button_state": 0x34,
-        "icon": "Icon_Class_gstar_x2 / Icon_Crafting_x2",
-    },
-    "MainHudTopRightButtonSetUIComponent": {
-        "ui": 0x10,
-        # MainHudTopRightButtonSetUI.cameraButtonControl@0x30 → ButtonControl 直达
-        "to_button": (0x30,),
-        "mod_vis": 0x30,
-        "is_visible": 0x31,
-        "icon": "hud.end_cam (cameraButtonControl)",
-    },
+BUTTON_STATE = {0:"Invalid",1:"Show",2:"Hide",3:"Combat"}
+SPECS = {
+    'InventoryButtonUIComponent': 'Icon_Inventory',
+    'MainMenuButtonUIComponent': 'Icon_Menu',
+    'MainHudLeftBottomButtonUIComponent': 'Icon_Class_gstar_x2 / Icon_Crafting_x2',
+    'MainHudTopRightButtonSetUIComponent': 'hud.end_cam (cameraButtonControl)',
 }
-
-OFF_MHB_BUTTON = 0x28  # MainHudButtonControl.buttonControl
-OFF_MHB_STATE = 0x38  # currentState
-
-
-def _boolish(v: int | None) -> bool | None:
-    if v is None:
-        return None
-    if v in (0, 1):
-        return bool(v)
-    return None
-
-
-def _ptr_ok(p: int | None) -> bool:
-    """Windows x64 用户态指针；拒 -1 / 非规范高位。"""
-    if not p:
-        return False
-    if p >= 0x0000_8000_0000_0000:
-        return False
-    return p >= 0x1_0000_0000
-
-
-def _snap_early_stop(snap: "HudMainIconSnap") -> bool:
-    """lean 早停：必须 Show（或 isVisible）+ 可点，避免吃到半截 Hide 就停。"""
-    if not _ptr_ok(snap.button_addr):
-        return False
-    if snap.interactable is not True:
-        return False
-    st = snap.button_state or snap.mhb_state
-    if st == "Show":
-        return True
-    if snap.is_visible is True:
-        return True
-    return False
-
-
-def _follow(h, base: int, offs: tuple[int, ...]) -> int | None:
-    cur = base
-    for off in offs:
-        cur = read_ptr(h, cur + off)
-        if not _ptr_ok(cur):
-            return None
-    return cur
 
 
 @dataclass
@@ -136,6 +40,8 @@ class HudMainIconSnap:
     rect: HitRect | None = None
     rect_source: str | None = None
     notes: list[str] = field(default_factory=list)
+    active: bool | None = None
+    usable: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -150,20 +56,12 @@ class HudMainIconSnap:
             "button": hex(self.button_addr) if self.button_addr else None,
             "interactable": self.interactable,
             "enabled": self.enabled,
+            "active": self.active,
+            "usable": self.usable,
             "rect_source": self.rect_source,
             "notes": self.notes,
         }
-        if self.rect:
-            d["rect"] = {
-                "x": round(self.rect.x, 2),
-                "y": round(self.rect.y, 2),
-                "w": round(self.rect.w, 2),
-                "h": round(self.rect.h, 2),
-                "space": self.rect.space,
-                "xywh": [round(v, 2) for v in self.rect.as_list()],
-            }
-        else:
-            d["rect"] = None
+        d["rect"] = _rect_dict(self.rect)
         return d
 
 
@@ -191,190 +89,128 @@ class HudMainIconsFrame:
         }
 
 
-class Il2CppHudMainIconsReader:
-    def __init__(
-        self,
-        *,
-        priority_path: Path | None = None,
-        button_hits_path: Path | None = None,
-        max_per_kind: int = 8,
-    ) -> None:
-        self._priority = load_priority(priority_path or default_priority_path())
-        self._btn_cfg = load_button_hits_config(
-            button_hits_path or button_hits_config_path()
-        )
-        self._max_per_kind = max_per_kind
-        self._pid: int | None = None
-        self._h = None
-        self._ga: int | None = None
-        self.last_error: str | None = None
+def _capture_frame(snapshot,ga,framework_rva,button_config,client_w,client_h,need_rect,metadata,*,pid=0):
+    o=_Objects(snapshot)
+    objects,_=current_entity_components(snapshot,ga,framework_rva,set(SPECS),metadata=metadata)
+    frame=HudMainIconsFrame(pid,ga,client_w,client_h,0.)
+    off=button_config['offsets']
+    for kind,hint in SPECS.items():
+        component,=objects[kind];ui=o.link(component,'ui',kind.removesuffix('Component'))
+        snap=HudMainIconSnap(kind,component,hint)
+        snap.modular_visible=o.flag(o.field(component,'isMainHudModularUIVisible'))
+        camera=kind=='MainHudTopRightButtonSetUIComponent'
+        if kind in ('InventoryButtonUIComponent','MainHudLeftBottomButtonUIComponent'):
+            state=o.integer(o.field(component,'buttonState'))
+            snap.button_state_raw=state;snap.button_state=BUTTON_STATE[state]
+        else:snap.is_visible=o.flag(o.field(component,'isVisible'))
+        if camera:button=o.link(ui,'cameraButtonControl','ButtonControl')
+        else:
+            control=o.link(ui,'buttonControl','MainHudButtonControl')
+            snap.mhb_state=BUTTON_STATE[o.integer(o.field(control,'currentState'))]
+            if snap.button_state is not None and snap.button_state!=snap.mhb_state:raise ValueError('hud state binding')
+            button=o.link(control,'buttonControl','ButtonControl')
+        snap.button_addr=button;snap.enabled=o.flag(o.field(button,'enabled'));snap.interactable=o.flag(o.field(button,'interactable'))
+        raw=o.typed(o.ptr(o.link(button,'uiSlot','UISlot`1')+0x28),'ButtonSlot')
+        graphic=o.link(raw,'RaycastTarget','NonDrawingGraphic')
+        if o.ptr(o.link(button,'<RaycastTarget>k__BackingField','UISlot`1')+0x28)!=graphic:raise ValueError('hud ray binding')
+        snap.active=o.flag(o.ptr(graphic+off['UnityObject.m_CachedPtr'])+off['NativeBehaviour.active'])
+        raycast=o.flag(graphic+off['Graphic.m_RaycastTarget'])
+        execute=o.field(button,'canExecuteNullable');can_execute=o.flag(execute+1) if o.flag(execute) else True
+        blocked=o.flag(o.field(component,'blockButtonInput')) if kind in ('InventoryButtonUIComponent','MainHudLeftBottomButtonUIComponent') else False
+        visible=snap.modular_visible and (snap.is_visible if snap.is_visible is not None else snap.button_state in ('Show','Combat'))
+        snap.usable=visible and snap.active and snap.enabled and snap.interactable and raycast and can_execute and not blocked
+        if need_rect and visible and snap.active:
+            transform=o.typed(o.ptr(graphic+off['Graphic.m_RectTransform']) or o.ptr(graphic+off['UIBehaviour.rectTransformCached']),'RectTransform')
+            canvas=o.typed(o.ptr(graphic+off['Graphic.m_Canvas']),'Canvas')
+            rect=overlay_rect(snapshot,transform,canvas,client_w,client_h,offsets=off,allow_outside=True)
+            if rect is None:raise ValueError('hud geometry')
+            x,y,w,h=rect;left,top=max(0.,x),max(0.,y);right,bottom=min(client_w,x+w),min(client_h,y+h)
+            if w>client_w or h>client_h:raise ValueError('hud oversized control')
+            if min(right-left,bottom-top)<4:raise ValueError('hud outside client')
+            snap.rect=HitRect(left,top,right-left,bottom-top,space='client');snap.rect_source='current_component'
+        frame.icons.append(snap)
+    return frame
 
-    def close(self) -> None:
-        if self._h:
-            close_handle(self._h)
-            self._h = None
 
-    def _ensure(self) -> bool:
-        if self._h and self._ga:
-            return True
-        pid = find_game_pid()
-        if not pid:
-            self.last_error = "process_not_found"
-            return False
-        h = open_process(pid)
-        if not h:
-            self.last_error = "open_process_failed"
-            return False
-        ga = module_base(pid, "GameAssembly.dll")
-        if not ga:
-            close_handle(h)
-            self.last_error = "gameassembly_not_found"
-            return False
-        self._pid = pid
-        self._h = h
-        self._ga = ga
-        return True
+class Il2CppHudMainIconsReader(ProcessReader):
+    def __init__(self,*,priority_path:Path|None=None,button_hits_path:Path|None=None,max_per_kind:int=8):
+        self._priority=load_priority(priority_path or default_priority_path())
+        self._btn_cfg=load_config(button_hits_path or default_config_path())
+        self._read_gate=threading.Lock();self._owner_lock=threading.Lock()
+        self._epoch=0;self._owner_key=None;self._owner_metadata={}
+        super().__init__()
 
-    def _rect_from_button(self, button: int, cw: int, ch: int) -> tuple[HitRect | None, str | None, list[str]]:
-        offs = self._btn_cfg["offsets"]
-        native_offs = [
-            parse_int(x) if not isinstance(x, int) else x
-            for x in (self._btn_cfg.get("native_rect_probe_offsets") or [0xB8])
-        ]
-        if 0xB8 not in native_offs:
-            native_offs = [0xB8, *native_offs]
-        graphic, gnotes = _resolve_graphic_from_button(self._h, button, offs)
-        if not graphic or not _ptr_ok(graphic):
-            return None, None, gnotes
-        rect, src, _rt, _nat = _rect_from_graphic(
-            self._h,
-            graphic,
-            offs,
-            cw=float(cw),
-            ch=float(ch),
-            native_offsets=native_offs,
-        )
-        return rect, src, gnotes
+    def close(self):
+        with self._owner_lock:
+            self._epoch+=1;self._owner_key=None;self._owner_metadata={}
+            super().close()
 
-    def capture(
-        self,
-        *,
-        client_w: int = 1920,
-        client_h: int = 1440,
-        need_rect: bool = True,
-        max_wall_s: float | None = None,
-    ) -> HudMainIconsFrame | None:
-        t0 = time.perf_counter()
-        if not self._ensure():
-            return None
-        assert self._pid and self._h and self._ga
-        # lean/状态栏：硬墙钟，禁止再扫到几十秒
-        if max_wall_s is None:
-            max_wall_s = 2.5 if not need_rect else 15.0
-        wall = max(0.4, float(max_wall_s))
-        frame = HudMainIconsFrame(
-            pid=self._pid,
-            gameassembly=self._ga,
-            client_w=client_w,
-            client_h=client_h,
-            age_ms=0.0,
-        )
-        offs = self._btn_cfg["offsets"]
+    def capture(self,*,client_w:int=1920,client_h:int=1440,need_rect:bool=True,max_wall_s:float|None=None):
+        started=time.perf_counter();budget=(15. if need_rect else 2.5) if max_wall_s is None else max(0.,float(max_wall_s))
+        deadline=started+budget
+        if not self._read_gate.acquire(blocking=False):return None
+        try:
+            if budget<=0 or not 100<=min(client_w,client_h)<=max(client_w,client_h)<=16384:return None
+            with ui_memory_read_slot(timeout_s=min(.25,max(0.,deadline-time.perf_counter()))) as acquired:
+                if not acquired:return None
+                with self._owner_lock:
+                    if not self._ensure():return None
+                    binding=(self._h,self._pid,self._ga,self._epoch)
+                if find_game_pid()!=self._pid:
+                    self.close();self.last_error='selected_process_changed';return None
+                identity=read_identity(self._h,self._pid)
+                if identity.get('verified') is not True or identity.get('build_id') not in self._btn_cfg['world_geometry_builds']:return None
+                snapshot=MemorySnapshot(self._h,deadline=deadline)
+                key=(binding,identity);metadata=dict(self._owner_metadata) if self._owner_key==key else {}
+                frame=_capture_frame(snapshot,self._ga,self._priority['FrameworkSingleton'],self._btn_cfg,client_w,client_h,need_rect,metadata,pid=self._pid)
+                if (not snapshot.validate() or binding!=(self._h,self._pid,self._ga,self._epoch)
+                        or read_identity(self._h,self._pid)!=identity or find_game_pid()!=self._pid
+                        or time.perf_counter()>=deadline):return None
+                with self._owner_lock:
+                    if binding!=(self._h,self._pid,self._ga,self._epoch):return None
+                    self._owner_key=key;self._owner_metadata=metadata;self.last_error=None
+                    frame.age_ms=(time.perf_counter()-started)*1000
+                    return frame
+        except (OSError,ValueError,KeyError,TypeError,struct.error) as error:
+            self.last_error=str(error);return None
+        finally:self._read_gate.release()
 
-        for kind, spec in SPECS.items():
-            if (time.perf_counter() - t0) >= wall:
-                frame.errors.append("wall_timeout")
-                break
-            rva = self._priority.get(kind)
-            if not rva:
-                frame.errors.append(f"{kind}:no_rva")
-                continue
-            klass = resolve_klass(self._h, self._ga, int(rva))
-            if not klass:
-                frame.errors.append(f"{kind}:no_klass")
-                continue
-            remain = wall - (time.perf_counter() - t0)
-            if remain <= 0.05:
-                frame.errors.append("wall_timeout")
-                break
-            addrs = scan_klass_objects(
-                self._h,
-                klass,
-                max_hits=self._max_per_kind,
-                max_wall_s=remain,
-                should_stop=lambda: (time.perf_counter() - t0) >= wall,
-            )
-            for addr in addrs:
-                snap = HudMainIconSnap(
-                    kind=kind,
-                    address=addr,
-                    icon_hint=str(spec.get("icon") or ""),
-                )
-                if "mod_vis" in spec:
-                    snap.modular_visible = _boolish(read_u8(self._h, addr + int(spec["mod_vis"])))
-                if "is_visible" in spec:
-                    snap.is_visible = _boolish(read_u8(self._h, addr + int(spec["is_visible"])))
-                if "button_state" in spec:
-                    raw = read_u32(self._h, addr + int(spec["button_state"]))
-                    if raw is not None and raw <= 3:
-                        snap.button_state_raw = raw
-                        snap.button_state = BUTTON_STATE.get(raw, str(raw))
-                    elif raw is not None:
-                        snap.notes.append(f"button_state_odd={raw}")
 
-                ui = read_ptr(self._h, addr + int(spec["ui"]))
-                if not _ptr_ok(ui):
-                    snap.notes.append("ui_ptr_bad")
-                    frame.icons.append(snap)
-                    continue
+def read_hud_ui(handle,ga,framework_rva,width,height,*,budget_s=.18,diagnostics=None,metadata=None):
+    snapshot=MemorySnapshot(handle,deadline=time.perf_counter()+budget_s)
+    try:
+        if not 100<=min(width,height)<=max(width,height)<=16384:raise ValueError('hud client size')
+        frame=_capture_frame(snapshot,ga,framework_rva,load_config(default_config_path()),width,height,True,
+            {} if metadata is None else metadata)
+        if not snapshot.validate(diagnostics):return None
+        labels=('背包','選單','快捷鈕','鏡頭');buttons={}
+        for label,snap in zip(labels,frame.icons):
+            buttons[label]={'present':snap.rect is not None,'usable':snap.usable is True,
+                            'control':snap.button_addr,'rect':snap.rect.as_list() if snap.rect else None}
+        return {'profile':'hud','src':'unity_prefab','screen_size':[width,height],'buttons':buttons,
+                'identity':[value for snap in frame.icons for value in (snap.address,snap.button_addr)]}
+    except (OSError,ValueError,KeyError,TypeError,struct.error) as error:
+        if diagnostics is not None:diagnostics['error']=str(error)
+        return None
 
-                button: int | None = None
-                if "to_button" in spec:
-                    button = _follow(self._h, ui, tuple(spec["to_button"]))
-                elif "to_mhb" in spec:
-                    mhb = _follow(self._h, ui, tuple(spec["to_mhb"]))
-                    if mhb:
-                        st = read_u32(self._h, mhb + OFF_MHB_STATE)
-                        if st is not None and st <= 3:
-                            snap.mhb_state = BUTTON_STATE.get(st, str(st))
-                        button = read_ptr(self._h, mhb + OFF_MHB_BUTTON)
-                    else:
-                        snap.notes.append("mhb_ptr_bad")
 
-                if not _ptr_ok(button):
-                    snap.notes.append("button_ptr_bad")
-                    frame.icons.append(snap)
-                    continue
-                snap.button_addr = button
-                snap.interactable = _boolish(
-                    read_u8(self._h, button + offs.get("ButtonControl.interactable", 0x84))
-                )
-                snap.enabled = _boolish(
-                    read_u8(self._h, button + offs.get("ButtonControl.enabled", 0x85))
-                )
-                if need_rect:
-                    rect, src, gnotes = self._rect_from_button(button, client_w, client_h)
-                    snap.notes.extend(gnotes)
-                    snap.rect = rect
-                    snap.rect_source = src
-                frame.icons.append(snap)
-                # lean（无 rect）：找到 Show+可点 才早停
-                if not need_rect and _snap_early_stop(snap):
-                    break
-
-        # 丢弃明显幽灵：无可见标志、无状态、无 button
-        good = [
-            i
-            for i in frame.icons
-            if i.modular_visible
-            or i.is_visible
-            or (i.button_state in ("Show", "Hide", "Combat") and i.button_addr)
-            or (i.mhb_state in ("Show", "Hide", "Combat") and i.button_addr)
-            or i.rect is not None
-        ]
-        # 有活钮用活钮；全幽灵时保留原列表供 summarize 再筛，避免 icons=[] 误报「无icon」
-        if good:
-            frame.icons = good
-
-        frame.age_ms = (time.perf_counter() - t0) * 1000.0
-        return frame
+def read_hud_map_ui(handle,ga,framework_rva,width,height,*,budget_s=.18,diagnostics=None,metadata=None):
+    from mm_assist.memory.readers.inventory_ui import _graphic_hit
+    snapshot=MemorySnapshot(handle,deadline=time.perf_counter()+budget_s);o=_Objects(snapshot)
+    try:
+        if not 100<=min(width,height)<=max(width,height)<=16384:raise ValueError('hud client size')
+        owned,_=current_entity_components(snapshot,ga,framework_rva,{'MinimapUIComponent','MinimapUIVisibleComponent'},metadata=metadata)
+        component,=owned['MinimapUIComponent'];visible,=owned['MinimapUIVisibleComponent']
+        ui=o.link(component,'minimapUI','MinimapUI')
+        if o.link(visible,'minimapUI')!=ui:raise ValueError('minimap owner binding')
+        slot=o.link(ui,'uiSlot','MinimapUISlot');raw=o.link(slot,'<Button>k__BackingField','ButtonSlot')
+        if o.text(o.link(raw,'ControlKeySheetId'))!='OpenMinimap':raise ValueError('minimap key')
+        shown=all((o.flag(o.field(visible,'<IsVisible>k__BackingField')),
+            o.flag(o.field(visible,'isVisibleByHUDUIVisibleByStep')),o.flag(o.field(ui,'isVisible'))))
+        button=(_graphic_hit(o,raw,width,height) if shown else None) or {'present':False,'usable':False,'rect':None}
+        if not snapshot.validate(diagnostics):return None
+        return {'profile':'hud_map','src':'unity_prefab','screen_size':[width,height],
+                'identity':[component,visible,ui,slot,raw],'buttons':{'地圖':button}}
+    except (OSError,ValueError,KeyError,TypeError,struct.error) as error:
+        if diagnostics is not None:diagnostics['error']=str(error)
+        return None

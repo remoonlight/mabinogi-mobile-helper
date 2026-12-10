@@ -1,0 +1,174 @@
+{
+  "label": "laert",
+  "watch_pid": 21852,
+  "game_pid": 19156,
+  "before": {
+    "ts": 1791849482.5551932,
+    "stacking": 1925940570704,
+    "map_identity": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ],
+    "ctx": 1926430431344,
+    "ctx_class": "UIInstanceContext`1",
+    "builder": 1926431499776,
+    "stage": 1927155818496,
+    "current_viewing": 1927134220288,
+    "viewing": {
+      "map_type": 2,
+      "geo_key": 54409,
+      "world_key": 54409,
+      "viewing_channel": 1435069363,
+      "game_space": 1435069363,
+      "additional_channel": 0,
+      "moon_gate": 0,
+      "current_channel": 975984897
+    },
+    "button": 1926153154560,
+    "button_slot": 1926429632384,
+    "image": 1926153380704,
+    "loading": 0,
+    "meta": 1925304617216,
+    "resource_name": "Gairech",
+    "data_source": 1926139391456,
+    "selectors": {
+      "depth": {
+        "ptr": 1926145177072,
+        "component": 1926437930016,
+        "tween_value": [
+          0.0
+        ]
+      },
+      "select": {
+        "ptr": 1926145176992,
+        "component": 1926437929728,
+        "tween_value": [
+          0.0
+        ]
+      }
+    },
+    "titles": {
+      "world": {
+        "ptr": 1926439174944,
+        "raw": "<noheight><size=24><y=1><custom=0/>歐拉大陸</y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      },
+      "town": {
+        "ptr": 1926439234688,
+        "raw": "<custom=0/>萊爾特丘陵",
+        "builtin": "<custom=0/>{0}"
+      },
+      "dungeon": {
+        "ptr": 1926439232288,
+        "raw": "<noheight><size=24><y=1><custom=0/></y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      }
+    },
+    "data_source_class": "DataSource`1",
+    "identity_after": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ]
+  },
+  "after": {
+    "ts": 1791849482.7126713,
+    "stacking": 1925940570704,
+    "map_identity": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ],
+    "ctx": 1926430431344,
+    "ctx_class": "UIInstanceContext`1",
+    "builder": 1926431499776,
+    "stage": 1927155818496,
+    "current_viewing": 1927134220288,
+    "viewing": {
+      "map_type": 2,
+      "geo_key": 54409,
+      "world_key": 54409,
+      "viewing_channel": 1435069363,
+      "game_space": 1435069363,
+      "additional_channel": 0,
+      "moon_gate": 0,
+      "current_channel": 975984897
+    },
+    "button": 1926153154560,
+    "button_slot": 1926429632384,
+    "image": 1926153380704,
+    "loading": 0,
+    "meta": 1925304617216,
+    "resource_name": "Gairech",
+    "data_source": 1926139391456,
+    "selectors": {
+      "depth": {
+        "ptr": 1926145177072,
+        "component": 1926437930016,
+        "tween_value": [
+          0.0
+        ]
+      },
+      "select": {
+        "ptr": 1926145176992,
+        "component": 1926437929728,
+        "tween_value": [
+          0.0
+        ]
+      }
+    },
+    "titles": {
+      "world": {
+        "ptr": 1926439174944,
+        "raw": "<noheight><size=24><y=1><custom=0/>歐拉大陸</y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      },
+      "town": {
+        "ptr": 1926439234688,
+        "raw": "<custom=0/>萊爾特丘陵",
+        "builtin": "<custom=0/>{0}"
+      },
+      "dungeon": {
+        "ptr": 1926439232288,
+        "raw": "<noheight><size=24><y=1><custom=0/></y></size></noheight>",
+        "builtin": "<custom=0/>{0}"
+      }
+    },
+    "data_source_class": "DataSource`1",
+    "identity_after": [
+      1926559115936,
+      1926394078592,
+      1926496743104
+    ]
+  },
+  "game_frame": {
+    "version": 1,
+    "role": "long_term_detect_operate_frame",
+    "design_resolution": [
+      1920,
+      1440
+    ],
+    "hwnd": 4458980,
+    "title": "瑪奇 Mobile",
+    "screen": {
+      "left": 1061,
+      "top": 223,
+      "width": 1920,
+      "height": 1440
+    },
+    "scale": [
+      1.0,
+      1.0
+    ],
+    "updated": "2026-10-13T07:58:02",
+    "note": "识别截屏与点击均相对此客户区；标定坐标按 design_resolution 缩放"
+  },
+  "frame": "D:\\code\\mabinogi-mobile-helper\\logs\\life_verify_20261001\\map_tier_20261013_laert_1791849482538700000.png",
+  "frame_sha256": "e921461f1e35605ae45af32939cfa0593a6c9ef97fd74ffde30ec5e98e322802",
+  "input_events": 0,
+  "offset_sources": [
+    "_ref/il2cpp_dump/dump.cs",
+    "_ref/il2cpp_dump/il2cpp.h:2237081"
+  ]
+}

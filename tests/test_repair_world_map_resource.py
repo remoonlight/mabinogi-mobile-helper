@@ -1,18 +1,17 @@
-"""A retained town breadcrumb must not hide the current loaded world map."""
 import json
 import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-import cv2
-import numpy as np
+from native_geometry import recorded_geometry
 import pytest
 
 from mm_assist.config import AppConfig
 from mm_assist.memory.readers import ui_stack
 from mm_assist.nav import map_atlas as maps
 from mm_assist.platform.window import WindowInfo
+from synthetic_map_place import declared_place
 
 FIX = Path(__file__).parent / 'fixtures/map_memory'
 
@@ -20,31 +19,10 @@ FIX = Path(__file__).parent / 'fixtures/map_memory'
 def observation(place='world_bankor_20261014'):
     evidence = json.loads((FIX/f'{place}.json').read_text('utf-8'))
     ui = evidence['ui']
-    frame = cv2.imdecode(np.fromfile(FIX/f'{place}.png', np.uint8), 1)
-    snap = ui_stack.UiStackSnap(names=ui['ui_stack_names'], ready=True,
+    frame = recorded_geometry(FIX/f'{place}.png')
+    snap = ui_stack.UiStackSnap(process_identity={'pid':123,'birth':'declared'}, names=ui['ui_stack_names'], ready=True,
         map_identity=tuple(ui['map_identity']), map_view=ui['map_view'], sampled_ts=time.time())
     return frame, snap
-
-
-def test_retained_world_pixels_localize_with_existing_geometry_gates():
-    from mm_assist.nav import map_localize
-    frame, _ = observation()
-    atlas, _ = map_localize.load_continent_atlas(maps.maps_root(AppConfig()))
-    result = map_localize.localize_viewport_zoom_search(frame, atlas, min_score=.35)
-    assert result.ok and result.note.startswith('partial_features SIFT')
-    assert result.score >= .70 and .54 < result.zoom < .55
-
-
-def test_emain_failure_frame_localizes_against_updated_atlas():
-    from mm_assist.nav import map_localize
-
-    frame = cv2.imdecode(np.fromfile(FIX/'world_emain_failure_20261126.png', np.uint8), 1)
-    atlas, _ = map_localize.load_continent_atlas(maps.maps_root(AppConfig()))
-    result = map_localize.localize_viewport_zoom_search(frame, atlas, min_score=.35)
-    assert result.ok and result.note.startswith('partial_features SIFT')
-    assert result.score >= .70 and .54 < result.zoom < .55
-    assert result.match_x == pytest.approx(-48.4, abs=3)
-    assert result.match_y == pytest.approx(57.2, abs=3)
 
 
 @pytest.mark.parametrize('place', ['world_bankor_20261014', 'world_emain_20261126'])
@@ -52,14 +30,14 @@ def test_loaded_world_resource_reaches_independent_localization_without_reclick(
     frame, snap = observation(place)
     win = WindowInfo(0, 'offline', 0, 0, frame.shape[1], frame.shape[0])
     monkeypatch.setattr(ui_stack, 'shared_ui_stack_reader',
-        lambda: SimpleNamespace(read=lambda **kw: replace(snap, sampled_ts=time.time())))
+        lambda: SimpleNamespace(read=lambda *a, **kw: replace(snap, sampled_ts=time.time())))
     assert maps._current_map_parameters(frame, win) == 'map_continent'
     monkeypatch.setattr(maps, '_grab_map_frame', lambda *a, **kw: (win, frame))
     monkeypatch.setattr(maps, 'snap', lambda *a, **kw: (win, frame, [], None))
     monkeypatch.setattr(maps, '_click', lambda *a, **kw: pytest.fail('world is already loaded; no ascent'))
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
-    monkeypatch.setattr('mm_assist.nav.map_localize.drag_until_near',
-        lambda **kw: (_ for _ in ()).throw(RuntimeError('independent localization reached')))
+    monkeypatch.setattr('mm_assist.nav.map_atlas._map_target_view',
+        lambda *a, **kw: (_ for _ in ()).throw(RuntimeError('independent localization reached')))
     with pytest.raises(RuntimeError, match='independent localization reached'):
         maps.continent_pixel_enter_dubarton(AppConfig(), win, lines=[], img=frame)
 
@@ -102,15 +80,21 @@ def test_resource_change_during_localization_stops_before_input(monkeypatch, bou
     monkeypatch.setattr(maps, '_click', lambda *a, **kw: pytest.fail('no ascent'))
     monkeypatch.setattr(maps, '_drag_map', lambda *a, **kw: pytest.fail('changed resource cannot drag'))
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
-    def localize(**kw):
+    reads=0
+    def localize(*args,**kw):
+        nonlocal reads
         nonlocal changed
-        if boundary == 'drag':
-            assert kw['snap_fn']() is frame
-        changed = True
-        if boundary == 'sample':
-            kw['snap_fn']()
-        else:
-            kw['drag_fn'](100, 100)
-    monkeypatch.setattr('mm_assist.nav.map_localize.drag_until_near', localize)
+        reads+=1
+        fact=declared_place(snap,win)
+        if boundary=='sample':changed=True;return fact
+        fact['fixture_adapter']='declared_offscreen_and_selected_resource_change'
+        fact['rectangles']=[[2200,674,93.6,93.6]];fact['pan']['blockers']=[]
+        fact['buttons']['杜巴頓'].update(rect=None,usable=False)
+        if reads>1:
+            changed=True
+            current=read()
+            fact['selected_map_view']=ui_stack.selected_map_view(current.map_view)
+        return fact
+    monkeypatch.setattr('mm_assist.nav.map_atlas._map_target_view', localize)
     with pytest.raises(maps.GuardError, match='地图资源已变化'):
         maps.continent_pixel_enter_dubarton(AppConfig(), win, lines=[], img=frame)

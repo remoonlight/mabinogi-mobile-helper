@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,30 +59,6 @@ class GameFrame:
         self.height = w.height
         return self
 
-    def design_to_client(self, px: int, py: int) -> tuple[int, int]:
-        """标定像素 → 当前客户区像素。"""
-        return int(px * self.scale_x), int(py * self.scale_y)
-
-    def norm_to_client(self, nx: float, ny: float) -> tuple[int, int]:
-        return int(nx * self.width), int(ny * self.height)
-
-    def client_to_norm(self, cx: int, cy: int) -> tuple[float, float]:
-        return cx / max(self.width, 1), cy / max(self.height, 1)
-
-    def screen_to_client(self, sx: int, sy: int) -> tuple[int, int]:
-        """屏幕绝对坐标 → 相对客户区左上角。"""
-        return int(sx) - self.left, int(sy) - self.top
-
-    def client_inside(self, cx: int, cy: int) -> bool:
-        return 0 <= cx < self.width and 0 <= cy < self.height
-
-    def cursor_annotation(self, sx: int, sy: int) -> str:
-        """角标「鼠 …」：相对客户区；窗外标「外」。"""
-        cx, cy = self.screen_to_client(sx, sy)
-        if not self.client_inside(cx, cy):
-            return f"鼠 外 {cx},{cy}"
-        nx, ny = self.client_to_norm(cx, cy)
-        return f"鼠 {cx},{cy} ({nx:.3f},{ny:.3f})"
 
     def grab(self, cfg: AppConfig) -> np.ndarray:
         """截取框内画面（与 WindowInfo 客户区一致）。"""
@@ -141,16 +115,6 @@ def from_window(
     )
 
 
-def load_frame(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
-
-
-# —— 全局活动框（自动脚本入口 ensure） ——
 _ACTIVE: GameFrame | None = None
 
 
@@ -169,6 +133,8 @@ def ensure_game_frame(
     design = tuple(cfg.window.client_size) if cfg.window.client_size else DEFAULT_DESIGN
     fr = from_window(win, design=(int(design[0]), int(design[1])))
     _ACTIVE = fr
+    from mm_assist.memory.process import bind_game_window
+    bind_game_window(fr.hwnd)
     if persist:
         fr.save(frame_path(cfg))
     log.info(
@@ -180,26 +146,3 @@ def ensure_game_frame(
         fr.scale_x,
     )
     return fr
-
-
-def run_frame_cli(cfg: AppConfig, win: WindowInfo, *, watch_s: float = 3600.0) -> int:
-    """锁定游戏框并写入 game_frame.json；可选挂起直到 Ctrl+C（不画描边）。"""
-    fr = ensure_game_frame(cfg, win, persist=True)
-    print(
-        json.dumps(fr.to_dict(), ensure_ascii=False, indent=2),
-        flush=True,
-    )
-    print(
-        f"游戏检测框已锁定（无描边）。设计={fr.design_w}x{fr.design_h} "
-        f"当前={fr.width}x{fr.height} 文件={frame_path(cfg)}",
-        flush=True,
-    )
-    print("Ctrl+C 结束。", flush=True)
-    try:
-        t0 = time.time()
-        while time.time() - t0 < watch_s:
-            fr.refresh()
-            time.sleep(0.5)
-    except KeyboardInterrupt:
-        pass
-    return 0

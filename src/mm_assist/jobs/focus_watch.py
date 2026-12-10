@@ -20,13 +20,5 @@ def read_focus_advice(path: Path | None = None) -> dict[str, Any]:
     return {}
 
 
-def agent_heartbeat_fresh(*_a, **_k) -> bool:
-    return False
-
-
-def agent_heartbeat_age_s(*_a, **_k) -> float | None:
-    return None
-
-
 def stamp_agent_input_heartbeat(*, who: str = "") -> None:
     del who

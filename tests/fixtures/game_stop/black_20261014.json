@@ -1,0 +1,12 @@
+{
+  "source": "logs/life_fail_shots/game_stop_20261014T062137Z.png",
+  "source_record": "logs/life_fail_shots/game_stop_20261014T062137Z.json",
+  "watch_pid": 20008,
+  "game_pid": 64368,
+  "run_started_at": 1791958552.2526772,
+  "plan_id": "p11",
+  "client_size": [1920, 1440],
+  "sha256": "f78576405ec904f34c1fe90c97a7edeea659ed4b97b099eb3ecbb6182eec86d2",
+  "action_issued": true,
+  "meaning": "Exact invalid render, not proof of a termination dialog or completed gathering. Later HUD pixels in tests are independent retained fixtures, not a reconstructed live sequence."
+}

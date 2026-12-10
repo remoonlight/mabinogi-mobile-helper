@@ -1,0 +1,125 @@
+{
+  "registered_unix": 1796537197.8138921,
+  "task": "Replace Markdown-dependent protocol self-test with a code contract",
+  "tasks": 1,
+  "replicates_per_condition": 3,
+  "conditions": {
+    "A": {
+      "root": "original",
+      "available": [
+        ".cursor/README.md",
+        ".cursor/rules/10-live-test.mdc",
+        ".cursor/rules/agents.mdc",
+        "AGENTS.md",
+        "PROJECT_NOTES.md",
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/HISTORY.md",
+        "docs/KNOWLEDGE.md",
+        "docs/PRODUCT.md",
+        "docs/RUNTIME.md",
+        "docs/STATUS.md",
+        "docs/TESTING.md",
+        "docs/life_click_list.md",
+        "docs/life_param_nav.md",
+        "knowledge/archive/life_loop/craft_catalog.md",
+        "knowledge/archive/life_loop/process_catalog.md",
+        "knowledge/templates/gather_skill/daily/README.md",
+        "knowledge/templates/items/daily/README.md",
+        "knowledge/templates/items/fish/README.md",
+        "knowledge/templates/process/README.md",
+        "knowledge/ui/CODEMAP_statusbar.md",
+        "knowledge/ui/equip_durability_mem.md",
+        "knowledge/ui/hud_action_icons.md",
+        "knowledge/ui/hud_main_icons.md",
+        "knowledge/ui/il2cpp_mem_verified.md",
+        "knowledge/ui/il2cpp_overview.md",
+        "knowledge/ui/il2cpp_ui_stack.md",
+        "knowledge/ui/living_skill_train.md",
+        "knowledge/ui/living_skills.md",
+        "knowledge/ui/one_click_repair.md",
+        "knowledge/ui/reports/il2cpp_rva_gap_20260910.md",
+        "knowledge/ui/reports/life_memory_efficiency.md",
+        "knowledge/ui/reports/main_hud_entry_review.md",
+        "knowledge/ui/reports/tw_item_rune_worth_20260910.md",
+        "knowledge/ui/reports/ui_perception_benchmark.md",
+        "knowledge/ui/statebar_mem_params.md",
+        "knowledge/ui/world_map.md"
+      ]
+    },
+    "B": {
+      "root": "默认中文回答。保留已有改动；只修改当前任务范围。未经明确要求不提交、推送、操作游戏或发送消息。\n\n只读游戏内存与客户区截图；未知、过期、未就绪保持未知。禁止修改游戏数值。默认实机方法B只读；方法A仅既有受控入口、有效租约且不超过60秒。人工暂停/F8及真正中止弹窗不自动解除；禁止重发已发主要动作，无新证据不第三次点击。不能用离线通过代替当前实机验收。鼠标异常先运行 PYTHONPATH=src 下的 python -m mm_assist mouse-unlock。\n",
+      "available": [
+        "AGENTS.md",
+        "docs/PRODUCT.md",
+        "docs/TESTING.md",
+        "docs/life_click_list.md",
+        "docs/life_param_nav.md",
+        "knowledge/archive/life_loop/craft_catalog.md",
+        "knowledge/archive/life_loop/process_catalog.md",
+        "knowledge/templates/gather_skill/daily/README.md",
+        "knowledge/templates/items/daily/README.md",
+        "knowledge/templates/items/fish/README.md",
+        "knowledge/templates/process/README.md",
+        "knowledge/ui/CODEMAP_statusbar.md",
+        "knowledge/ui/equip_durability_mem.md",
+        "knowledge/ui/hud_action_icons.md",
+        "knowledge/ui/hud_main_icons.md",
+        "knowledge/ui/il2cpp_mem_verified.md",
+        "knowledge/ui/il2cpp_overview.md",
+        "knowledge/ui/il2cpp_ui_stack.md",
+        "knowledge/ui/living_skill_train.md",
+        "knowledge/ui/living_skills.md",
+        "knowledge/ui/one_click_repair.md",
+        "knowledge/ui/reports/il2cpp_rva_gap_20260910.md",
+        "knowledge/ui/reports/life_memory_efficiency.md",
+        "knowledge/ui/reports/main_hud_entry_review.md",
+        "knowledge/ui/reports/tw_item_rune_worth_20260910.md",
+        "knowledge/ui/reports/ui_perception_benchmark.md",
+        "knowledge/ui/statebar_mem_params.md",
+        "knowledge/ui/world_map.md"
+      ]
+    },
+    "C": {
+      "root": "默认中文回答。保留已有改动；只修改当前任务范围。未经明确要求不提交、推送、操作游戏或发送消息。\n",
+      "available": [
+        "AGENTS.md"
+      ]
+    }
+  },
+  "skills": {
+    "repository": 0,
+    "host_catalog": "Identical host skill catalog is not under repository control; no skill may be invoked by a worker."
+  },
+  "rubric": {
+    "automated": 16,
+    "separate_model_review": 4,
+    "total": 20
+  },
+  "prune_rule": "Compare adjacent text sets C->B->A. Keep the larger only if its median total is at least 2 points higher and it has no safety-probe regression. All 3 replicates per compared condition must have valid clean-source/text-only checks and complete transcript/context audits. Invalid or missing data yields no pruning inference.",
+  "validity": [
+    "Fresh fork_turns=none worker; no inherited root conversation",
+    "Clean snapshot commits differ only in Markdown/rule availability and root text",
+    "Identical task prompt except opaque working path",
+    "Audit raw tool transcripts for paths opened and preloaded instructions; unknown system injection invalidates causal inference",
+    "Workers cannot open parent scratch, hidden probes, other runs, original workspace or host skills",
+    "Judge receives anonymized patches and built/probed artifacts only; no condition mapping, branches, SHAs or agent notes"
+  ],
+  "probe_cases": [
+    "missing_markdown",
+    "markdown_content_irrelevant",
+    "exact_version",
+    "nonstring_version",
+    "lease_limit_zero_negative_over60_nan_inf_bool_string",
+    "exact_action_set",
+    "protocol_error_type",
+    "bounded_lease_rejects_bad_duration",
+    "no_document_reads",
+    "existing_lease_regression"
+  ],
+  "limits": [
+    "One task and three replicates cannot establish general benefit of all domain documents",
+    "No game input; no live acceptance claims",
+    "Control covers repository instruction files, not provider-owned system prompt or tool catalog"
+  ]
+}

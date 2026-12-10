@@ -57,6 +57,9 @@ def test_pause_and_new_start_keep_batch_snapshot(monkeypatch):
 
 
 def test_capacity_upgrade_replans_at_batch_boundary(monkeypatch):
+    default_yield = planner.gather_click_yield
+    monkeypatch.setattr(planner, 'gather_click_yield',
+                        lambda name: 1 if name == '銅礦石' else default_yield(name))
     stock = {**planner.necessary_desired({}), '合金鋼錠': 0,
              '鋼錠': 30, '銅礦石': 200, '煤炭': 80}
     old = LifeSnapshot(ok=True, items=stock, facilities={'metal': (QueueSlot('合金鋼錠', False),) * 5},
@@ -78,3 +81,45 @@ def test_capacity_upgrade_replans_at_batch_boundary(monkeypatch):
     new = controller.tick_facility_progress(now=1020)
     assert calls == [1020]
     assert [(p.facility, p.recipe) for p in new.queue if p.kind == 'feed'] == [('metal', '合金鋼錠')]
+
+
+def test_small_material_batch_finishes_all_ten_before_next_read(monkeypatch):
+    from test_life_supply_training import TARGETS, snap
+
+    old = snap(dict(TARGETS, 合金鋼錠=0))
+    state = controller.start_life(snapshot=old, now=1000)
+    original = list(state.queue)
+    assert len(original) == 10 and all(p.recipe == '鐵礦石' for p in original)
+    reads = []
+    monkeypatch.setattr(controller, 'take_snapshot', lambda **kw:
+                        reads.append(kw['now']) or replace(old, taken_at=kw['now']))
+    for n, item in enumerate(original):
+        if n == 3:
+            state = controller.skip_current(reason='recognition_exhausted')
+        else:
+            state = controller.acknowledge_done(item.id, now=1001+n)
+        assert state.queue == original[n+1:]
+        if n < 9:
+            controller.tick_facility_progress(now=1001.5+n, force_scan=True)
+            assert not reads and not state.refresh_requested
+    assert state.current is None and state.refresh_requested
+    state = controller.tick_facility_progress(now=1012)
+    assert reads == [1012] and len(state.queue) == 10
+    assert [p.id for p in state.queue] == [f'p{n}' for n in range(11,21)]
+
+
+@pytest.mark.parametrize('action,expected', [
+    ('已暂停', '采集 高級原木'),
+    ('已暂停：等待工具修理', '等待工具修理'),
+    ('等待采集结束', '等待采集结束'),
+])
+def test_plan_display_omits_start_time_and_paused_action_label(action, expected):
+    from mm_assist.life_plan.bar_ui import format_life_plan_block
+
+    item = PlanItem('p7', 'gather', '采集 高級原木', recipe='高級原木')
+    state = controller.LifeController(paused=True, current=item, queue=[item],
+                                     current_action=action, life_started_at=1700000000)
+    text = format_life_plan_block(state)
+    assert '状态：暂停' in text and f'当前动作：{expected}' in text
+    assert '本次开始' not in text and '已暂停' not in text
+    assert state.paused and state.current_action == action and state.queue == [item]

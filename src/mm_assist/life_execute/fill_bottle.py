@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-from mm_assist.config import ROOT
 from mm_assist.life_plan.types import ExecuteResult
 
 EMPTY = "空瓶"
@@ -13,14 +12,6 @@ OUTPUT = "裝水的瓶子"
 WELL_DETAIL = "水井"
 SKILL_ID = "daily"
 MAX_CLICKS = 2
-
-
-def well_template_ready(*, root: Path | None = None) -> bool:
-    p = (root or ROOT) / "knowledge" / "templates" / "items" / "daily" / "水井.png"
-    try:
-        return p.is_file() and p.stat().st_size >= 100
-    except OSError:
-        return False
 
 
 def _count(items: dict[str, int] | None, name: str) -> int:

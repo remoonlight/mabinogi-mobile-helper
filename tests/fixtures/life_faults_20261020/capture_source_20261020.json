@@ -1,0 +1,30 @@
+{
+  "occluded": {
+    "fixture": "tests/fixtures/life_faults_20261020/capture_occluded.png",
+    "sha256": "9587fa0878268d8d85d08588977f8996f928b334f673576ca9b31d26791a81c1",
+    "dimensions": [
+      1920,
+      1440
+    ]
+  },
+  "rendered": {
+    "fixture": "tests/fixtures/life_faults_20261020/capture_rendered.png",
+    "sha256": "546a4a456330cda961a32c1576a4a4a1b16504658728e813069e7d3ac952b1e4",
+    "dimensions": [
+      1920,
+      1440
+    ]
+  },
+  "game_hwnd": 1509122,
+  "game_pid": 28708,
+  "foreground": {
+    "exe": "python.exe",
+    "title": "mm-assist 状态栏"
+  },
+  "source_originals": [
+    "logs/life_verify_20261001/firefly_card_20261020_debug_current_bitblt_client.png",
+    "logs/life_verify_20261001/firefly_card_20261020_debug_current_printwindow_client.png"
+  ],
+  "transform": "unmodified full native client frames; no resize",
+  "observation": "Same game/window/stack: BitBlt fails detail recognition; PrintWindow independently matches full mushroom title and nearby control."
+}

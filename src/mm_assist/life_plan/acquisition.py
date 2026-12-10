@@ -1,10 +1,23 @@
 """Stock-aware acquisition routes using only registered gathering/feeding."""
 from __future__ import annotations
 
+from functools import lru_cache
+import json
+
+from mm_assist.config import ROOT
+
 from mm_assist.life_plan.recipes import (
     FILL_FROM, GATHER_NODE, RECIPES, display_need_rows, material_recipes,
     feed_registered,
 )
+
+
+@lru_cache(maxsize=1)
+def material_source_references() -> dict[str, dict]:
+    data = json.loads((ROOT / 'knowledge/items/material_source_references.json').read_text('utf8'))
+    return {name: {**row, 'verification': data['verification'],
+                   'url': data['sources'].get(row.get('source', ''), '')}
+            for name, row in data['items'].items()}
 
 
 def acquisition_plan(have: dict[str, int], desired: dict[str, int] | None = None) -> dict[str, list[dict]]:
@@ -23,10 +36,11 @@ def acquisition_plan(have: dict[str, int], desired: dict[str, int] | None = None
             rows[name] = {'name': name, 'have': got, 'missing': want - got}
     known = material_recipes()
     result = {key: [] for key in ('gather', 'processing', 'manual_materials', 'manual_processing', 'manual_crafting')}
-    from mm_assist.life_plan.elixir_reserve import MOUNTAIN_NAME, observed_recipes
+    from mm_assist.life_plan.elixir_reserve import observed_recipes
+    crafting = {name: row for name, row in observed_recipes().items() if row['kind'] == 'CraftingRecipe'}
     for name, row in rows.items():
-        if name == MOUNTAIN_NAME:
-            recipe = observed_recipes()[name]
+        if name in crafting:
+            recipe = crafting[name]
             result['manual_crafting'].append({**row, 'batch_output': recipe['output_n'],
                 'ingredients': {i['name']: i['amount'] for i in recipe['ingredients']}})
         elif name in known:
@@ -41,5 +55,6 @@ def acquisition_plan(have: dict[str, int], desired: dict[str, int] | None = None
             result['gather'].append({**row, 'skill': skill, 'detail': detail,
                 'ready': fill is None or have.get(fill[0], 0) > 0})
         else:
-            result['manual_materials'].append(row)
+            result['manual_materials'].append({**row, 'source': material_source_references().get(
+                name, {'kind': 'unknown', 'verification': 'unverified'})})
     return result

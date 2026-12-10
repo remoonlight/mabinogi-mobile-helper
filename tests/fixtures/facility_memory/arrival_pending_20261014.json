@@ -1,0 +1,10 @@
+{
+  "watch_pid": 29332,
+  "run": 1791969148.9875312,
+  "plan": "p1",
+  "source": "logs/life_fail_shots/no_claim_ui_20261014T091258Z.png",
+  "sha256": "5c176c5c521e664e9a4d388c746abe078180898254c0cc7c71882a647ac52bb9",
+  "reason": "no_claim_ui after known arrival but pending facility MMML pair",
+  "main_action_issued": false,
+  "later_native": "logs/life_verify_20261001/facility_arrival_20261014_native.json"
+}

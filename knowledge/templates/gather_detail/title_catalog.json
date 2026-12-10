@@ -418,6 +418,116 @@
         235,
         46
       ]
+    },
+    {
+      "name": "柔柔蘑菇",
+      "template": "knowledge/templates/gather_detail/title_柔柔蘑菇_1920x1439.png",
+      "source_original": "logs/life_fail_shots/wrong_gather_detail_20261201T073630Z.png",
+      "source_frame": "tests/fixtures/process_stance/soft_mushroom_detail_20261201.png",
+      "source_sha256": "6c2719aff5397ace2a7e7c82c5587fb3b9ae61b87ad273c6e87bd30f74e59f58",
+      "template_sha256": "2bb096d9402a993ddf10e6c7c0f8acb5c3cca41dbafe2b0bc433934725648ed4",
+      "source_size": [
+        1920,
+        1439
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1439
+      ],
+      "crop_client_px": [
+        678,
+        414,
+        159,
+        46
+      ],
+      "method": "retained_production_failure_capture",
+      "source_watch_pid": 19808,
+      "source_run_started_at": 1796104458.2779672,
+      "source_plan_id": "p40",
+      "coordinate_source": "2026-12-01 本仓失败原图 game_frame 客户区完整标题原尺寸裁剪"
+    },
+    {
+      "name": "荒涼的昆蟲群",
+      "template": "knowledge/templates/gather_detail/title_荒涼的昆蟲群_1920x1440.png",
+      "source_original": "logs/life_fail_shots/wrong_gather_detail_20261202T060340Z.png",
+      "source_frame": "tests/fixtures/process_stance/bleak_insects_detail_20261202.png",
+      "source_sha256": "0c1b974d7a292a287d8316b4a0997691fc3142d1fab0fddf590ed06b8dd6f023",
+      "template_sha256": "e69973469eb0ba9b1f6239fb78206c31e7b4c40c80c4efa4ceb7c0d6a708dd78",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ],
+      "crop_client_px": [
+        678,
+        414,
+        235,
+        46
+      ],
+      "method": "retained_production_failure_capture",
+      "source_watch_pid": 23740,
+      "source_run_started_at": 1796182332.0196626,
+      "source_plan_id": "p97",
+      "coordinate_source": "2026-12-02 本仓失败原图 game_frame 客户区完整标题原尺寸裁剪"
+    },
+    {
+      "name": "雷擊樹",
+      "template": "knowledge/templates/gather_detail/title_雷擊樹_1920x1440.png",
+      "template_sha256": "5f4e74f2608e92ecfff3db47937664486ca3eb4d669332a6d99c5398cc9900df",
+      "source_original": "logs/life_fail_shots/wrong_gather_detail_20261203T023949Z.png",
+      "source_frame": "tests/fixtures/process_stance/thunder_tree_detail_20261203.png",
+      "source_sha256": "0520e99125f6ac1ad21159c4fcf41d6ec5cdecfd73280eda8578f0c9805afe77",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ],
+      "crop_client_px": [
+        678,
+        410,
+        121,
+        46
+      ],
+      "method": "failure_capture_readonly_replay",
+      "coordinate_source": "2026-12-03 watch9120 run1796258352.1795907 p67 wrong_gather_detail original; complete native-size popup heading above 採集物. Existing .97 threshold and title ROI retained."
+    },
+    {
+      "name": "隕鐵礦脈",
+      "template": "knowledge/templates/gather_detail/title_隕鐵礦脈_1920x1440.png",
+      "source_original": "logs/life_fail_shots/wrong_gather_detail_20261203T061456Z.png",
+      "source_frame": "tests/fixtures/process_stance/meteoric_detail_20261203.png",
+      "source_sha256": "8171b21526ae1d04cb7ca55836d10ec2cf959998c6b3b162d487b3004b6cbe10",
+      "template_sha256": "c3cdf1b9a599fe754bc74f03b72ed67535886a380cdbaab2b867722b31ee94ca",
+      "source_size": [
+        1920,
+        1440
+      ],
+      "source_to_client": [
+        0,
+        0,
+        1920,
+        1440
+      ],
+      "crop_client_px": [
+        678,
+        414,
+        159,
+        46
+      ],
+      "coordinate_source": "2026-12-03 watch27236/run1796270622.7781844/p70 原始 game_frame 完整标题裁剪"
     }
-  ]
+  ],
+  "heading_left_tolerance_px": 8
 }

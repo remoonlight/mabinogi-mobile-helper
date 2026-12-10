@@ -1,0 +1,570 @@
+{
+  "daily": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_daily_card.json",
+    "report_sha256": "9077a60ec76acbd0e64454659e2f0f20ca67c6e9cfd00ee96524adcdcb307dc5",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_daily_card.png",
+    "frame_sha256": "126b76c84b0d09721ce9ae133d10ace52da79f978aa70b3e986b6d9405d79a15",
+    "source": "da30a032202df9d3",
+    "at": 1796544099.5875695,
+    "node": "gather_detail:巢穴",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "daily",
+      "item_name": "巢穴",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            736.1859381431714,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2066441411872,
+          "graphic": 2068244977728
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068379829632,
+        2067188710048,
+        2066525648192,
+        2067188747360,
+        2066524508960,
+        2068364412544
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      753
+    ]
+  },
+  "woodcut": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_woodcut_card.json",
+    "report_sha256": "d0de45cdb85e1ea85b321f281c3328621b8e6a94b78d10e005046ce02887d065",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_woodcut_card.png",
+    "frame_sha256": "6f5cac428b8ee9655e53279f1c2ef1d468be0e3483cb91fb4878c25463312499",
+    "source": "da30a032202df9d3",
+    "at": 1796544128.4369943,
+    "node": "gather_detail:樹木",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "woodcut",
+      "item_name": "樹木",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            736.1859381431714,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2066408179584,
+          "graphic": 2067177518288
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068380440192,
+        2067188709504,
+        2066427607232,
+        2067135758480,
+        2067207761024,
+        2068252347008
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      753
+    ]
+  },
+  "mine": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_mine_card.json",
+    "report_sha256": "4e88bd726345ba76f37730da80fbf6a27419c032d43fb4dd3d679c9538d6b620",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_mine_card.png",
+    "frame_sha256": "f1b9197f5bd47205504790a9280bb26df1ec1fd9a51b0d067de9c95baf938d6f",
+    "source": "da30a032202df9d3",
+    "at": 1796544156.6307294,
+    "node": "gather_detail:礦脈",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "mine",
+      "item_name": "礦脈",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            805.3007846395485,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2066429994880,
+          "graphic": 2067171225024
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068379432960,
+        2067188709504,
+        2066444434608,
+        2067143148672,
+        2066550133536,
+        2068335882112
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      822
+    ]
+  },
+  "herb": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_herb_card.json",
+    "report_sha256": "0072bb05a44b53f351e1a5888ee198a8989102ff80a42a4fdb2eec88644c2c9a",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_herb_card.png",
+    "frame_sha256": "4049b91e0d7daa76fbe153463ad6acce66c91c535738e46a6a520e6674037c51",
+    "source": "da30a032202df9d3",
+    "at": 1796544185.5130587,
+    "node": "gather_detail:藥草",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "herb",
+      "item_name": "藥草",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            805.3007846395485,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2067122124192,
+          "graphic": 2068411750992
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068586246400,
+        2067209254496,
+        2068407754864,
+        2068368611152,
+        2068342909280,
+        2068567248384
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      822
+    ]
+  },
+  "shear": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_shear_card.json",
+    "report_sha256": "438b81b61b4f9e2508db1721100b261c643439773275f68b1fe2649fc4c61d8f",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_shear_card.png",
+    "frame_sha256": "091ac025559b94c18dbc88427a9fcf6546aaf50261554fbd9811e869e4d5f8ad",
+    "source": "da30a032202df9d3",
+    "at": 1796544213.7773771,
+    "node": "gather_detail:羊",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "shear",
+      "item_name": "羊",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            770.4914082563482,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2068246982816,
+          "graphic": 2068408668864
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068365020928,
+        2067209254496,
+        2068536802032,
+        2068406349968,
+        2068404082240,
+        2068586345856
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      787
+    ]
+  },
+  "harvest": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_harvest_card.json",
+    "report_sha256": "b5fc772382dd708481fcd60288064f1fe61509498ff10e47a47f0a2764f209fb",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_harvest_card.png",
+    "frame_sha256": "4f6960fc318ee126f4bb55022440ea39d0d405425284c3f766e1fb3a18c55360",
+    "source": "da30a032202df9d3",
+    "at": 1796544242.6857426,
+    "node": "gather_detail:小麥",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "harvest",
+      "item_name": "小麥",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            770.4914082563482,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2068353702560,
+          "graphic": 2068408668864
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068408393344,
+        2067209254496,
+        2068536802032,
+        2068420548144,
+        2068404082240,
+        2068586346112
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      787
+    ]
+  },
+  "hoe": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_hoe_card.json",
+    "report_sha256": "db599480d5e3a52eaff718669fdf40757113195ad4da7bff8b82d40ba363e295",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_hoe_card.png",
+    "frame_sha256": "f84664faecc1cc3bac1c842cbf20c7e70ef4608d79bd7485770350f076259d3e",
+    "source": "da30a032202df9d3",
+    "at": 1796544271.3408082,
+    "node": "gather_detail:馬鈴薯",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "hoe",
+      "item_name": "馬鈴薯",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            770.4914082563482,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2068373716736,
+          "graphic": 2068408668864
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068407832704,
+        2067209254496,
+        2068536802032,
+        2068416937632,
+        2068404082240,
+        2068573986048
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      787
+    ]
+  },
+  "insect": {
+    "report": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_insect_card.json",
+    "report_sha256": "a889defe6897ee32f3e678477aa1b0006e4b545ba384eb7a745f8a860fdee9e4",
+    "frame": "logs/life_verify_20261001/mmml_reduce_20261206_skill_graphic_runtime_insect_card.png",
+    "frame_sha256": "3df91f56059c51fdea52e710f3b28be5bf58337a81b82dccaca9e986a751b5ec",
+    "source": "da30a032202df9d3",
+    "at": 1796544299.5411272,
+    "node": "gather_detail:光群",
+    "fact": {
+      "profile": "skill_detail",
+      "src": "unity_collection",
+      "skill_id": "insect",
+      "item_name": "光群",
+      "screen_size": [
+        1920,
+        1440
+      ],
+      "buttons": {
+        "尋找附近位置": {
+          "present": true,
+          "usable": true,
+          "rect": [
+            682.7999157428712,
+            788.4960964717902,
+            173.58750689774752,
+            33.60000133514404
+          ],
+          "control": 2068404201024,
+          "graphic": 2068408668864
+        }
+      },
+      "identity": [
+        2053656854928,
+        2068403553792,
+        2067209254496,
+        2068536801472,
+        2068430192000,
+        2068404082240,
+        2068573984128
+      ],
+      "game_pid": 2784,
+      "process_identity": {
+        "pid": 2784,
+        "birth": 134409815741246708,
+        "module_base": 140706399125504,
+        "build_id": "tw-20261202-unity-b1ef9f51",
+        "config_sha256": "a25be18747778513e48c512ad75afc2c5b147c6d45e66e3a9889c19829b94ef8",
+        "module_paths": {
+          "GameAssembly.dll": [
+            140706399125504,
+            "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+          ],
+          "UnityPlayer.dll": [
+            140707132801024,
+            "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+          ]
+        },
+        "files": {
+          "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+          "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+          "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+        },
+        "verified": true,
+        "reason": "verified"
+      }
+    },
+    "click_client": [
+      770,
+      805
+    ]
+  }
+}

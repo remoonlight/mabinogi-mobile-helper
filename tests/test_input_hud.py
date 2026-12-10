@@ -90,7 +90,7 @@ def test_focus_budget_starts_when_game_foreground_is_confirmed(monkeypatch):
     monkeypatch.setattr(inputs.time, 'monotonic', lambda: clock[0])
     monkeypatch.setattr(inputs, 'is_foreground', lambda _: foreground[0])
     def focus(_):
-        clock[0] += 1.1  # Preparation before the window actually activates.
+        clock[0] += 1.1
         foreground[0] = True
     monkeypatch.setattr(inputs, 'focus_window', focus)
     with inputs.foreground_input_scope(11):

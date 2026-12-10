@@ -1,0 +1,166 @@
+{
+  "schema": "exp_table.v1",
+  "note": "每级经验：多数来自 2026-08-12 外网社群表（verified=false）。2026-08-21 用户台服页：日常採集 Lv15 上限 1725（515/1725）。单次经验见 exp_per_action（详情物维度；禁止跨物冒充）。",
+  "source": "docs/HISTORY.md §1.1/§2.1；用户核对 2026-08-21 → living_skill_optimal.md",
+  "verified": false,
+  "tw_server_checked": false,
+  "exp_to_next_by_level": {
+    "6": {"exp": 250, "verified": false, "source": "docs/HISTORY.md §1.1 鋤地 126/250"},
+    "7": {"exp": 280, "verified": false, "estimated": true, "source": "linear_interp_6_8"},
+    "8": {"exp": 310, "verified": false, "source": "docs/HISTORY.md §1.1 收割 129/310"},
+    "9": {"exp": 380, "verified": false, "estimated": true, "source": "linear_interp_8_10"},
+    "10": {"exp": 450, "verified": false, "source": "docs/HISTORY.md §2.1 表 10Lv 450（鍊金術满级内存巧合，非台服逐级核对）"},
+    "11": {"exp": 698, "verified": false, "estimated": true, "source": "linear_interp_10_12"},
+    "12": {"exp": 945, "verified": false, "source": "docs/HISTORY.md §1.1 輕甲製作 354/945"},
+    "13": {"exp": 1065, "verified": false, "source": "docs/HISTORY.md §1.1 木工 472/1065"},
+    "14": {"exp": 1545, "verified": false, "source": "docs/HISTORY.md §1.1 日常採集 1416/1545"},
+    "15": {"exp": 1725, "verified": true, "source": "2026-08-21 用户台服页 日常採集 515/1725；覆盖原插值 2360"},
+    "16": {"exp": 3175, "verified": false, "source": "docs/HISTORY.md §1.1 剪羊毛 1940/3175"},
+    "17": {"exp": 3450, "verified": false, "source": "docs/HISTORY.md §1.1 釣魚 96/3450"},
+    "18": {"exp": 4908, "verified": false, "estimated": true, "source": "linear_interp_17_20"},
+    "19": {"exp": 6367, "verified": false, "estimated": true, "source": "linear_interp_17_20"},
+    "20": {"exp": 7825, "verified": false, "source": "docs/HISTORY.md §2.1 Lv20 需 7825"},
+    "21": {"exp": 11340, "verified": false, "source": "docs/HISTORY.md §2.1 Lv21 需 11340"}
+  },
+  "exp_per_action": [
+    {
+      "skill": "日常採集",
+      "detail": "蜘蛛網",
+      "exp": 10,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；living_skill_optimal.md"
+    },
+    {
+      "skill": "收割",
+      "detail": "玉米",
+      "exp": 15,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；旧麦田 LIVE+180 不当本档"
+    },
+    {
+      "skill": "鋤地",
+      "detail": "貝類",
+      "exp": 11,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；旧馬鈴薯 LIVE+120 不当本档"
+    },
+    {
+      "skill": "昆蟲採集",
+      "detail": "冰冷的光群",
+      "exp": 84,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；旧计划 189 作废"
+    },
+    {
+      "skill": "鍛造技術",
+      "detail": "單手斧S",
+      "exp": 222,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；材料合金鋼錠×4+高級木材×2；dump 211 旁证"
+    },
+    {
+      "skill": "木工",
+      "detail": "重型弩S",
+      "exp": 222,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；高級木材×3+合金鋼錠×3；禁木材+"
+    },
+    {
+      "skill": "魔法工藝",
+      "detail": "冰川法球S",
+      "exp": 222,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；高級木材×3+合金鋼錠×3；禁木材+"
+    },
+    {
+      "skill": "重甲製作",
+      "detail": "鎖甲下著S",
+      "exp": 201,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；dump 191 作废"
+    },
+    {
+      "skill": "輕甲製作",
+      "detail": "皮革頭盔S",
+      "exp": 130,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；dump 124 作废"
+    },
+    {
+      "skill": "布衣製作",
+      "detail": "厚布戰鬥服鞋子S",
+      "exp": 166,
+      "verified": true,
+      "debt": null,
+      "source": "2026-08-21 用户台服页；高級布料×3+合金鋼錠×2；上衣S 主行作废"
+    },
+    {
+      "skill": "鍛造技術",
+      "detail": "手半劍S（旧）",
+      "exp": 280,
+      "verified": true,
+      "debt": "detail_superseded",
+      "source": "需特殊鋼錠；本版禁主行"
+    },
+    {
+      "skill": "鋤地",
+      "detail": "馬鈴薯（旧）",
+      "exp": 120,
+      "verified": true,
+      "debt": "detail_superseded",
+      "source": "2026-08-13 gather-once；当前最优认貝類 11"
+    },
+    {
+      "skill": "收割",
+      "detail": "小麥田（旧）",
+      "exp": 180,
+      "verified": true,
+      "debt": "detail_superseded",
+      "source": "2026-08-13 gather-once；当前最优认玉米 15"
+    },
+    {
+      "skill": "剪羊毛",
+      "exp": null,
+      "verified": false,
+      "debt": "exp_per_action_unverified",
+      "source": "台服未核本档"
+    },
+    {
+      "skill": "伐木",
+      "exp": null,
+      "verified": false,
+      "debt": "exp_per_action_unverified",
+      "source": "台服未核本档（计划旁证甲胄樹 164）"
+    },
+    {
+      "skill": "釣魚",
+      "exp": null,
+      "verified": false,
+      "debt": "exp_per_action_unverified",
+      "source": "台服未核本档"
+    },
+    {
+      "skill": "採集藥草",
+      "exp": null,
+      "verified": false,
+      "debt": "exp_per_action_unverified",
+      "source": "台服未核本档（计划旁证淨淨蘑菇 195）"
+    },
+    {
+      "skill": "採礦",
+      "exp": null,
+      "verified": false,
+      "debt": "exp_per_action_unverified",
+      "source": "台服未核本档（计划旁证白銅礦脈 396）"
+    }
+  ]
+}

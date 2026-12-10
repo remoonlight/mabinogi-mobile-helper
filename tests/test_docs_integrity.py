@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """文档链接与运行时 knowledge 路径完整性。"""
 from __future__ import annotations
 
@@ -107,8 +106,6 @@ def test_life_loop_keeps_data_index_and_recipe_catalogs():
     leftover = list((ROOT / "knowledge" / "life_loop").glob("*.md"))
     names = {p.name for p in leftover}
     assert names <= {"README.md"}
-    # Cleanup removes empty archive indexes and obsolete plans; the two
-    # versioned recipe catalogs remain sources for the retained JSON data.
     catalog_dir = ROOT / "knowledge" / "archive" / "life_loop"
     assert {p.name for p in catalog_dir.glob("*.md")} == {
         "craft_catalog.md", "process_catalog.md",

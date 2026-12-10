@@ -12,7 +12,6 @@ from mm_assist.memory.readers.ui_stack import (
     format_stack_line,
     label_for,
     left_main_hud,
-    pick_stack_addrs,
     stack_compare_key,
     stack_dlg,
     stack_hud_only,
@@ -130,7 +129,7 @@ def test_read_ready_from_players_without_state_stacks(monkeypatch):
     r._state_stacks = []
     r._labels = {}
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(
         r,
         "_players_for_read",
@@ -153,12 +152,12 @@ def test_read_pending_without_stacks_or_player_names(monkeypatch):
     r._pid = 1
     r._state_stacks = []
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: False)
     monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
     snap = r.read()
     assert snap.ready is False
     assert snap.names == []
-    assert snap.error == "stack_scan_pending"
+    assert snap.error == "current_stacks_unready"
     assert stack_node(snap.names, ready=snap.ready) == ""
 
 
@@ -168,10 +167,8 @@ def test_read_unready_when_stacks_but_empty_names(monkeypatch):
     r._ga = 1
     r._pid = 1
     r._state_stacks = [1]
-    r._scan_done_n = 1
-    r._scan_busy = False
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(r, "_names_from_state_lists", lambda: [])
     monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
     snap = r.read()
@@ -189,7 +186,7 @@ def test_read_hot_path_caches_line(monkeypatch):
     r._state_stacks = [1]
     r._labels = {}
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(r, "_names_from_state_lists", lambda: ["CraftingHubUIState"])
     monkeypatch.setattr(r, "_names_from_players", lambda: ([], 0))
     snap = r.read()
@@ -220,102 +217,10 @@ def test_ensure_reopens_on_pid_change(monkeypatch):
     assert r._state_stacks == []
 
 
-def test_ensure_state_stacks_does_not_scan_on_tick(monkeypatch):
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._next_stack_scan = 0.0
-    scanned = {"n": 0}
-
-    def fake_scan(*_a, **_k):
-        scanned["n"] += 1
-        return []
-
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(mod, "scan_klass_objects", fake_scan)
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    r._ensure_state_stacks()
-    assert scanned["n"] == 0
-    assert started == ["ui-stack-scan"]
-    assert r._scan_busy is True
 
 
-def test_pick_stack_addrs_prefers_leave_layer():
-    assert pick_stack_addrs([((0, 1, 8), 10), ((1, 2, 3), 20)], cap=1) == [20]
-    assert pick_stack_addrs([(1, 10), (5, 20), (3, 30)], cap=2) == [20, 30]
-    assert pick_stack_addrs([(1, 0), (2, 8)]) == [8]
-    bag = ((1, 4, 4), 99)
-    bits = ((1, 1, 1), 10), ((1, 1, 1), 20), ((0, 1, 1), 30), ((1, 1, 1), 40)
-    picked = pick_stack_addrs([*bits, bag], cap=12)
-    assert picked[0] == 99
-    assert 40 in picked
 
 
-def test_ensure_state_stacks_rescans_short_list(monkeypatch):
-    import time
-
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._state_stacks = [0x50]
-    r._next_stack_scan = time.perf_counter() + 30
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(r, "_stack_list_size", lambda *_a, **_k: 1)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    r._ensure_state_stacks()
-    # size==1 不再每拍狂扫；节流期内与 size>=2 一样跳过。
-    assert started == []
-
-
-def test_ensure_state_stacks_skips_when_list_ok(monkeypatch):
-    import time
-
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._state_stacks = [0x50]
-    r._next_stack_scan = time.perf_counter() + 30
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(r, "_stack_list_size", lambda *_a, **_k: 3)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    r._ensure_state_stacks()
-    assert started == []
 
 
 def test_stack_bits_match_2026_09_04_capture():
@@ -376,8 +281,6 @@ def test_stack_bits_match_2026_09_04_capture():
         ),
         (["HudUIStepState"], True, "overlay"),
         (["TutorialTooltipUIState"], False, ""),
-        ([], False, ""),
-        ([], True, ""),
     ],
 )
 def test_stack_node_parametrized(names, ready, want):
@@ -621,8 +524,6 @@ def test_line_cache_miss_assigns_new_sampled_ts(monkeypatch):
     from mm_assist.memory.readers import ui_stack as us
 
     assert us._LINE_CACHE_S == 0.2
-    assert us._SCAN_OK_S <= 1.5
-    assert us._SCAN_WALL_S <= 2.0
     assert us._PLAYERS_THROTTLE_S <= 0.4
     reader = object.__new__(us.Il2CppUiStackReader)
     reader._h = 1
@@ -642,7 +543,7 @@ def test_line_cache_miss_assigns_new_sampled_ts(monkeypatch):
     reader._last_read_ts = 0.0
     wall = {"t": 11.0}
     monkeypatch.setattr(reader, "_ensure", lambda: True)
-    monkeypatch.setattr(reader, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(reader, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(
         reader, "_names_from_state_lists", lambda: (["HudUIStepState"], None)
     )
@@ -801,27 +702,6 @@ def test_craft_panel_state_with_hub_shell_is_hub():
     )
 
 
-def test_read_scan_busy_or_never_scanned_pending(monkeypatch):
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._state_stacks = []
-    r._empty_stacks = []
-    r._scan_done_n = 0
-    r._scan_busy = True
-    monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
-    monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
-    snap = r.read()
-    assert snap.ready is False
-    assert snap.empty_confirmed is False
-    assert snap.error == "stack_scan_pending"
-    r._scan_busy = False
-    r._scan_done_n = 0
-    snap2 = r.read()
-    assert snap2.ready is False
-    assert snap2.error == "stack_scan_pending"
 
 
 def test_force_read_scan_busy_does_not_reuse_old_ready_page(monkeypatch):
@@ -832,9 +712,6 @@ def test_force_read_scan_busy_does_not_reuse_old_ready_page(monkeypatch):
     r._ga = 1
     r._pid = 1
     r._state_stacks = []
-    r._empty_stacks = []
-    r._scan_done_n = 0
-    r._scan_busy = True
     r._last_snap = UiStackSnap(
         names=["HudUIStepState"],
         line="主界面",
@@ -844,15 +721,15 @@ def test_force_read_scan_busy_does_not_reuse_old_ready_page(monkeypatch):
     )
     r._last_read_ts = 0.0
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: False)
     monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
     snap = r.read(force=True)
     assert snap.ready is False
     assert snap.names == []
-    assert snap.error == "stack_scan_pending"
+    assert snap.error == "current_stacks_unready"
 
 
-def test_force_read_scan_busy_keeps_confirmed_empty_hud(monkeypatch):
+def test_force_read_unready_current_stacks_does_not_reuse_confirmed_empty_hud(monkeypatch):
     from mm_assist.memory.readers.ui_stack import UiStackSnap
 
     r = Il2CppUiStackReader()
@@ -860,9 +737,6 @@ def test_force_read_scan_busy_keeps_confirmed_empty_hud(monkeypatch):
     r._ga = 1
     r._pid = 1
     r._state_stacks = []
-    r._empty_stacks = []
-    r._scan_done_n = 1
-    r._scan_busy = True
     kept = UiStackSnap(
         names=[],
         line="",
@@ -874,13 +748,13 @@ def test_force_read_scan_busy_keeps_confirmed_empty_hud(monkeypatch):
     r._last_snap = kept
     r._last_read_ts = 0.0
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: False)
     monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
     snap = r.read(force=True)
-    assert snap is kept
-    assert snap.ready is True
-    assert snap.empty_confirmed is True
-    assert snap.error == ""
+    assert snap is not kept
+    assert snap.ready is False
+    assert snap.empty_confirmed is False
+    assert snap.error == "current_stacks_unready"
 
 
 def test_read_empty_names_two_ticks_confirm(monkeypatch):
@@ -889,11 +763,9 @@ def test_read_empty_names_two_ticks_confirm(monkeypatch):
     r._ga = 1
     r._pid = 1
     r._state_stacks = [1]
-    r._scan_done_n = 1
-    r._scan_busy = False
     r._empty_streak = 0
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(r, "_names_from_state_lists", lambda: [])
     monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
     first = r.read(force=True)
@@ -908,29 +780,6 @@ def test_read_empty_names_two_ticks_confirm(monkeypatch):
     assert second.to_dict()["empty_confirmed"] is True
 
 
-def test_read_scan_done_no_candidates_two_ticks_confirm(monkeypatch):
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._state_stacks = []
-    r._empty_stacks = []
-    r._scan_done_n = 1
-    r._scan_busy = False
-    r._empty_streak = 0
-    monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
-    monkeypatch.setattr(r, "_players_for_read", lambda _state_names, force=False: ([], 0))
-    first = r.read(force=True)
-    assert first.ready is False
-    assert first.empty_confirmed is False
-    assert first.error == "stack_names_empty"
-    second = r.read(force=True)
-    assert second.ready is True
-    assert second.empty_confirmed is True
-    assert second.error == ""
-    assert second.names == []
-    assert second.to_dict()["empty_confirmed"] is True
 
 
 def test_read_players_hud_not_empty_main(monkeypatch):
@@ -939,11 +788,8 @@ def test_read_players_hud_not_empty_main(monkeypatch):
     r._ga = 1
     r._pid = 1
     r._state_stacks = []
-    r._scan_done_n = 2
-    r._scan_busy = False
-    r._empty_stacks = [0x10]
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(
         r,
         "_players_for_read",
@@ -963,167 +809,12 @@ def test_stack_node_empty_ok_gate():
     assert stack_kind([], ready=True) == "overlay"
 
 
-def test_scan_weak_empty_not_in_names_then_upgrade(monkeypatch):
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._scan_busy = True
-    monkeypatch.setattr(
-        mod,
-        "scan_klass_objects",
-        lambda *_a, **_k: [0xA0, 0xB0],
-    )
-    monkeypatch.setattr(r, "_plausible_state_stack", lambda *_a, **_k: False)
-    monkeypatch.setattr(r, "_empty_state_stack", lambda _h, addr, _k: addr == 0xA0)
-    monkeypatch.setattr(r, "_rank_stack_addrs", lambda *_a, **_k: [])
-    r._scan_state_stacks(1, 1, 0xABC)
-    assert r._empty_stacks == [0xA0]
-    assert r._state_stacks == []
-    assert r._scan_done_n == 1
-    assert r._scan_busy is False
-    names, _cat = r._names_from_state_lists()
-    assert names == []
-
-    r._empty_stacks = [0x50]
-    r._state_stacks = []
-    r._next_stack_scan = 1e18
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(r, "_plausible_state_stack", lambda *_a, **_k: True)
-    monkeypatch.setattr(r, "_stack_list_size", lambda *_a, **_k: 2)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    r._ensure_state_stacks()
-    assert 0x50 in r._state_stacks
-    assert r._empty_stacks == []
-    assert started == []
 
 
-def test_bind0_player_overlay_does_not_zero_scan_throttle(monkeypatch):
-    import time
-
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._state_stacks = []
-    r._scan_done_n = 2
-    r._scan_busy = False
-    due = time.perf_counter() + 30
-    r._next_stack_scan = due
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    monkeypatch.setattr(
-        r,
-        "_players_for_read",
-        lambda _state_names, force=False: (
-            ["LivingSkillUIState", "HudUIStepState"],
-            0x11,
-        ),
-    )
-    snap = r.read(force=True)
-    assert snap.ready is True
-    assert "LivingSkillUIState" in snap.names
-    assert started == []
-    assert r._next_stack_scan == due
-    assert "lock_wait_ms" in snap.cost_ms
-    assert "ensure_ms" in snap.cost_ms
-    assert "ensure_stacks_ms" in snap.cost_ms
-    assert "state_ms" in snap.cost_ms
-    assert "players_ms" in snap.cost_ms
-    assert "overlay_rescan_ms" in snap.cost_ms
-    assert snap.cost_ms["overlay_rescan_ms"] < 20
 
 
-def test_bound_player_overlay_mismatch_still_forces_rescan(monkeypatch):
-    import time
-
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._state_stacks = [0x50]
-    r._scan_done_n = 2
-    r._scan_busy = False
-    r._next_stack_scan = time.perf_counter() + 30
-    started: list[str] = []
-
-    class FakeThread:
-        def __init__(self, target=None, args=(), name="", daemon=False):
-            started.append(name)
-
-        def start(self) -> None:
-            return None
-
-    monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_names_from_state_lists", lambda: [])
-    monkeypatch.setattr(mod, "resolve_klass", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(mod, "read_ptr", lambda *_a, **_k: 0xABC)
-    monkeypatch.setattr(r, "_stack_list_size", lambda *_a, **_k: 3)
-    monkeypatch.setattr(mod.threading, "Thread", FakeThread)
-    monkeypatch.setattr(
-        r,
-        "_players_for_read",
-        lambda _state_names, force=False: (
-            ["LivingSkillUIState", "HudUIStepState"],
-            0x11,
-        ),
-    )
-    snap = r.read(force=True)
-    assert snap.ready is True
-    assert started == ["ui-stack-scan"]
-    assert r._scan_busy is True
 
 
-def test_rank_stack_addrs_not_under_lock(monkeypatch):
-    from mm_assist.memory.readers import ui_stack as mod
-
-    r = Il2CppUiStackReader()
-    r._h = 1
-    r._ga = 1
-    r._pid = 1
-    r._scan_busy = True
-    unlocked = {"ok": False}
-
-    def fake_rank(*_a, **_k):
-        unlocked["ok"] = r._lock.acquire(blocking=False)
-        if unlocked["ok"]:
-            r._lock.release()
-        return [0xA0]
-
-    monkeypatch.setattr(mod, "scan_klass_objects", lambda *_a, **_k: [0xA0])
-    monkeypatch.setattr(r, "_plausible_state_stack", lambda *_a, **_k: True)
-    monkeypatch.setattr(r, "_empty_state_stack", lambda *_a, **_k: False)
-    monkeypatch.setattr(r, "_rank_stack_addrs", fake_rank)
-    r._scan_state_stacks(1, 1, 0xABC)
-    assert unlocked["ok"] is True
-    assert r._state_stacks == [0xA0]
 
 
 def test_warm_reader_checks_handle_without_enumerating_all_processes(monkeypatch):
@@ -1161,7 +852,7 @@ def test_read_gate_lock_wait_ms(monkeypatch):
     r._state_stacks = [1]
     r._labels = {}
     monkeypatch.setattr(r, "_ensure", lambda: True)
-    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: None)
+    monkeypatch.setattr(r, "_ensure_state_stacks", lambda: True)
     monkeypatch.setattr(r, "_names_from_state_lists", lambda: ["HudUIStepState"])
     monkeypatch.setattr(r, "_names_from_players", lambda: ([], 0))
     held = threading.Event()

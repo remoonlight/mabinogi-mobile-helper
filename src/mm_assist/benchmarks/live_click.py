@@ -33,7 +33,6 @@ MAX_LEASE_S = 60.0
 MAX_STAGE_FAIL = 2
 LIVE_VIEW_SETTLE_S = 1.0
 ALLOWED_CLICK_METHODS = frozenset({"sendinput", "si", "unity_hook", "hook"})
-ALLOWED_CLICK_METHODS = frozenset({"sendinput", "si", "unity_hook", "hook"})
 ALLOWED_DRAG_METHODS = ALLOWED_CLICK_METHODS | frozenset(
     {"postmessage", "post", "background"}
 )
@@ -85,6 +84,51 @@ def _guard_method(method: str, *, for_drag: bool = False) -> str:
     return m
 
 
+def _run_one(win, points, kind, *, method, need_ui, stage, fail_count, lease_s, auto_arm,
+             delta=-120, notches=1):
+    if fail_count >= MAX_STAGE_FAIL:
+        raise LiveBenchmarkError(f"stage={stage!r} 已失败 {fail_count} 次；禁止第三次盲试")
+    if not str(need_ui or "").strip():
+        raise LiveBenchmarkError("need_ui 必填")
+    lease_s = min(float(lease_s), MAX_LEASE_S)
+    m = _guard_method(method, for_drag=kind != 'click')
+    assert_live_benchmark_ready(hwnd=int(win.hwnd))
+    prepare_live_view(win)
+    tid = f"benchmark_{kind}:{stage}:{uuid.uuid4().hex[:12]}"
+    enter_test_mode()
+    begin_authorization(hwnd=int(win.hwnd), intent=f"live_benchmark:{stage}:{need_ui}",
+        actions=[ACTION_CLICK if kind == 'click' else ACTION_DRAG], lease_s=lease_s)
+    wait_for_user_start(timeout_s=0.0 if auto_arm else None, auto_start_on_timeout=auto_arm)
+    t0 = time.perf_counter()
+    try:
+        from mm_assist.safety import input as inputs
+        action = {'click':inputs.click_client, 'drag':inputs.drag_client,
+                  'wheel':inputs.wheel_client}[kind]
+        with live_benchmark_input_scope():
+            coordinates = tuple(map(int, points))
+            options = ({'path':'item_list_scroll','delta':int(delta),'notches':int(notches)}
+                if kind == 'wheel' else {'transition_id':tid})
+            done = bool(action(win, *coordinates, method=m, **options))
+    finally:
+        try:
+            from mm_assist.safety.input import release_mouse_buttons
+            release_mouse_buttons()
+        except Exception:
+            pass
+        revoke("live_benchmark_done")
+        reset_guard_state()
+    return {
+        'ok': done,
+        {'click':'clicked','drag':'dragged','wheel':'wheeled'}[kind]: done,
+        'method': m,
+        'transition_id': tid,
+        'elapsed_ms': (time.perf_counter()-t0)*1000.,
+        'need_ui': need_ui,
+        'stage': stage,
+        'error': None,
+    }
+
+
 def run_one_click(
     win: WindowInfo,
     cx: int,
@@ -98,59 +142,8 @@ def run_one_click(
     auto_arm: bool = True,
 ) -> dict[str, Any]:
     """一次租约、一次点击。同 stage 失败达 2 次则拒绝第三次。"""
-    if fail_count >= MAX_STAGE_FAIL:
-        raise LiveBenchmarkError(
-            f"stage={stage!r} 已失败 {fail_count} 次；禁止第三次盲试"
-        )
-    if not str(need_ui or "").strip():
-        raise LiveBenchmarkError("need_ui 必填")
-    lease_s = min(float(lease_s), MAX_LEASE_S)
-    m = _guard_method(method)
-    assert_live_benchmark_ready(hwnd=int(win.hwnd))
-    prepare_live_view(win)
-
-    tid = f"benchmark_click:{stage}:{uuid.uuid4().hex[:12]}"
-    enter_test_mode()
-    begin_authorization(
-        hwnd=int(win.hwnd),
-        intent=f"live_benchmark:{stage}:{need_ui}",
-        actions=[ACTION_CLICK],
-        lease_s=lease_s,
-    )
-    wait_for_user_start(timeout_s=0.0 if auto_arm else None, auto_start_on_timeout=auto_arm)
-    t0 = time.perf_counter()
-    clicked = False
-    err: str | None = None
-    try:
-        from mm_assist.safety.input import click_client, release_mouse_buttons
-
-        with live_benchmark_input_scope():
-            clicked = bool(
-                click_client(win, int(cx), int(cy), method=m, transition_id=tid)
-            )
-    except Exception as exc:
-        err = f"{type(exc).__name__}: {exc}"
-        raise
-    finally:
-        try:
-            from mm_assist.safety.input import release_mouse_buttons
-
-            release_mouse_buttons()
-        except Exception:
-            pass
-        revoke("live_benchmark_done")
-        reset_guard_state()
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    return {
-        "ok": bool(clicked) and err is None,
-        "clicked": clicked,
-        "method": m,
-        "transition_id": tid,
-        "elapsed_ms": elapsed_ms,
-        "need_ui": need_ui,
-        "stage": stage,
-        "error": err,
-    }
+    return _run_one(win, (cx, cy), 'click', method=method, need_ui=need_ui, stage=stage,
+        fail_count=fail_count, lease_s=lease_s, auto_arm=auto_arm)
 
 
 def run_one_drag(
@@ -168,67 +161,8 @@ def run_one_drag(
     auto_arm: bool = True,
 ) -> dict[str, Any]:
     """一次租约、一次列表拖动（右栏向下滚）。"""
-    if fail_count >= MAX_STAGE_FAIL:
-        raise LiveBenchmarkError(
-            f"stage={stage!r} 已失败 {fail_count} 次；禁止第三次盲试"
-        )
-    if not str(need_ui or "").strip():
-        raise LiveBenchmarkError("need_ui 必填")
-    lease_s = min(float(lease_s), MAX_LEASE_S)
-    m = _guard_method(method, for_drag=True)
-    assert_live_benchmark_ready(hwnd=int(win.hwnd))
-    prepare_live_view(win)
-
-    tid = f"benchmark_drag:{stage}:{uuid.uuid4().hex[:12]}"
-    enter_test_mode()
-    begin_authorization(
-        hwnd=int(win.hwnd),
-        intent=f"live_benchmark:{stage}:{need_ui}",
-        actions=[ACTION_DRAG],
-        lease_s=lease_s,
-    )
-    wait_for_user_start(timeout_s=0.0 if auto_arm else None, auto_start_on_timeout=auto_arm)
-    t0 = time.perf_counter()
-    dragged = False
-    err: str | None = None
-    try:
-        from mm_assist.safety.input import drag_client, release_mouse_buttons
-
-        with live_benchmark_input_scope():
-            dragged = bool(
-                drag_client(
-                    win,
-                    int(x0),
-                    int(y0),
-                    int(x1),
-                    int(y1),
-                    method=m,
-                    transition_id=tid,
-                )
-            )
-    except Exception as exc:
-        err = f"{type(exc).__name__}: {exc}"
-        raise
-    finally:
-        try:
-            from mm_assist.safety.input import release_mouse_buttons
-
-            release_mouse_buttons()
-        except Exception:
-            pass
-        revoke("live_benchmark_done")
-        reset_guard_state()
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    return {
-        "ok": bool(dragged) and err is None,
-        "dragged": dragged,
-        "method": m,
-        "transition_id": tid,
-        "elapsed_ms": elapsed_ms,
-        "need_ui": need_ui,
-        "stage": stage,
-        "error": err,
-    }
+    return _run_one(win, (x0, y0, x1, y1), 'drag', method=method, need_ui=need_ui, stage=stage,
+        fail_count=fail_count, lease_s=lease_s, auto_arm=auto_arm)
 
 
 def run_one_wheel(
@@ -246,64 +180,5 @@ def run_one_wheel(
     auto_arm: bool = True,
 ) -> dict[str, Any]:
     """一次租约、滚轮滚动列表（path=item_list_scroll）。"""
-    if fail_count >= MAX_STAGE_FAIL:
-        raise LiveBenchmarkError(
-            f"stage={stage!r} 已失败 {fail_count} 次；禁止第三次盲试"
-        )
-    if not str(need_ui or "").strip():
-        raise LiveBenchmarkError("need_ui 必填")
-    lease_s = min(float(lease_s), MAX_LEASE_S)
-    m = _guard_method(method, for_drag=True)
-    assert_live_benchmark_ready(hwnd=int(win.hwnd))
-    prepare_live_view(win)
-
-    tid = f"benchmark_wheel:{stage}:{uuid.uuid4().hex[:12]}"
-    enter_test_mode()
-    begin_authorization(
-        hwnd=int(win.hwnd),
-        intent=f"live_benchmark:{stage}:{need_ui}",
-        actions=[ACTION_DRAG],
-        lease_s=lease_s,
-    )
-    wait_for_user_start(timeout_s=0.0 if auto_arm else None, auto_start_on_timeout=auto_arm)
-    t0 = time.perf_counter()
-    wheeled = False
-    err: str | None = None
-    try:
-        from mm_assist.safety.input import release_mouse_buttons, wheel_client
-
-        with live_benchmark_input_scope():
-            wheeled = bool(
-                wheel_client(
-                    win,
-                    int(cx),
-                    int(cy),
-                    path="item_list_scroll",
-                    delta=int(delta),
-                    notches=int(notches),
-                    method=m,
-                )
-            )
-    except Exception as exc:
-        err = f"{type(exc).__name__}: {exc}"
-        raise
-    finally:
-        try:
-            from mm_assist.safety.input import release_mouse_buttons
-
-            release_mouse_buttons()
-        except Exception:
-            pass
-        revoke("live_benchmark_done")
-        reset_guard_state()
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    return {
-        "ok": bool(wheeled) and err is None,
-        "wheeled": wheeled,
-        "method": m,
-        "transition_id": tid,
-        "elapsed_ms": elapsed_ms,
-        "need_ui": need_ui,
-        "stage": stage,
-        "error": err,
-    }
+    return _run_one(win, (cx, cy), 'wheel', method=method, need_ui=need_ui, stage=stage,
+        fail_count=fail_count, lease_s=lease_s, auto_arm=auto_arm, delta=delta, notches=notches)

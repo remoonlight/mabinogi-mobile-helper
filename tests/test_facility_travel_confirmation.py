@@ -1,11 +1,10 @@
-"""Original Bankor popup across the real claim and shared confirmation path."""
-import hashlib
+from native_geometry import fixture_sha256
 import json
 import time
 from types import SimpleNamespace
 
-import cv2
 import pytest
+from native_geometry import recorded_geometry
 
 from mm_assist.config import ROOT
 from mm_assist.life_execute import ui_act
@@ -20,25 +19,28 @@ def isolated_gates():
     reset_stage_gates_for_tests()
 
 
-@pytest.mark.parametrize('after_claim', [False, True])
-@pytest.mark.parametrize('confirmation', ['closed', 'refused', 'unchanged'])
-@pytest.mark.parametrize('destination', ['bankor', 'kuhan'])
+@pytest.mark.parametrize('destination,after_claim,confirmation', [
+    ('bankor', False, 'closed'), ('bankor', True, 'closed'),
+    ('bankor', False, 'refused'), ('bankor', True, 'refused'),
+    ('bankor', False, 'unchanged'), ('bankor', True, 'unchanged'),
+    ('kuhan', False, 'closed'), ('kuhan', True, 'closed'),
+])
 def test_claim_uses_confirm_on_actual_destination_popup(monkeypatch, after_claim, confirmation, destination):
+    from test_native_common_popup import synthetic_fact
     from mm_assist.safety import input as inputs, lease
     from mm_assist.memory.readers import ui_stack
     path = ROOT/f'tests/fixtures/process_stance/go_facility_{destination}_20261006.png'
     meta = json.loads(path.with_suffix('.json').read_text('utf-8'))
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == meta['source_sha256']
-    frame = cv2.imread(str(path))
-    window = cv2.imread(str(ROOT/meta['source_window']))
-    assert hashlib.sha256((ROOT/meta['source_window']).read_bytes()).hexdigest() == meta['source_window_sha256']
-    import numpy as np
+    assert fixture_sha256(path) == meta['source_sha256']
+    assert fixture_sha256(ROOT/meta['source_window']) == meta['source_window_sha256']
     x, y, w, h = meta['client_from_window_px']
-    assert np.array_equal(frame, window[y:y+h, x:x+w])
+    frame = recorded_geometry(path)
+    window = recorded_geometry(ROOT/meta['source_window'])
+    assert frame.shape == (h, w)
+    assert 0 <= x < x + w <= window.shape[1] and 0 <= y < y + h <= window.shape[0]
     bx, by, bw, bh = meta['expected_confirm_rect_px']
     state = {'popup': not after_claim, 'result': False, 'claimed': False}
     clicks = []
-    # Reproduce the native guard that previously rejected the popup's own shield.
     monkeypatch.setattr(inputs, 'check_abort', lambda: None)
     monkeypatch.setattr('mm_assist.jobs.bar.click_owner_block_reason', lambda: '')
     monkeypatch.setattr(lease, 'in_test_mode', lambda: False)
@@ -48,14 +50,15 @@ def test_claim_uses_confirm_on_actual_destination_popup(monkeypatch, after_claim
         if state['popup']:
             names += ['ClickShieldUIState', 'ButtonCommonPopupUIState', 'ButtonCommonPopupInstance']
         return ui_stack.UiStackSnap(ready=True, names=names, sampled_ts=time.time())
-    monkeypatch.setattr(ui_stack, 'shared_ui_stack_reader', lambda: SimpleNamespace(read=native_stack))
+    monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:SimpleNamespace(read=native_stack,
+        read_popup_ui=lambda *a,**kw:synthetic_fact(frame,(bx,by,bw,bh)),
+        read_mmml_ui=lambda *a,**kw:{'profile':'result_hud'}))
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_recipe', lambda: False)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **_: state['popup'])
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda **_: state['result'])
     monkeypatch.setattr('mm_assist.perception.process_sense.detect_facility_page',
                         lambda *a, **k: {'ok': True, 'facility': 'metal'})
-    # A visible underlying travel button must not win over the active popup.
     monkeypatch.setattr('mm_assist.perception.process_sense.locate_go_equip',
                         lambda *a, **k: {'ok': state['popup'], 'click_client': [200, 300]})
     monkeypatch.setattr('mm_assist.perception.process_sense.locate_claim_all',

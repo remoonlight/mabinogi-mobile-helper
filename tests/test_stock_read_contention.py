@@ -56,7 +56,6 @@ def test_stock_request_yields_scan_before_waiting_for_outer_read_lock(monkeypatc
 
 @pytest.mark.parametrize('mode', ['memory', 'close', 'exception'])
 def test_slow_pixel_inspection_does_not_occupy_stock_read_lock(monkeypatch, mode):
-    import tkinter.ttk as ttk
     from mm_assist.life_plan import node_inspect as ni
 
     callbacks, workers, published, written = [], [], [], []
@@ -64,13 +63,6 @@ def test_slow_pixel_inspection_does_not_occupy_stock_read_lock(monkeypatch, mode
     stop = threading.Event()
     finish = threading.Event()
 
-    class Widget:
-        def __init__(self, *a, **k): pass
-        def pack(self, *a, **k): pass
-        def __setitem__(self, *a): pass
-        def bind(self, *a): pass
-        def set(self, *a): pass
-        def configure(self, **k): pass
 
     def compute(*a, **k):
         entered.set()
@@ -85,16 +77,13 @@ def test_slow_pixel_inspection_does_not_occupy_stock_read_lock(monkeypatch, mode
         workers.append(worker)
         return worker
 
-    monkeypatch.setattr(ttk, 'Combobox', Widget)
-    monkeypatch.setattr('mm_assist.perception.ocr.ocr_roi', lambda *a, **k: [])
     monkeypatch.setattr(ni, '_view_or_state', lambda *a: None)
     monkeypatch.setattr(ni, '_stack_sn_from_mem', lambda *a: 'inventory')
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.write_inspect_page', lambda node, **k: written.append(node))
     monkeypatch.setattr(ni, 'compute_inspect', compute)
     monkeypatch.setattr(ni.threading, 'Thread', thread)
     apply_memory = ni.attach_node_inspect(SimpleNamespace(after=lambda ms, fn: callbacks.append((ms, fn))),
-        tk_mod=SimpleNamespace(Frame=Widget, StringVar=Widget, Label=Widget),
-        get_win=lambda: None, grab=lambda: pytest.fail('no frame needed'), mark=None,
+        get_win=lambda: None, grab=lambda: pytest.fail('no frame needed'),
         stop=stop, post_ui=lambda key, fn, *args: published.append((fn, args)))
     try:
         next(fn for ms, fn in callbacks if ms == 200)()
@@ -118,7 +107,7 @@ def test_slow_pixel_inspection_does_not_occupy_stock_read_lock(monkeypatch, mode
         elif mode == 'close':
             assert not published and not written
         else:
-            assert written == ['']  # 异常发布未知，下一拍仍可工作。
+            assert written == ['']
             next(fn for ms, fn in callbacks if ms == 200)()
             assert len(workers) == 2
     finally:
@@ -170,7 +159,6 @@ def test_timed_out_stock_request_releases_priority_without_another_reader(monkey
                 snapshot.refresh_items(budget_s=.001)
         finally:
             lock.release()
-        # A nested timeout must not withdraw another caller's request.
         assert mem._UI_MEMORY_READ_PENDING.is_set()
     assert not mem._UI_MEMORY_READ_PENDING.is_set()
     assert not snapshot.snapshot_in_progress() and not snapshot.heavy_read_lock.locked()

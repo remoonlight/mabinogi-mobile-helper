@@ -1,0 +1,401 @@
+{
+  "pid": 40112,
+  "ts_unix": 1796634078.0539806,
+  "family": "craft_hub",
+  "ui": "menu",
+  "ui_detail": "craft_hub:altering",
+  "ui_source": "mem",
+  "ui_params": "stp=0",
+  "ui_stack": "加工设施 > TutorialTooltipUIState > 制作",
+  "ui_stack_names": [
+    "CraftingHubUIState",
+    "TutorialTooltipUIState",
+    "AlteringFacilityPopupUIInstance"
+  ],
+  "ui_stack_ready": true,
+  "ui_stack_empty_ok": false,
+  "ui_relation": "制作-加工-设施",
+  "geo": "杜巴頓",
+  "mem_xy": [
+    -57.23680114746094,
+    46.48271179199219
+  ],
+  "mem_source": "map_component",
+  "map_type": null,
+  "mem_status": "ok",
+  "memory_diagnostic": {
+    "pid": 16012,
+    "reason": "",
+    "build": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified",
+      "checked_at": 1796633989.1074436
+    },
+    "access": {},
+    "scan": {
+      "coverage_complete": false,
+      "bytes_read": 0,
+      "regions_visited": 0,
+      "candidate_count": 0,
+      "reason": "heap_read_busy",
+      "interrupted_by": "ui_read_request",
+      "rejected_candidates": 0,
+      "read_failures": 0,
+      "regions_total": 2711,
+      "accepted_candidates": 0,
+      "resumed": false,
+      "coverage_scope": "current_region_snapshot_slice",
+      "elapsed_s": 0.04786240006797016,
+      "sequence": 4,
+      "pid": 16012,
+      "sampled_at": 1796633989.1778662
+    },
+    "scan_stale": true
+  },
+  "stop_diagnostic": {
+    "value": false,
+    "source": "mem",
+    "memory_sampled_at": 1796634077.644356,
+    "sampler_running": true,
+    "generation": 1
+  },
+  "memory_process": {
+    "pid": 16012,
+    "birth": 134410832653176816,
+    "module_base": 140706399125504,
+    "build_id": "tw-20261202-unity-b1ef9f51",
+    "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+    "module_paths": {
+      "GameAssembly.dll": [
+        140706399125504,
+        "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+      ],
+      "UnityPlayer.dll": [
+        140707132801024,
+        "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+      ]
+    },
+    "files": {
+      "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+      "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+      "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+    },
+    "verified": true,
+    "reason": "verified"
+  },
+  "menu_open": true,
+  "dialog_active": false,
+  "map_open": null,
+  "profile_open": null,
+  "profile_category": null,
+  "profile_identity": null,
+  "craft_current_category": null,
+  "craft_identity": null,
+  "map_identity": null,
+  "map_view": null,
+  "mmml_view": {
+    "facility": "metal",
+    "screen_size": [
+      1599.9998779296875,
+      1200.0
+    ],
+    "buttons": {
+      "go_equip": {
+        "present": false,
+        "usable": false
+      },
+      "claim_all": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          96.0,
+          883.0,
+          120.0,
+          46.0
+        ],
+        "element": 1807429736320,
+        "control": 1807978865120
+      }
+    },
+    "named_buttons": {
+      "返回": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1519.9990234375,
+          16.0,
+          64.0,
+          64.0
+        ],
+        "element": 1807911190848,
+        "control": 1808005902336
+      },
+      "142,711": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1236.5380859375,
+          32.0,
+          118.1640625,
+          32.0
+        ],
+        "element": 1807429737920,
+        "control": 1808007427168
+      },
+      "53,820": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1366.7021484375,
+          32.0,
+          117.296875,
+          32.0
+        ],
+        "element": 1807429737600,
+        "control": 1808007426528
+      },
+      "全部": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          720.0,
+          104.0,
+          80.0,
+          46.0
+        ],
+        "element": 1807429736640,
+        "control": 1807978865760
+      },
+      "全部領取": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          96.0,
+          883.0,
+          120.0,
+          46.0
+        ],
+        "element": 1807429736320,
+        "control": 1807978865120
+      },
+      "2<size=4> </size>%": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          316.0,
+          945.0,
+          100.0,
+          100.0
+        ],
+        "element": 1807429735360,
+        "control": 1807979829920
+      },
+      "0 %<size=4> </size>%": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          206.0,
+          1055.0,
+          100.0,
+          100.0
+        ],
+        "element": 1807429734400,
+        "control": 1807968022528
+      },
+      "鐵錠(礦石)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056658560,
+        "control": 1807969810464
+      },
+      "鐵錠(鐵礦石)": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056657920,
+        "control": 1807969808864
+      },
+      "鋼錠": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056657280,
+        "control": 1807941197248
+      },
+      "8": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056657280,
+        "control": 1807941197248
+      },
+      "合金鋼錠": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056656640,
+        "control": 1807941193728
+      },
+      "44": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1154.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056656640,
+        "control": 1807941193728
+      },
+      "焦油": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          1326.0,
+          182.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797056656000,
+        "control": 1807941652800
+      },
+      "特殊鋼錠": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          638.0,
+          426.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797030730880,
+        "control": 1807934482944
+      },
+      "銀合金錠": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          426.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797030730240,
+        "control": 1807934481184
+      },
+      "21": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          810.0,
+          426.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797030730240,
+        "control": 1807934481184
+      },
+      "隕鐵錠": {
+        "present": true,
+        "usable": true,
+        "rect": [
+          982.0,
+          426.0,
+          164.0,
+          232.0
+        ],
+        "element": 1797030728000,
+        "control": 1807934863872
+      }
+    },
+    "window": 1808224167936,
+    "view_root": [
+      1808196176128,
+      1
+    ],
+    "identity": [
+      1808246139776,
+      1808088346768,
+      1808196176128,
+      1,
+      1808224167936
+    ],
+    "game_pid": 16012,
+    "process_identity": {
+      "pid": 16012,
+      "birth": 134410832653176816,
+      "module_base": 140706399125504,
+      "build_id": "tw-20261202-unity-b1ef9f51",
+      "config_sha256": "570de12cb9ca6faf8d4b405a901fd6a8a95db56b3860ccaf2f372ac907c42fb7",
+      "module_paths": {
+        "GameAssembly.dll": [
+          140706399125504,
+          "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+        ],
+        "UnityPlayer.dll": [
+          140707132801024,
+          "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+        ]
+      },
+      "files": {
+        "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+        "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+        "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+      },
+      "verified": true,
+      "reason": "verified"
+    }
+  },
+  "craft_hub_category": 1,
+  "cbt": null,
+  "stp": 0,
+  "craft_tab": "加工",
+  "ui_stack_ts": 1796634078.026307
+}

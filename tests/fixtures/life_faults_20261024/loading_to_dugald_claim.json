@@ -1,0 +1,14 @@
+{
+  "source_original": "logs/life_fail_shots/facility_memory_pending_20261023T230049Z.png",
+  "sha256": "ea20e724a6e4d3d920c18146683afd68822879395bae52037453cd681951bbe4",
+  "watch_pid": 77068,
+  "game_pid": 62812,
+  "run_started_at": 1792796361.8151166,
+  "plan_id": "p1",
+  "error": "facility_memory_pending",
+  "visible_scene": "杜加德走廊 loading title; no actual facility UI",
+  "major_claim_issued": false,
+  "travel_requests": 1,
+  "travel_confirmation_requests": 1,
+  "fixture_stack": "injected fresh ready HUD/tutorial shell to exercise the loading gate; runtime stack at exact failure not retained in screenshot sidecar"
+}

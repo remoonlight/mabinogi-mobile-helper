@@ -7,9 +7,7 @@ from mm_assist.life_plan.game_stop import operation_monotonic
 from mm_assist.life_plan.types import ExecuteResult
 from mm_assist.safety.autofarm_gates import stage_click, apply_stage_verify, _BEFORE_DOWN_ERRORS
 
-# 已发但尚未核验的手势不能因暂停、换计划或重新调用而丢失。
 _pending: dict[tuple[str, str], tuple[float, tuple, dict]] = {}
-
 
 def verify_closed_list(where, *, frame_started_at):
     """Retire only a gesture whose source window has independently closed."""
@@ -37,7 +35,6 @@ def verify_closed_list(where, *, frame_started_at):
             _pending.pop(key, None)
             apply_stage_verify('详情物下翻:' + key[0] + ':' + key[1], True)
 
-
 def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
               captured_at=None, cancelled=lambda: False, sleep=time.sleep, on_scroll=lambda:None, root=None):
     from mm_assist.perception.item_sense import (
@@ -49,6 +46,18 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
     key = skill_id, name
     stage = '详情物下翻:' + skill_id + ':' + name
     last_capture_started = 0.0
+    native = None
+    def check(image,started):
+        nonlocal native
+        observed = validate(image,started) if validate is not None else True
+        native = getattr(observed,'mmml_view',None) if observed else None
+        return bool(observed)
+    def options():
+        return {'memory_view':native} if native is not None else {}
+    def locate(image):
+        return locate_skill_item(image,skill_id=skill_id,name=name,root=root,**options())
+    def rows(image):
+        return item_list_row_positions(image,skill_id,root=root,**options())
     def fail(status, message):
         return frame, item, ExecuteResult(False, status, message)
     def read(deadline=None):
@@ -63,9 +72,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
             fresh = grab()
             if cancelled():
                 return fresh, None, ExecuteResult(False, 'cancel', '已停止操作')
-            valid = validate is None or validate(fresh, started)
-            # Slow stack reads may return after pause/new-start. Never accept
-            # that result or discard the pending drag on the old caller's behalf.
+            valid = check(fresh, started)
             if cancelled():
                 return fresh, None, ExecuteResult(False, 'cancel', '已停止操作')
             if valid:
@@ -73,7 +80,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
             if sample == 29 or operation_monotonic() >= deadline:
                 return fresh, None, ExecuteResult(False, 'item_list_unknown', '当前新鲜技能列表未确认，不继续')
             sleep(.2)
-        hit = locate_skill_item(fresh, skill_id=skill_id, name=name, root=root)
+        hit = locate(fresh)
         if cancelled():
             return fresh, None, ExecuteResult(False, 'cancel', '已停止操作')
         return fresh, hit, None
@@ -101,9 +108,8 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
         if (frame is None or tuple(frame.shape[:2]) != size or not before
                 or last_capture_started <= sent_at):
             return False
-        # validate() requires a post-capture stack, and this capture must follow
-        # the issued gesture. The actual frame is never reused as two samples.
-        after = item_list_row_positions(frame, skill_id, root=root)
+
+        after = rows(frame)
         common = set(before) & set(after)
         if any(after[n] < before[n]-max(20, int(size[0]*.02)) for n in common):
             return True
@@ -120,13 +126,14 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
             frame, item, error = read()
             if error is not None:
                 return frame, item, error
-        elif not validate(frame, captured_at):
-            # The first paired stack can straddle the list opening. Discard
-            # that frame/target and use the same bounded read-only path as
-            # later samples; an unknown page never authorizes any gesture.
+        elif not check(frame, captured_at):
+
             frame, item, error = read()
             if error is not None:
                 return frame, item, error
+    if item is None or native is not None:
+        if cancelled():return fail('cancel','已停止操作')
+        item = locate(frame)
     for step in range(MAX_SCROLL_STEPS+1):
         if cancelled():
             return fail('cancel', '已停止操作')
@@ -140,8 +147,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
                 return fail('item_scroll_unverified', '画面早于已发下翻，不核销')
             return frame, item, error
         if key in _pending:
-            # Re-observe after a pause/exception; never verify with the old
-            # pre-gesture frame supplied by an interrupted caller.
+
             deadline = operation_monotonic() + 6
             for sample in range(30):
                 frame, item, error = read(deadline)
@@ -149,9 +155,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
                     return frame, item, error
                 if item.get('ok') or progressed(_pending[key]):
                     break
-                # Virtualized rows can paint their names before their icons.
-                # A ready stack alone cannot verify movement, nor does one
-                # empty row match justify leaving and poisoning later plans.
+
                 if sample == 29 or operation_monotonic() >= deadline:
                     return fail('item_scroll_unverified', '已发下翻尚未确认行上移，不重发')
                 sleep(.2)
@@ -165,7 +169,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
             return fail('item_not_visible', f'未见{name}或无新画面向下依据，不拖动')
         on_scroll()
         if drag is not None:
-            before = item_list_row_positions(frame, skill_id, root=root)
+            before = rows(frame)
             if not before:
                 return fail('item_not_visible', '缺少当前完整行图依据，不拖动')
             size = tuple(frame.shape[:2])
@@ -178,8 +182,8 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
                 if tuple(frame.shape[:2]) != size:
                     return fail('item_list_unknown', '定位期间窗口尺寸改变，不拖动')
                 if item.get('ok'):
-                    break  # The target moved into view; verify it, never drag it away.
-                current = item_list_row_positions(frame, skill_id, root=root)
+                    break
+                current = rows(frame)
                 common = set(before)&set(current)
                 if common and all(abs(before[n]-current[n]) <= 4 for n in common):
                     before = current

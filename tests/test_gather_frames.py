@@ -20,7 +20,6 @@ def scenario(monkeypatch):
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_nav,'ensure_node',lambda *a,**k:ExecuteResult(True,'at_node'))
     monkeypatch.setattr(ui_act,'prepare_to',lambda *a,**k:ExecuteResult(True,'at_node'))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('image recognition'))
     def build(chain, *, fault='', size=(1920,1440), grab=None):
         clicks=[];issued=[];observed=[];refreshed=[];clock=[time.time()];page=[0]
         win=NS(hwnd=123,width=640,height=480)
@@ -80,8 +79,7 @@ def scenario(monkeypatch):
     reset_stage_gates_for_tests();controller.reset_controller_for_tests()
 
 
-@pytest.mark.parametrize('chain',['menu','inventory','insect','obtain'])
-@pytest.mark.parametrize('size',[(1920,1440),(1280,960)])
+@pytest.mark.parametrize('chain,size', [(chain,size) for chain in ('menu','inventory','insect','obtain') for size in ((1920,1440),(1280,960)) if size==(1920,1440) or chain=='inventory'])
 def test_native_gather_entries_refresh_geometry_without_screenshots(scenario,chain,size):
     run,clicks,issued,observed,refreshed=scenario(chain,size=size)
     result=run()
@@ -153,3 +151,5 @@ def test_native_obtain_completion_observes_file_and_current_hud_without_screensh
         root=tmp_path,now_fn=lambda:clock[0],sleep_fn=sleep,hold_s=.1,wait_s=2)
     assert result.status=='done' and result.action_issued and result.action_started
     assert refreshed and all(current is win for current in refreshed)
+
+pytestmark = pytest.mark.no_images

@@ -10,7 +10,6 @@ def test_retired_diagnostic_locator_returns_no_image_or_roi_point(monkeypatch,tm
     entry={'id':kind,'locator':{'detector':'template','template':str(asset),'roi':[.1,.1,.2,.2],
                               'maturity':'accepted','match':'fuzzy'}}
     def forbidden(*a,**k):pytest.fail('retired HUD diagnostic used image matching')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr('cv2.imread',forbidden)
     monkeypatch.setattr('cv2.imdecode',forbidden)
     result=locator.locate_hud_entry(entry,ClientGeometry((1440,1920)),prefer_roi_center=True)
@@ -32,3 +31,5 @@ def test_retired_navigation_entry_never_enters_npc_image_or_ocr_detection(monkey
     from mm_assist.life_execute import ui_nav,repair_dialog
     monkeypatch.setattr(repair_dialog,'npc_dialog_visible',lambda *a:pytest.fail('retired entry requested NPC recognition'))
     assert ui_nav._hud_xy(ClientGeometry((1440,1920)),kind,root=None) is None
+
+pytestmark = pytest.mark.no_images

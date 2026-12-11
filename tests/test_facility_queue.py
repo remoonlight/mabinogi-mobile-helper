@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from test_current_facility_caps import cap_memory
+
 import struct
 from unittest.mock import patch
 
@@ -63,31 +65,20 @@ def test_tick_timestamp_keeps_subsecond_precision_near_completion():
     assert remain == pytest.approx(0.05)
 
 
-def test_read_slot_caps_accepts_current_six_and_leaves_invalid_capacity_unknown(monkeypatch):
-    cfg = fq._cfg()
-    queue_class = int(cfg['typeinfo_rva']['AlteringFacilityQueueComponent'], 0)
-    reads = {0x3000: [(0, 6), (1, 1), (2, 8), (4, 5), (5, 6)]}
-    hints = {}
-    scans = []
-    monkeypatch.setattr(fq, 'module_base', lambda *a: 1)
-    monkeypatch.setattr(fq, 'resolve_klass', lambda h, ga, rva: rva)
-    monkeypatch.setattr(fq, 'load_hint', lambda h, pid, kind, klass: hints.get(kind))
-    monkeypatch.setattr(fq, 'save_hint', lambda pid, kind, obj: hints.update({kind: obj}))
-    monkeypatch.setattr(fq, 'read_ptr', lambda h, a: {0x1000: queue_class, 0x1028: 0x3000}.get(a))
-    monkeypatch.setattr(fq, 'read_u32', lambda h, a: len(reads[0x3000]) if a == 0x3034 else None)
-    monkeypatch.setattr(fq, 'iter_key_int_pairs', lambda h, p, o: iter(reads[p]))
-
-    def scan(h, klass, *, hit_filter, **kwargs):
-        scans.append(klass)
-        return [0x1000] if hit_filter('_', 0x1000) else []
-
-    monkeypatch.setattr(fq, 'scan_klass_objects', scan)
-    assert fq.read_facility_slot_caps(None, 7) == {'metal': 6, 'wood': 1, 'cloth': 8, 'medicine': 5, 'food': 6}
-    assert scans == [queue_class]
-    reads[0x3000] = [(0, 5), (1, 0), (2, 9), (4, -1)]
-    assert fq.read_facility_slot_caps(None, 7) == {'metal': 5}
-    reads[0x3000] = [(0, 5), (0, 6)]
-    assert fq.read_facility_slot_caps(None, 7) is None
+def test_read_slot_caps_accepts_current_six_and_leaves_invalid_capacity_unknown(cap_memory):
+    m = cap_memory
+    m.write(m.dictionary+m.off['MMDictionary.count'], '<i', 5)
+    for i,(key,value) in enumerate([(0,6),(1,1),(2,8),(4,5),(5,6)]):
+        m.write(m.keys+m.off['Il2CppArray.vector']+i*4,'<i',key)
+        m.write(m.values+m.off['Il2CppArray.vector']+i*4,'<i',value)
+    assert m.observe() == {'metal': 6, 'wood': 1, 'cloth': 8, 'medicine': 5, 'food': 6}
+    m.write(m.dictionary+m.off['MMDictionary.count'], '<i', 4)
+    for i,(key,value) in enumerate([(0,5),(1,0),(2,9),(4,-1)]):
+        m.write(m.keys+m.off['Il2CppArray.vector']+i*4,'<i',key)
+        m.write(m.values+m.off['Il2CppArray.vector']+i*4,'<i',value)
+    assert m.observe() == {'metal': 5}
+    m.write(m.keys+m.off['Il2CppArray.vector']+4,'<i',0)
+    assert m.observe() is None
 
 
 def test_iter_key_int_pairs_reads_i32_stride4():

@@ -55,8 +55,6 @@ def test_missing_all_crystals_rounds_two_hundred_to_sixty_seven_batches():
 
 @pytest.mark.parametrize('crystal',CRYSTALS)
 def test_crystal_feed_requires_matching_native_ingredients_without_image_fallback(monkeypatch,crystal):
-    def forbidden(*a,**k):pytest.fail('crystal processing requested image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     frame=ClientGeometry((1440,1920))
     native={'profile':'recipe','facility':'medicine','texts':[crystal],'screen_size':[1920,1440],
         'buttons':{'加工':{'present':True,'usable':True,'rect':[100,100,100,60]}},'materials':dict(RECIPES[crystal].inputs)}
@@ -68,3 +66,5 @@ def test_crystal_feed_requires_matching_native_ingredients_without_image_fallbac
     partial={'profile':'facility','facility':'medicine','identity':[1,2,3,4,5],
         'window':5,'view_root':[3,4],'screen_size':[1920,1440]}
     assert not process_sense.locate_process_recipe(frame,facility='medicine',name=crystal,memory_view=partial)['ok']
+
+pytestmark = pytest.mark.no_images

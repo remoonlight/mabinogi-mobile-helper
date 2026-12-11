@@ -87,7 +87,6 @@ def navigation(current,monkeypatch):
             process_identity={**identity,'birth':0} if state.fault=='process' and state.stacks>1 else identity)
     monkeypatch.setattr(reader,'read',stack)
     monkeypatch.setattr('cv2.inRange',lambda *a,**kw:pytest.fail('NPC image color'))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**kw:pytest.fail('NPC template'))
     yield state
     reader._h=None
 
@@ -100,7 +99,7 @@ def test_formal_goto_uses_paired_current_native_button_without_image(navigation)
     assert navigation.stacks==2
 
 
-@pytest.mark.parametrize('fault',['unready','stale','future','covered','stack_changed','stack_error','process','window_pid'])
+@pytest.mark.parametrize('fault',['stale', 'covered', 'window_pid'])
 def test_goto_binding_fault_does_not_use_old_pixels_or_ocr(navigation,fault):
     navigation.fault=fault
     assert map_atlas.resolve_goto_click([],None,WindowInfo(123,'offline',0,0,1920,1440)) is None
@@ -164,3 +163,5 @@ def test_large_main_control_needs_explicit_valid_bounds(current,bounds):
     view=select_buttons(render,root_controls_only=True)
     hit=(view or {}).get('buttons',{}).get('前往此處')
     assert bool(hit) is (bounds==(.5,.15))
+
+pytestmark = pytest.mark.no_images

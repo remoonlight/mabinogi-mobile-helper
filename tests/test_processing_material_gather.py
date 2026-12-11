@@ -16,14 +16,6 @@ CROPS = ('小麥', '稻米', '馬鈴薯', '洋蔥', '南瓜')
 FRAME = SimpleNamespace(shape=(1440, 1920, 3), size=1920*1440*3)
 
 
-@pytest.fixture(autouse=True)
-def no_image_recognition(monkeypatch):
-    def forbidden(*args, **kwargs):
-        pytest.fail('unexpected image recognition')
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
-
-
 def button(usable=True):
     return {'present': True, 'usable': usable, 'rect': [100, 200, 80, 40]}
 
@@ -76,7 +68,7 @@ def test_food_free_slot_shortage_uses_registered_raw_material(name):
     assert needs == {name: recipe.inputs[name]}
 
 
-@pytest.mark.parametrize('name', tuple(recipes.PROCESS_GATHER_SOURCES))
+@pytest.mark.parametrize('name', ('高級羊毛+', '黏土', '茶葉', next(iter(CRYSTAL_VARIANTS.values())) ))
 def test_native_material_route_uses_exact_recipe_card_and_obtain_controls(name):
     facility, recipe = recipes.PROCESS_GATHER_SOURCES[name]
     stages = (
@@ -191,3 +183,5 @@ def test_material_navigation_engine_reaches_obtain_through_native_recipe_and_car
                                 grab=lambda: FRAME, click=click, resolve=resolve,
                                 sleep_fn=lambda _: None)
     assert result.ok and stage == 2 and clicks == [(140, 220)] * 2
+
+pytestmark = pytest.mark.no_images

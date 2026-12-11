@@ -17,3 +17,4 @@ knowledge/ui/config/il2cpp_exchange.json text eol=lf
 knowledge/ui/config/il2cpp_input_hook.json text eol=lf
 knowledge/ui/config/il2cpp_inventory_weight.json text eol=lf
 knowledge/ui/config/il2cpp_market_item_name.json text eol=lf
+_ref/ui_archive/test_evidence/*.py -text -whitespace

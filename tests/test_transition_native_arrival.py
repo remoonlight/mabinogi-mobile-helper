@@ -27,7 +27,6 @@ def scene(monkeypatch):
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation', resolve)
     def forbidden(*args, **kwargs):
         pytest.fail('native arrival used image/OCR or cached inspect')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     monkeypatch.setattr(tool, 'node_from_inspect', forbidden)
     def grab(win):
         frame = object()
@@ -140,10 +139,11 @@ def test_suite_uses_native_locator_and_postcondition(monkeypatch, tmp_path, resu
         lambda **kw: NS(menu_open=True, profile_open=True, ui_stack_names=['NewProfileUIInstance']))
     def forbidden(*a, **kw):
         pytest.fail('full suite postcondition used image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     out = tool.run_suite(live=True, root=tmp_path)
     assert clicked == ['profile_life_tab_life_grid']
     assert out['pair_ok_count'] == int(result=='arrived')
     assert out['stopped_on'] == (None if result=='arrived' else 'profile_life_tab_life_grid')
     if result != 'arrived':
         assert 'transition:native_page_pending' in out['edges'][0]['fail_tags']
+
+pytestmark = pytest.mark.no_images

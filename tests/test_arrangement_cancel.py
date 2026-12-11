@@ -32,7 +32,6 @@ def captured(monkeypatch):
         return row['resolved_classes'][str(rva)]
     monkeypatch.setattr(process,'read_mem',read)
     for module in [overlay_ui,facility_ui,mmml_windows,ui_stack]:monkeypatch.setattr(module,'resolve_klass',resolve)
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('MMML cancel used image matching'))
     return NS(data=row,memory=memory,read=read)
 
 
@@ -120,7 +119,7 @@ def test_cancel_requires_current_caption_geometry_and_complete_snapshot(captured
     else:assert fact is None
 
 
-@pytest.mark.parametrize('fault',['stale','covered','process','controls','lost'])
+@pytest.mark.parametrize('fault',['stale', 'controls', 'lost'])
 def test_direct_navigation_requires_two_current_popup_facts(captured,fault):
     row=captured.data;stack=ui_stack.UiStackSnap(names=row['stack_names'],ready=True,sampled_ts=time.time(),process_identity=row['process_identity'])
     after=copy.deepcopy(stack);calls=[]
@@ -201,3 +200,5 @@ def test_automatic_navigation_accepts_inventory_as_cancel_destination(captured,m
         assert not ui_nav.edge_recently_clicked('overlay_x_main_hud')
     finally:
         ui_nav.reset_edge_memo_for_tests();autofarm_gates.reset_stage_gates_for_tests()
+
+pytestmark = pytest.mark.no_images

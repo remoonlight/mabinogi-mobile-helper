@@ -38,7 +38,6 @@ def keywords(monkeypatch):
 
 
 def test_repair_entry_uses_current_keyword_geometry_without_pixels(keywords, monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('repair entry used image'))
     assert repair.locate_repair_entry_click(WIN, [], None) == (1050, 620, '修理')
 
 
@@ -62,7 +61,6 @@ def test_missing_native_entry_never_dispatches_text_or_neighbor_click(keywords, 
     keywords.data = None
     clicks = []
     monkeypatch.setattr(repair, 'click_client', lambda _w, x, y, **k: clicks.append((x, y)))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: None)
     monkeypatch.setattr(repair, '_repair_control_view', lambda *a: None)
     monkeypatch.setattr(repair, '_has_skip_dialog', lambda *a: False)
     monkeypatch.setattr(repair, '_peek_dialog_active', lambda: True)
@@ -125,3 +123,5 @@ def test_native_dialog_chain_starts_without_image_assets(tmp_path, monkeypatch):
     calls=[]
     monkeypatch.setattr(repair,'_repair_dialog_chain_once',lambda cfg,win,**kw:calls.append(win) or (win,{'ok':True}))
     assert repair.run_repair_dialog_chain(None,WIN)==(WIN,{'ok':True}) and calls==[WIN]
+
+pytestmark = pytest.mark.no_images

@@ -155,10 +155,10 @@ def test_stock_failure_releases_all_locks(monkeypatch,failure):
 
 def test_missing_direct_bag_does_not_fall_back_to_heap(monkeypatch):
     from mm_assist.memory.readers import consumable as bag
-    monkeypatch.setattr(bag,'_BAG_PID',0);monkeypatch.setattr(bag,'_BAG_COMP',0)
+    from mm_assist.memory.readers import system_containers
     monkeypatch.setattr(bag,'module_base',lambda *a:1)
-    monkeypatch.setattr(bag,'resolve_klass',lambda *a:0x10000)
-    monkeypatch.setattr(bag,'load_hint',lambda *a:0)
-    monkeypatch.setattr(bag,'read_sc_component',lambda *a:None)
-    monkeypatch.setattr(bag,'scan_klass_objects',lambda *a,**k:pytest.fail('heap fallback'))
+    def absent(*a, **k):
+        raise ValueError('current component missing')
+    monkeypatch.setattr(system_containers,'current_components',absent)
+    monkeypatch.setattr('mm_assist.memory.il2cpp.scan_klass_objects',lambda *a,**k:pytest.fail('heap fallback'))
     assert bag.read_consumable_counts(7,1234,allow_scan=False) is None

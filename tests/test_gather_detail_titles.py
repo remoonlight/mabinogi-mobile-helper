@@ -26,7 +26,6 @@ def test_real_popup_title_and_executor_without_ocr(monkeypatch, filename, name, 
     def read_title(*args, **kwargs):
         title_reads.append(args[0])
         pytest.fail('native detail requested image/OCR title identity')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', read_title)
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_record', lambda **kw: {'node': 'gather_detail' if coarse_display else f'gather_detail:{name}', 'zh': '技能详情' if coarse_display else f'技能详情-{name}'})
     clicks, issued = ([], [])
@@ -78,8 +77,6 @@ def test_nearby_wait_rechecks_title_after_every_capture_even_with_reused_buffer(
 @pytest.mark.parametrize('filename,name,sid,output', CASES)
 def test_wrong_actual_popup_never_dispatches(monkeypatch, filename, name, sid, output):
     from synthetic_skill_facts import detail as native_detail, resolver
-    def forbidden(*a,**kw):pytest.fail('native wrong detail used OCR/images')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     wrong_file,wrong_name,wrong_sid,_=CASES[1 if sid=='shear' else 0]
     other=frame(wrong_file)
     native_resolve=resolver([(other,native_detail(other,wrong_sid,wrong_name))])
@@ -103,9 +100,6 @@ def test_list_to_popup_chain_uses_native_facts(monkeypatch, filename, name, sid,
     from mm_assist.perception import item_sense
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
 
-    def forbidden(*a, **kw):
-        pytest.fail('native list or nearby used image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     list_name = 'shear_list_updated_20261005.png' if sid == 'shear' else 'herb_list_updated_20261006.png'
     listing, popup = (frame(list_name), frame(filename))
     from synthetic_skill_facts import listing as native_list, detail as native_detail, resolver
@@ -123,3 +117,5 @@ def test_list_to_popup_chain_uses_native_facts(monkeypatch, filename, name, sid,
     absent = listing
     assert not item_sense.locate_skill_item(absent, skill_id=sid, name=name, memory_view={**native, 'buttons': {}})['ok']
     assert not item_sense.locate_find_nearby(ClientGeometry(popup.shape), allow_ocr=False, memory_view={**card, 'buttons': {}})['ok']
+
+pytestmark = pytest.mark.no_images

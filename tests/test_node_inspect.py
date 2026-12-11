@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from mm_assist.platform import match as _image_match
 
 from types import SimpleNamespace
 
@@ -17,9 +16,6 @@ from mm_assist.life_plan.game_stop import ClientGeometry
 def forbid_business_pixels(monkeypatch, request):
     if request.node.name == 'test_template_match_reuses_gray_cache':
         return
-    def forbidden(*args, **kwargs):
-        pytest.fail('native page inspection used pixels')
-    monkeypatch.setattr(_image_match, 'match_template', forbidden)
 
 
 def _native_profile_view(category):
@@ -836,7 +832,6 @@ def test_compute_inspect_not_ready_skips_refine(monkeypatch):
         calls["n"] += 1
         return "main_hud"
 
-    monkeypatch.setattr(_image_match, 'match_template', boom)
     view = SimpleNamespace(ui_stack_names=[], ui_stack_ready=False)
     out = ni.compute_inspect(object(), spot="", view=view)
     assert out["node"] == ""
@@ -853,7 +848,6 @@ def test_compute_inspect_grab_nodes_call_refine(monkeypatch):
         calls["n"] += 1
         return ""
 
-    monkeypatch.setattr(_image_match, 'match_template', count)
     bag = SimpleNamespace(
         ui_stack_names=["EquipmentInventoryUIState", "HudUIStepState"],
         ui_stack_ready=True,
@@ -1132,7 +1126,6 @@ def test_item_info_named_grab_spots_and_hold(monkeypatch):
         refine_n["n"] += 1
         return "gather_detail"
 
-    monkeypatch.setattr(_image_match, 'match_template', count_refine)
     dummy = ni.compute_inspect(object(), spot="", view=detail)
     assert dummy["node"] == "item_info"
     assert refine_n["n"] == 0
@@ -1245,3 +1238,5 @@ def test_processing_native_nodes_preserve_display_labels():
         assert ni.format_node_zh(node)==label
         assert ni.inspect_page_zh(node,stack_ready=True)==label
     assert ni.inspect_page_zh('fine:facility_recipe',stack_ready=True)!='制作'
+
+pytestmark = pytest.mark.no_images

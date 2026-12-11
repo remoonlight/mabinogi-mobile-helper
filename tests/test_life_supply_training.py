@@ -42,16 +42,17 @@ def test_unknown_yield_builds_ten_actions_without_crediting_expected_feed_stock(
     gathers = [p for p in plan if p.gather_mode == 'process_mat']
     assert len(gathers) == 10 and all(p.recipe == '鐵礦石' for p in gathers)
     assert not any(p.kind == 'feed' for p in plan)
-    assert '×50' in gathers[0].reason
+    assert '×340' in gathers[0].reason
 
 
-@pytest.mark.parametrize('stock,expected', [(0, 40), (98, 8)])
-def test_sap_shortfall_only_covers_free_slots_and_final_target(stock, expected):
+@pytest.mark.parametrize('stock,expected', [(0, 388), (98, 8)])
+def test_sap_shortfall_matches_whole_necessary_material_list(stock, expected):
     items = dict(TARGETS, 高級木材=stock)
     items.update({'木材+': 15, '高級原木': 100, '樹液': 0})
     plan = planner.plan_life(snap(items))
     gathers = [p for p in plan if p.gather_mode == 'process_mat']
-    assert len(gathers) == 10 and all(p.recipe == '樹液' for p in gathers)
+    assert len(gathers) == min(10, expected) and all(p.recipe == '樹液' for p in gathers)
+    assert len(plan) == 10
     assert f'×{expected}' in gathers[0].reason
 
 

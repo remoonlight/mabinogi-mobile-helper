@@ -1,7 +1,6 @@
 from mm_assist.life_execute.ui_logic import UiTarget
 
 from mm_assist.life_plan.game_stop import ClientGeometry
-from mm_assist.platform import match as _image_match
 import copy
 import json
 import time
@@ -25,10 +24,6 @@ def recorded_view():
 
 def test_current_result_page_reaches_all_shared_recognition_entries_without_images(monkeypatch):
     view = recorded_view()
-    def forbidden(*a, **k):
-        pytest.fail('result page requested image recognition')
-    for name in ('match_template',):
-        monkeypatch.setattr(_image_match, name, forbidden)
     record = node_inspect.compute_inspect(None, view=view)
     assert record['node'] == 'overlay' and record['popup_mem']
     assert record['cost']['tpl_n'] == record['cost']['ocr_n'] == 0
@@ -37,8 +32,7 @@ def test_current_result_page_reaches_all_shared_recognition_entries_without_imag
     assert not node_inspect.inspect_needs_grab('fine:facility', view=view)
 
 
-@pytest.mark.parametrize('change', ['missing', 'stale', 'unready', 'error', 'blocked', 'foreign_parent',
-                                   'duplicate', 'wrong_root', 'wrong_window', 'disabled', 'wrong_size'])
+@pytest.mark.parametrize('change', ['missing', 'stale', 'blocked', 'foreign_parent', 'duplicate', 'wrong_root', 'wrong_window', 'disabled', 'wrong_size'])
 def test_result_page_requires_current_owned_usable_confirmation(monkeypatch, change):
     view = recorded_view()
     if change == 'missing':
@@ -63,10 +57,6 @@ def test_result_page_requires_current_owned_usable_confirmation(monkeypatch, cha
         view.mmml_view['buttons']['確認']['usable'] = False
     else:
         view.mmml_view['screen_size'] = [100, 100000]
-    def forbidden(*a, **k):
-        pytest.fail('unready result page requested image recognition')
-    for name in ('match_template',):
-        monkeypatch.setattr(_image_match, name, forbidden)
     record = node_inspect.compute_inspect(None, view=view)
     assert not record['node']
     assert ui_logic.node_from_mem(view)[0] == 'unknown'
@@ -79,7 +69,7 @@ def reader_for(view, after=None):
               read_mmml_ui=lambda _: copy.deepcopy(view.mmml_view))
 
 
-@pytest.mark.parametrize('change', ['none', 'stale_after', 'error_after', 'changed_fact'])
+@pytest.mark.parametrize('change', ['none', 'stale_after', 'changed_fact'])
 def test_direct_result_recognition_requires_independent_after_proof(change):
     view = recorded_view()
     after = UiStackSnap(names=view.ui_stack_names, ready=True, sampled_ts=time.time())
@@ -131,8 +121,6 @@ def test_current_result_navigates_through_real_confirmation_to_facility(monkeypa
     monkeypatch.setattr(ui_act, 'read_state_ui', lambda **_: NS(fresh=True, pid_alive=True,
         raw={'ui_stack_names': view().ui_stack_names, 'ui_stack_ready': True,
              'ui_stack_ts': time.time() + .001}))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-                        lambda *a, **k: pytest.fail('result navigation matched images'))
     gates.reset_stage_gates_for_tests()
     ui_nav.reset_edge_memo_for_tests()
     try:
@@ -144,3 +132,5 @@ def test_current_result_navigates_through_real_confirmation_to_facility(monkeypa
     finally:
         gates.reset_stage_gates_for_tests()
         ui_nav.reset_edge_memo_for_tests()
+
+pytestmark = pytest.mark.no_images

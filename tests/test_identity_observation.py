@@ -46,9 +46,7 @@ def test_separate_observations_and_nested_calls_share_no_lifetime_cache(register
     assert calls == {'modules': 6, 'files': 6}
 
 
-@pytest.mark.parametrize('fault', ['birth', 'exit', 'module', 'config', 'config_added',
-    'client_deleted', 'registry', 'binding_removed', 'binding_nested'])
-@pytest.mark.parametrize('repeat_read', [False, True])
+@pytest.mark.parametrize('repeat_read,fault', [(repeat,fault) for repeat in (False,True) for fault in ('birth','exit','module','config','config_added','client_deleted','registry','binding_removed','binding_nested') if repeat or fault!='registry'])
 def test_changed_process_modules_files_or_binding_never_publish_a_result(registered_client, fault, repeat_read):
     build, _, files, config, registry, modules, lifetime = registered_client
     build.verify_client(7, 123)

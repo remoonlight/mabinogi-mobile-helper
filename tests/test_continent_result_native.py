@@ -38,9 +38,12 @@ def result_route(n, monkeypatch, *, localized=True, after='town', ocr=True, cast
     return lambda: maps.continent_pixel_enter_dubarton(AppConfig(), n.win, lines=[], img=n.world)
 
 
-@pytest.mark.parametrize('localized', [True, False])
-@pytest.mark.parametrize('after', ['town', 'world', 'other_town', 'wrong_resource',
-    'wrong_title', 'wrong_type', 'unready', 'covered', 'reused'])
+@pytest.mark.parametrize('localized,after', [
+    (localized,after) for localized in (True,False)
+    for after in ('town','world','other_town','wrong_resource','wrong_title','wrong_type','unready','covered','reused')
+    if localized or after in ('town','unready')
+])
+@pytest.mark.independent_dimensions('完整故障取已定位路线；未定位路线保留成功与未就绪，分别核不点击及其独有返回阶段')
 def test_city_result_needs_native_town_despite_town_ocr(navigation, monkeypatch, localized, after):
     n = navigation
     run = result_route(n, monkeypatch, localized=localized, after=after)

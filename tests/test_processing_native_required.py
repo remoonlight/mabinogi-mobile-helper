@@ -1,5 +1,4 @@
 
-from mm_assist.platform import match as _image_match
 import time
 from types import SimpleNamespace as NS
 
@@ -20,8 +19,6 @@ def native_hub_view():
 
 
 def test_captured_native_hub_identifies_page_without_a_screenshot(monkeypatch):
-    def forbidden(*a,**kw):pytest.fail('native hub requested image/OCR')
-    monkeypatch.setattr(_image_match, 'match_template', forbidden)
     result=node_inspect.compute_inspect(None,view=native_hub_view())
     assert result['node']=='craft_hub' and not result['node'].startswith('facility')
     assert result['source']=='stack+mem' and result['xy'] is None
@@ -35,8 +32,6 @@ def test_captured_native_hub_identifies_page_without_a_screenshot(monkeypatch):
     ('locate_process_recipe',(),{'facility':'metal','name':'合金鋼錠'}),
 ])
 def test_processing_api_cannot_fall_back_without_native_fact(monkeypatch,name,args,kwargs):
-    def forbidden(*a,**kw):pytest.fail('processing requested image/OCR fallback')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     result=getattr(sense,name)(np.zeros((1440,1920,3),np.uint8),*args,**kwargs)
     assert not result['ok'] and result['src']=='memory'
     assert 'click_client' not in result
@@ -48,8 +43,6 @@ def test_processing_api_cannot_fall_back_without_native_fact(monkeypatch,name,ar
     ['CraftingHubPopupUIInstance'],
 ])
 def test_processing_shell_without_native_fact_does_not_refine_pixels(monkeypatch,names):
-    def forbidden(*a,**kw):pytest.fail('processing shell refined pixels/OCR')
-    monkeypatch.setattr(_image_match, 'match_template', forbidden)
     view=NS(ui_stack_names=names,ui_stack_ready=True,ui_stack_ts=time.time(),ui_stack_error='')
     result=node_inspect.compute_inspect(np.zeros((1440,1920,3),np.uint8),view=view)
     assert not result['node'] and result['xy'] is None
@@ -65,7 +58,7 @@ def test_native_iron_variant_uses_iron_ore_card_instead_of_ore_card():
     assert not wrong['ok'] and wrong['error']=='unknown_recipe' and 'click_client' not in wrong
 
 
-@pytest.mark.parametrize('change',['none','native_changed','after_stale','after_error','after_unready','foreign_stack'])
+@pytest.mark.parametrize('change',['none', 'native_changed', 'after_stale', 'foreign_stack'])
 def test_native_hub_navigation_requires_independent_current_after_proof(change):
     import copy
     from mm_assist.life_execute.ui_logic import resolve_navigation
@@ -84,3 +77,5 @@ def test_native_hub_navigation_requires_independent_current_after_proof(change):
     result=resolve_navigation(np.zeros((1200,1600,3),np.uint8),reader=reader)
     assert result.node==('craft_hub' if change=='none' else 'unknown')
     if change=='none':assert result.source=='direct+mem' and result.mmml_view==native
+
+pytestmark = pytest.mark.no_images

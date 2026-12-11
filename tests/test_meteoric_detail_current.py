@@ -20,13 +20,11 @@ def native_detail_only(monkeypatch):
         pytest.fail('native detail requested a legacy path or real input preparation')
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'prepare_to', forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
 
 
 
 
-@pytest.mark.parametrize('path', [CURRENT, OLD])
-@pytest.mark.parametrize('entry', ['list', 'named_detail'])
+@pytest.mark.parametrize('path,entry', [(path,entry) for path in (CURRENT,OLD) for entry in ('list','named_detail') if path==CURRENT or entry=='named_detail'])
 def test_meteoric_list_or_detail_issues_nearby_once(path, entry, monkeypatch):
     popup = recorded_geometry(ROOT / path)
     if entry == 'list':
@@ -72,3 +70,5 @@ def test_meteoric_incomplete_or_wrong_page_never_issues_input(missing, monkeypat
     monkeypatch.setattr(ui_logic, 'read_inspect_record', lambda **kw: {'node': f'gather_detail:{NAME}'})
     result = skill_nearby.execute_skill_nearby(skill_id='mine', item_name=NAME, output=NAME, grab=lambda: image, do_click=lambda *xy: clicks.append(xy) or True, defer_completion=True, resolve=native_resolve)
     assert not result.ok and (not result.action_issued) and (clicks == [])
+
+pytestmark = pytest.mark.no_images

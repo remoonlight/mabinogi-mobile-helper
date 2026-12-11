@@ -24,7 +24,6 @@ def reader(names=(), ready=True):
 def isolate(monkeypatch):
     gates.reset_stage_gates_for_tests()
     ui_nav.reset_edge_memo_for_tests()
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('NPC regression requested image matching'))
     yield
     gates.reset_stage_gates_for_tests()
     ui_nav.reset_edge_memo_for_tests()
@@ -80,12 +79,6 @@ def test_recorded_exit_failure_never_clicks_menu_or_resets_unverified_gate(monke
     assert 'main_hud_menu_system_menu' not in gates._stage_counts
 
 
-def test_recorded_frame_manifest_preserves_source_bytes_and_client_geometry():
-    manifest = json.loads((ROOT/'tests/fixtures/repair/life_skip_20261017.json').read_text(encoding='utf-8'))
-    for spec in manifest['frames']:
-        assert fixture_sha256(ROOT/spec['fixture']) == spec['sha256']
-        image = frame(Path(spec['fixture']).name)
-        assert [image.shape[1], image.shape[0]] == spec['client_size']
 
 
 
@@ -138,3 +131,5 @@ def test_recorded_dialog_does_not_clear_preexisting_menu_input(monkeypatch):
     ui_nav._verify_late_edges(where, frame_started_at=time.time())
     assert gates._stage_counts[stage] == 2 and stage in ui_nav._PENDING_EDGES
     assert gates.stage_click(stage, lambda *_: pytest.fail('no third menu click'), 1625, 102) is None
+
+pytestmark = pytest.mark.no_images

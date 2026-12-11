@@ -626,7 +626,7 @@ def test_plan_gathers_well_when_mushrooms_ready():
     assert gathers[0].gather_mode == "process_mat"
     assert "按2/次" in gathers[0].reason
     assert len(gathers) == 10
-    assert '缺裝水的瓶子×5' in gathers[0].reason
+    assert '缺裝水的瓶子×30' in gathers[0].reason
     assert not any(p.gather_mode == 'skill' for p in plan)
 
 

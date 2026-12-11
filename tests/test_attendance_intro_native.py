@@ -213,7 +213,7 @@ def test_pump_handles_attendance_before_business_without_bypassing_pointer_yield
     import inspect
     from mm_assist.life_plan import bar_ui, controller, execute
     from mm_assist.life_execute import ui_act
-    item=NS(id='p1');pending=object();queue=[item]
+    item=NS(id='p1',kind='feed');pending=object();queue=[item]
     state=NS(running=True,current=item,life_started_at=1000,pending_action=pending,queue=queue)
     monkeypatch.setattr(controller,'select_ready_current',lambda:state)
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)

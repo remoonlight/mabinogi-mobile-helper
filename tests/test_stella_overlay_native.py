@@ -93,7 +93,6 @@ def test_declared_enabled_control_uses_captured_geometry_without_image(model, mo
     m = model
     m.put(m.o.field(m.control, 'canExecuteNullable'), '<BB', 1, 1)
     fact = read_model(m, size)
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('native overlay requested image matching'))
     assert ui_nav.locate_edge({'id': 'overlay_x_main_hud'}, None,
         memory_view=fact, client_size=size) == expected
 
@@ -188,7 +187,6 @@ def test_formal_resolver_and_status_observer_publish_current_native_overlay(mode
 def test_pending_registered_overlay_cannot_fall_back_to_visual_closing(model, monkeypatch):
     reader = install_reader(model, monkeypatch)
     monkeypatch.setattr(reader, 'read_overlay_ui', lambda *a, **k: None)
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('pending overlay requested image matching'))
     frame = np.full((1440, 1920, 3), 30, np.uint8)
     where = ui_logic.resolve_navigation(frame, reader=reader)
     assert where.node == 'unknown' and where.mmml_view is None
@@ -220,6 +218,7 @@ def test_invalid_explicit_overlay_fact_never_uses_an_image_fallback(model, monke
     elif fault == 'present': fact['present'] = False
     elif fault == 'error': fact['error'] = 'changed'
     else: fact['diagnostic_only'] = True
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('invalid overlay requested image matching'))
     assert ui_nav.locate_edge({'id': 'overlay_x_main_hud'}, None,
         memory_view=fact, client_size=(1920, 1440)) is None
+
+pytestmark = pytest.mark.no_images

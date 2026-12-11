@@ -17,7 +17,6 @@ def isolated(monkeypatch):
     gates.reset_stage_gates_for_tests()
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr('cv2.imread',lambda *a,**k:pytest.fail('pixel fixture read'))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('image recognition'))
     yield
     insect.reset_insect_visits_for_tests()
     gates.reset_stage_gates_for_tests()
@@ -267,3 +266,5 @@ def test_late_target_after_pause_or_new_run_keeps_issued_scroll_fact(monkeypatch
         cancelled=cancelled,sleep=lambda _:None)
     assert error.status=='cancel' and len(drags)==1
     assert ('herb','淨淨蘑菇') in skill_list._pending
+
+pytestmark = pytest.mark.no_images

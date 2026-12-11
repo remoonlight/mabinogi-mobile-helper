@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid, stack_pair_current
+
 import json
 import os
 from dataclasses import dataclass, field
@@ -605,14 +607,11 @@ def _resolve_navigation(frame: Any = None, *, reader: Any = None, native_only: b
         return UiWhere("unknown", None, None, None, "direct_transition")
     if native!=read_native():
         return UiWhere('unknown',None,None,None,'direct_mmml_transition')
-    if (route=='hud' or native_only or route=='map' and native is not None) and (native is not None or rec.get('map_mem')) and (before.error or after.error
-            or before.names!=after.names or not before.process_identity
-            or before.process_identity!=after.process_identity
-            or native is not None and before.process_identity!=native.get('process_identity')):
+    if (route=='hud' or native_only or route=='map' and native is not None) and (native is not None or rec.get('map_mem')) and not stack_pair_current(before,after,native.get('process_identity') if native is not None else before.process_identity):
         return UiWhere('unknown',None,None,None,'direct_transition')
     if (route=='hud' or native_only or route=='map' and native is not None) and (native is not None or rec.get('map_mem')):
         from time import time
-        if any(not -.05<=time()-snap.sampled_ts<=1.5 for snap in (before,after)):
+        if any(not native_sample_age_valid(time()-snap.sampled_ts) for snap in (before,after)):
             return UiWhere('unknown',None,None,None,'direct_transition')
     from mm_assist.life_plan import node_inspect as ni
     after_view = _stack_view(after,native)

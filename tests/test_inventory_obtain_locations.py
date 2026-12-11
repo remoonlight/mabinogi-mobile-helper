@@ -50,7 +50,6 @@ def test_inventory_obtain_uses_only_unique_current_registered_tree(monkeypatch, 
         return NS(node='obtain_method:高級原木', stack_ready=True,
                   stack_sampled_ts=time.time(), mmml_view=value)
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('pixels used'))
     clicks, issued = [], []
     result = obtain_gather.execute_obtain_gather(mat='高級原木', obtain_open=True,
         grab=lambda: np.zeros((1440, 1920, 3), np.uint8), resolve=resolve,
@@ -168,3 +167,5 @@ def test_first_obtain_page_read_is_bounded_before_source_pair(monkeypatch, case)
         assert not clicks and not result.action_issued
         assert result.status == ('cancel' if case == 'pause' else 'need_verify')
         assert count[0] == (3 if case == 'pause' else 20) and sum(sleeps) <= 2.1
+
+pytestmark = pytest.mark.no_images

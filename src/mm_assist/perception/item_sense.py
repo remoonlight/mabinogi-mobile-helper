@@ -56,8 +56,16 @@ def fold_zh(text: str) -> str:
     return compact_zh(text).translate(_ZH_FOLD)
 
 
-def items_for_skill(skill_id: str, *, root: Path | None = None) -> tuple[str, ...]:
+def items_for_skill(skill_id: str, *, root: Path | None = None, memory_view=None) -> tuple[str, ...]:
     sid = str(skill_id or "").strip()
+    if memory_view is not None:
+        rows=memory_view.get('models')
+        if (memory_view.get('profile')!='skill' or memory_view.get('skill_id')!=sid
+                or not isinstance(rows,(list,tuple)) or not 0<len(rows)<=256
+                or any(not isinstance(name,str) or not name.strip() or name!=name.strip() or len(name)>150 for name in rows)
+                or len(set(rows))!=len(rows)):
+            return ()
+        return tuple(rows)
     return tuple(
         row["name"]
         for row in iter_tier_items(root=root)
@@ -68,7 +76,7 @@ def items_for_skill(skill_id: str, *, root: Path | None = None) -> tuple[str, ..
 def item_list_row_positions(frame, skill_id: str, *, root: Path | None = None, memory_view=None) -> dict[str, int]:
     if memory_view is not None:
         rows={name:locate_skill_item(frame,skill_id=skill_id,name=name,root=root,memory_view=memory_view)
-              for name in items_for_skill(skill_id,root=root)}
+              for name in items_for_skill(skill_id,root=root,memory_view=memory_view)}
         return {name:hit['click_client'][1] for name,hit in rows.items() if hit.get('ok')}
     return {}
 
@@ -95,9 +103,9 @@ def locate_skill_item(
         if len(matches)>1:return {'ok':False,'error':'ambiguous_native_row'}
         if matches:
             return {**_memory_facility_button(frame,memory_view,matches[0],''),'name':item,'skill_id':sid}
-        visible=[name for name in items_for_skill(sid,root=root)
+        visible=[name for name in items_for_skill(sid,root=root,memory_view=memory_view)
                  if any(fold_zh(name)==fold_zh(label) for label in buttons)]
-        plan=(scroll_plan_for_item(sid,item,visible,root=root)
+        plan=(scroll_plan_for_item(sid,item,visible,root=root,memory_view=memory_view)
               if visible and any(fold_zh(item)==fold_zh(name) for name in memory_view.get('models',())) else {})
         if plan:plan={**plan,'src':'memory','visible_names':visible}
         return {'ok':False,'error':'native_row_not_visible','name':item,'skill_id':sid,
@@ -111,13 +119,16 @@ def scroll_plan_for_item(
     visible_names: list[str] | tuple[str, ...],
     *,
     root: Path | None = None,
+    memory_view=None,
 ) -> dict[str, Any]:
     """目标不在可见集时给出向下滚动计划（禁止向上）。"""
     sid = str(skill_id or "").strip()
     target = str(name or "").strip()
-    catalog = items_for_skill(sid, root=root)
+    catalog = items_for_skill(sid, root=root, memory_view=memory_view)
     if target not in catalog:
-        return {"needs_scroll": 0, "direction": None, "error": "unknown_item"}
+        matches=[entry for entry in catalog if fold_zh(entry)==fold_zh(target)]
+        if len(matches)!=1:return {"needs_scroll": 0, "direction": None, "error": "unknown_item"}
+        target=matches[0]
     if target in visible_names:
         return {"needs_scroll": 0, "direction": None}
     if not visible_names:
@@ -149,10 +160,25 @@ def scroll_plan_for_item(
 
 
 def item_list_scroll_drag_points(
-    frame: np.ndarray, *, step: int = 0
+    frame: np.ndarray, *, step: int = 0, memory_view=None
 ) -> tuple[tuple[int, int], tuple[int, int]]:
-    """配置固定起止点；第二翻保留短拖，全部相对当前 game_frame。"""
+    """按原生列表可视区域或登记配置生成向下拖动。"""
     h, w = int(frame.shape[0]), int(frame.shape[1])
+    if memory_view is not None:
+        import math
+        try:
+            x,y,width,height=memory_view['viewport']
+            sw,sh=memory_view['screen_size']
+            if (memory_view.get('profile')!='skill'
+                    or not all(type(v) in (float,int) and math.isfinite(v) for v in (x,y,width,height,sw,sh))
+                    or not 100<=min(w,h)<=max(w,h)<=16384
+                    or not 100<=min(sw,sh)<=max(sw,sh)<=16384 or abs((w/h)/(sw/sh)-1)>.01
+                    or min(x,y)<0 or min(width,height)<40 or x+width>sw+1 or y+height>sh+1):
+                raise ValueError('native skill viewport bounds')
+            x,y,width,height=x*w/sw,y*h/sh,width*w/sw,height*h/sh
+        except (KeyError,TypeError):
+            raise ValueError('native skill viewport unavailable') from None
+        return (round(x+width/2),round(y+height*.8)),(round(x+width/2),round(y+height*.2))
     spec = json.loads((ROOT / 'knowledge/ui/config/process_navigation.json').read_text(encoding='utf-8'))['gather_list_down']
     x, y0f = float(spec['x']), float(spec['start_y'])
     y1f = float(spec['second_end_y'] if int(step) >= 1 else spec['end_y'])
@@ -172,7 +198,9 @@ def locate_find_nearby(
     if memory_view is not None:
         if memory_view.get('profile')!='skill_detail':return {'ok':False,'error':'invalid_memory_view'}
         from mm_assist.perception.process_sense import _memory_facility_button
-        return _memory_facility_button(frame,memory_view,'尋找附近位置','')
+        from mm_assist.memory.readers.living_skill_ui import SKILL_DETAIL_ACTIONS
+        caption=SKILL_DETAIL_ACTIONS.get(memory_view.get('skill_id'),'尋找附近位置')
+        return _memory_facility_button(frame,memory_view,caption,'')
     return {'ok':False,'src':'memory','error':'memory_unavailable'}
 
 

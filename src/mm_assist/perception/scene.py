@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
+
 import json
 import logging
 import time
@@ -19,6 +21,7 @@ from mm_assist.memory.readers.scene import (
 )
 from mm_assist.memory.readers.mem_position import MemPositionReader, default_path as mem_pos_path
 from mm_assist.platform.window import WindowInfo
+from mm_assist.memory.readers.game_phase import GamePhaseReader, PHASE_LABELS
 
 log = logging.getLogger(__name__)
 
@@ -487,6 +490,8 @@ def classify_ui_mode(ms: MemSceneInfo | None, *, regions: dict[str, str] | None 
 
 @dataclass
 class SceneSnapshot:
+    game_phase: str = ''
+    game_process: dict = field(default_factory=dict)
     ui: UiKind = "unknown"
     ui_detail: str = ""
     ui_source: str = ""
@@ -603,6 +608,9 @@ class SceneMonitor:
         self._stack_reader = None
         self._stack_reuse_started: float | None = None
         self._stack_reuse_n = 0
+        self._phase_reader = GamePhaseReader()
+        self._phase_token = None
+        self._memory_generation = 0
 
     def warm_load_progress(self) -> tuple[int, int]:
         return self._scene_mem.warm_load_progress()
@@ -611,6 +619,7 @@ class SceneMonitor:
         self._scene_mem.set_warm_progress(fn)
 
     def close(self) -> None:
+        self._phase_reader.close()
         self._close_stop_sampler()
         self._mem.close()
         self._scene_mem.close()
@@ -640,29 +649,34 @@ class SceneMonitor:
             if has_icon and (now - self._icon_last_ts) < self._icon_refresh_s:
                 return
             self._icon_busy = True
+            generation = self._memory_generation
+            from mm_assist.memory.readers.hud_icons import Il2CppHudMainIconsReader
+            if self._icon_reader is None:
+                self._icon_reader = Il2CppHudMainIconsReader()
+            reader = self._icon_reader
+            cw, ch = self._icon_client
 
         def _work() -> None:
             try:
-                from mm_assist.memory.readers.hud_icons import Il2CppHudMainIconsReader
                 from mm_assist.perception.ui_fine import summarize_hud_icons
-
-                cw, ch = self._icon_client
-                if self._icon_reader is None:
-                    self._icon_reader = Il2CppHudMainIconsReader()
-
-                frame = self._icon_reader.capture(
+                frame = reader.capture(
                     client_w=cw, client_h=ch, need_rect=False, max_wall_s=1.2
                 )
                 if frame is not None:
                     summary = summarize_hud_icons(frame)
                     with self._icon_lock:
-                        self._icon_summary = summary
-                        self._icon_last_ts = time.time()
+                        if generation == self._memory_generation:
+                            self._icon_summary = summary
+                            self._icon_last_ts = time.time()
             except Exception as exc:
                 log.debug("hud icons refresh: %s", exc)
             finally:
                 with self._icon_lock:
                     self._icon_busy = False
+                    if generation != self._memory_generation and self._icon_reader is reader:
+                        self._icon_reader = None
+                if generation != self._memory_generation and reader is not None:
+                    reader.close()
 
         threading.Thread(target=_work, name="hud-icons-bg", daemon=True).start()
 
@@ -921,7 +935,7 @@ class SceneMonitor:
             snap = self._stack_reader.read()
             win = self._last_win
             if (win is not None and snap.ready and not snap.error
-                    and -0.05 <= time.time()-snap.sampled_ts <= 1.5):
+                    and native_sample_age_valid(time.time()-snap.sampled_ts)):
                 read_native,route=native_ui_reader(self._stack_reader,snap,(win.width,win.height),watch=True)
                 if not route:
                     self._clear_stack_reuse()
@@ -930,7 +944,7 @@ class SceneMonitor:
                 native = read_native()
                 after = self._stack_reader.read(force=True)
                 if (native is not None and after.ready and not after.error
-                        and -0.05 <= time.time()-after.sampled_ts <= 1.5
+                        and native_sample_age_valid(time.time()-after.sampled_ts)
                         and after.names == snap.names and after.process_identity
                         and after.process_identity == snap.process_identity == native.get('process_identity')
                         and read_native() == native and self._last_win is win
@@ -973,10 +987,57 @@ class SceneMonitor:
     def tick(self, win: WindowInfo | None = None) -> SceneSnapshot:
         return self.tick_lean(self.ensure_frame(win).to_window())
 
+    def _read_game_phase(self, win):
+        return self._phase_reader.read(hwnd=win.hwnd if win is not None else 0)
+
+    def _reset_world(self):
+        self._memory_generation += 1
+        self._close_stop_sampler()
+        self._mem.reload()
+        old = self._scene_mem
+        callback = old._on_warm_progress
+        old.close()
+        self._scene_mem = Il2CppSceneReader(old.path)
+        self._scene_mem.set_warm_progress(callback)
+        if self._stack_reader is not None:
+            self._stack_reader.close()
+            self._stack_reader = None
+        with self._icon_lock:
+            reader = self._icon_reader
+            self._icon_reader = None
+            if self._icon_busy:
+                reader = None
+            self._icon_summary = None
+            self._icon_last_ts = 0.
+            self._action_summary = None
+            self._action_last_ts = 0.
+        if reader is not None:
+            reader.close()
+        self.last_ms = None
+        self.last = None
+        self._params_menu_open = None
+        self._params_miss_since = 0.
+        self._clear_stack_reuse()
+
     def tick_lean(self, win: WindowInfo | None = None) -> SceneSnapshot:
         """高效：只读内存（坐标 + 界面 + 地理），不截屏、不 OCR。"""
         t0 = time.perf_counter()
         self._last_win = win
+        phase = self._read_game_phase(win)
+        if self._phase_token is not None and phase.token != self._phase_token:
+            self._reset_world()
+        self._phase_token = phase.token
+        if phase.phase != 'in_game':
+            self._maybe_kick_stop_sampler(None)
+            self.last_ms = None
+            snap = SceneSnapshot(game_phase=phase.phase, game_process=phase.identity,
+                ui_detail=PHASE_LABELS.get(phase.phase, phase.phase), ui_source='mem',
+                mem_status=PHASE_LABELS.get(phase.phase, phase.phase),
+                ts=time.time(), total_ms=(time.perf_counter()-t0)*1000,
+                memory_diagnostic={'phase_error': phase.error, 'build': phase.identity})
+            self.last = snap
+            return snap
+        self._stop_sampler_closed = False
         self._maybe_kick_stop_sampler(win)
         hwnd = win.hwnd if win is not None else None
         t_mem = time.perf_counter()
@@ -1041,6 +1102,8 @@ class SceneMonitor:
         with self._icon_lock:
             rel_icons = self._icon_summary
         snap = SceneSnapshot(
+            game_phase=phase.phase,
+            game_process=phase.identity,
             ui=ui,
             ui_detail=detail,
             ui_source=ui_src,

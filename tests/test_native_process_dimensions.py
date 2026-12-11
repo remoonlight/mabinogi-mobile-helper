@@ -24,9 +24,6 @@ def captured_view(kind):
 @pytest.mark.parametrize('kind', ['facility', 'recipe', 'current'])
 def test_native_process_without_pixels_keeps_current_client_dimensions(monkeypatch, kind):
     view = captured_view(kind)
-    def forbidden(*a, **k):
-        pytest.fail('native process requested image or OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     result = node_inspect.compute_inspect(None, view=view, client_size=(1920, 1440))
     expected = 'facility:metal:合金鋼錠' if kind == 'recipe' else 'facility:metal'
     assert result['node'] == expected and result['process_mem']
@@ -61,3 +58,5 @@ def test_native_process_dimensions_preserve_rejection_gates(fault):
         assert resolve_navigation(np.zeros((1440, 1920, 3), np.uint8), reader=reader, native_only=True).node == 'unknown'
     else:
         assert node_inspect.compute_inspect(None, view=view, client_size=size)['node'] == ''
+
+pytestmark = pytest.mark.no_images

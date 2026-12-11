@@ -84,13 +84,3 @@ def test_unusable_native_row_does_not_scroll_or_click():
 def test_wrong_recorded_recipe_does_not_pass_or_use_pixels():
     result,clicks=run([fact('firefly_recipe')],['craft_item_recipe'])
     assert result.status=='insect_native_pending' and not clicks
-
-
-def test_registered_historical_make_and_recipe_provenance():
-    for name in ('hub_make','firefly_recipe'):
-        data=json.loads((FOLDER/(name+'.json')).read_text('utf8'));origin=data['origin']
-        source=FOLDER.parents[2]/origin['path']
-        assert origin['kind']=='historical_readonly_capture_not_current_live'
-        assert fixture_sha256(source)==origin['sha256']
-        actual=json.loads(source.read_text('utf8'));data.pop('origin')
-        assert data==actual

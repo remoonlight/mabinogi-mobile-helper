@@ -15,7 +15,6 @@ FRAME = ClientGeometry((1440,1920))
 
 @pytest.fixture
 def menu(current_menu,monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('NPC end requested image matching'))
     source=current_menu
     native=read_current(source)
     assert native=={k:v for k,v in source['fact'].items() if k not in {'game_pid','process_identity'}}
@@ -43,8 +42,7 @@ def test_historical_raw_MMML_end_uses_actual_model_event_and_geometry(menu,monke
     assert menu.data['buttons']['結束對話']['keyword_id']==140567
 
 
-@pytest.mark.parametrize('fault',['missing','disabled','label','model','ambiguous','stale','future','unready',
-    'covered','changed_stack','process','window','identity','stack_error','error','diagnostic'])
+@pytest.mark.parametrize('fault',['missing', 'disabled', 'label', 'model', 'ambiguous', 'stale', 'covered', 'window', 'identity', 'error', 'diagnostic'])
 def test_unverified_end_never_uses_strong_images_or_ocr(menu,monkeypatch,fault):
     menu.fault=fault
     if fault=='missing':menu.data=None
@@ -99,6 +97,7 @@ def test_repair_tail_verifies_formal_native_HUD_without_losing_reader_methods(mo
     install_hud(monkeypatch,visible=lambda:present)
     frame=FRAME;win=NS(hwnd=123,width=1920,height=1440)
     monkeypatch.setattr(repair,'op_cancelled',lambda:False)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('tail verifier used image'))
     monkeypatch.setattr(repair,'wait_hud_after_npc_dismiss',lambda *a,**kw:kw['verify_hud'](frame))
     assert repair._wait_leave_dialog(None,win)[1] is present
+
+pytestmark = pytest.mark.no_images

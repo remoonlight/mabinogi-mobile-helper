@@ -32,12 +32,14 @@ class ItemsReadBusy(RuntimeError):
     """读取尚未开始，正等待共用读锁；不代表库存未知。"""
 
 
-def refresh_items(*, budget_s: float = 0.25) -> dict[str, int] | None:
-    """Paired current stock only; no full snapshot, heap fallback or worker."""
+def refresh_items(*, budget_s: float = 0.25, storage_out: dict | None = None) -> dict[str, int] | None:
+    """Paired bag and optional storage; no full snapshot, heap fallback or worker."""
     from mm_assist.memory.il2cpp import ui_memory_read_request, ui_memory_read_slot
     from mm_assist.memory.readers.consumable import read_consumable_counts as read_items
     deadline = time.monotonic() + max(0.0, budget_s)
     remaining = lambda: max(0.0, deadline-time.monotonic())
+    if storage_out is not None:
+        storage_out.clear()
     try:
         with ExitStack() as cleanup:
             if not _SCAN_LOCK.acquire(timeout=remaining()):
@@ -63,14 +65,21 @@ def refresh_items(*, budget_s: float = 0.25) -> dict[str, int] | None:
                 evidence = ReadEvidence(identity)
                 with bind_evidence(evidence):
                     first = read_items(h, pid, allow_scan=False)
+                    first_storage = read_storage_counts(h, pid) if storage_out is not None else None
                 if not first or not remaining():
                     return None
                 with bind_evidence(evidence):
                     second = read_items(h, pid, allow_scan=False)
+                    second_storage = read_storage_counts(h, pid) if storage_out is not None else None
                 if first != second or not remaining() or find_game_pid() != pid:
+                    return None
+                if storage_out is not None and (first_storage != second_storage
+                        or not isinstance(second_storage, dict) or set(second_storage) != {'account', 'character'}):
                     return None
                 if read_identity(h, pid) != identity or not evidence.recheck(h) or not remaining():
                     return None
+                if storage_out is not None:
+                    storage_out.update(second_storage)
                 return dict(second)
     except ItemsReadBusy:
         raise

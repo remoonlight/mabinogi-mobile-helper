@@ -11,7 +11,6 @@ from mm_assist.life_plan.live_test import dungeon_navigation_node, nav_page_matc
 
 def test_dungeon_scene_uses_native_menu_button_and_stops_at_overlay(monkeypatch):
     fact=json.loads((Path(__file__).parent/'fixtures/mmml_controls/menu_current_20261209.json').read_bytes())['fact']
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('image recognition'))
     edges=ui_nav.path_edges('system_menu','overlay')
     assert [e['id'] for e in edges]==['system_menu_dungeon_overlay']
     assert ui_nav.locate_edge(edges[0],None,memory_view=fact,native_only=True,client_size=(1920,1440))==(1453,550)
@@ -33,3 +32,5 @@ def test_dungeon_arrival_requires_current_uncovered_list(change):
     if change=='duplicate':where.stack_names.append('DungeonListUIInstance')
     if change=='wrong_page':where.node='main_hud'
     assert dungeon_navigation_node(where)==('dungeon_list' if change=='valid' else '')
+
+pytestmark = pytest.mark.no_images

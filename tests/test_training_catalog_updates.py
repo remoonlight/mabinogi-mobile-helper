@@ -228,7 +228,6 @@ def test_ready_original_crop_hash_and_wrong_page(skill, sid, name, level):
 def test_native_unavailable_training_row_never_provides_click(sid, name, monkeypatch):
     from synthetic_skill_facts import listing as native_list
     frame = synthetic_frame(ROOT / 'tests/fixtures/process_stance/herb_list_updated_20261005.png')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('gray asset reached matching'))
     out = locate_skill_item(frame, skill_id=sid, name=name, memory_view={**native_list(frame, sid, name, point=(1280, 760)), 'buttons': {name: {'present': True, 'usable': False, 'rect': [1200, 700, 160, 48]}}})
     assert not out['ok'] and out['error'] == 'not_available'
     assert 'click_client' not in out
@@ -376,3 +375,5 @@ def test_original_woodcut_frame_correct_row_and_absent_negative():
     absent[1260:1410, 1050:1810] = 0
     missing = locate_skill_item(absent, skill_id='woodcut', name='幽暮樹', memory_view={**native_list(absent, 'woodcut', '幽暮樹', point=(1280, 1340)), 'buttons': {}})
     assert not missing['ok'] and 'click_client' not in missing
+
+pytestmark = pytest.mark.no_images

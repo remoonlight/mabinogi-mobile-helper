@@ -22,8 +22,6 @@ def observation(monkeypatch):
     monkeypatch.setattr(ui_logic, 'resolve_navigation', resolve)
     def forbidden(*a, **k):
         pytest.fail('transition page used image/OCR')
-    for name in ('match_template',):
-        monkeypatch.setattr('mm_assist.platform.match.' + name, forbidden)
     return current
 
 
@@ -117,7 +115,6 @@ def test_recorded_profile_controls_reach_page_check_through_real_native_resolver
     monkeypatch.setattr(ui_stack, 'shared_ui_stack_reader', Reader)
     def forbidden(*a, **k):
         pytest.fail('native profile confirmation used image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     for name, value, want in [('profile_info', 0, 'profile'), ('profile_life', 2, 'life_grid')]:
         native.clear()
         native.update(json.loads((Path(__file__).parent/'fixtures/mmml_controls'/f'{name}.json').read_text('utf8'))['fact'])
@@ -150,3 +147,5 @@ def test_native_entry_missing_disabled_or_wrong_page_has_no_image_fallback(obser
         observation.mmml_view = native
         result = tool.locate_click_point(loc, FRAME)
         assert not result['accepted'] and result['click'] is None
+
+pytestmark = pytest.mark.no_images

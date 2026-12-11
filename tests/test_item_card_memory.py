@@ -39,7 +39,6 @@ def test_captured_item_card_replaces_title_and_method_images_and_ocr(monkeypatch
     native=mod.read_item_card(1,1,1,1920,1440,budget_s=2)
     assert native==source['fact'] and native['item_sheet_id']==1644179994
     def forbidden(*a,**k):pytest.fail('native material card requested image or OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     view=NS(ui_stack_names=source['stack'],ui_stack_ready=True,ui_stack_ts=time.time(),mmml_view=native)
     assert not node_inspect.inspect_needs_grab('item_info',view)
     result=node_inspect.compute_inspect(None,view=view)
@@ -76,7 +75,6 @@ def test_disabled_native_method_stays_on_card_without_image_fallback(monkeypatch
     put(o.field(source['fact']['buttons']['獲得方法']['control'],'enabled'),'<B',0)
     native=mod.read_item_card(1,1,1,1920,1440,budget_s=2)
     assert native['item_name']=='樹液' and not native['buttons']['獲得方法']['usable']
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('disabled method used pixels'))
     assert sap_sense.locate(ClientGeometry((1440,1920)),'obtain_link',memory_view=native) is None
 
 
@@ -107,3 +105,5 @@ def test_transformed_owned_inventory_card_uses_inline_stack_key(monkeypatch, kin
     assert fact['item_name']=='樹液' and fact['item_sheet_id']==source['fact']['item_sheet_id']
     put(info+0x80,'<i',-1)
     assert mod.read_item_card(1,1,1,1920,1440,budget_s=2) is None
+
+pytestmark = pytest.mark.no_images

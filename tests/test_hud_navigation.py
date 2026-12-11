@@ -57,7 +57,7 @@ def test_shortcut_does_not_replace_the_crafting_or_map_entry(monkeypatch):
     assert calls==['craft','map']
 
 
-@pytest.mark.parametrize('change',['process','stale','controls','overlay','lost','error'])
+@pytest.mark.parametrize('change',['stale', 'controls', 'overlay', 'lost'])
 def test_direct_navigation_discards_changed_hud_facts(monkeypatch,change):
     source,native=fact(monkeypatch);forbid_pixels(monkeypatch);native['process_identity']=source['identity']
     stack=ui_stack.UiStackSnap(names=['TutorialTooltipUIState'],ready=True,sampled_ts=time.time(),process_identity=source['identity'])

@@ -42,7 +42,9 @@ def read_network_dialog(handle,ga,uiapi_rva,width,height,*,budget_s=.18,diagnost
 def read_button_dialog(handle,ga,uiapi_rva,width,height,*,budget_s=.18,diagnostics=None,network_only=False):
     snapshot=MemorySnapshot(handle,deadline=time.perf_counter()+budget_s);o=_Objects(snapshot)
     try:
-        stacking,instances=_ui_instances(o,resolve_klass(handle,ga,uiapi_rva),allow_empty=True)
+        api=resolve_klass(handle,ga,uiapi_rva)
+        if not api:raise ValueError('typeinfo_unready')
+        stacking,instances=_ui_instances(o,api,allow_empty=True)
         fact={'profile':'network_retry' if network_only else 'common_popup','src':'unity_prefab','present':False,'screen_size':[width,height],
               'buttons':{},'identity':[stacking]}
         if 'ButtonCommonPopupInstance' not in instances:
@@ -112,7 +114,9 @@ def read_button_dialog(handle,ga,uiapi_rva,width,height,*,budget_s=.18,diagnosti
 
 def read_popup_messages(snapshot,ga,uiapi_rva):
     o=_Objects(snapshot)
-    stacking,instances=_ui_instances(o,resolve_klass(snapshot.handle,ga,uiapi_rva),allow_empty=True)
+    api=resolve_klass(snapshot.handle,ga,uiapi_rva)
+    if not api:raise ValueError('typeinfo_unready')
+    stacking,instances=_ui_instances(o,api,allow_empty=True)
     rows=[]
     for name,popup in instances.items():
         if name not in {'ButtonCommonPopupInstance','SimpleCommonPopupInstance'}:continue

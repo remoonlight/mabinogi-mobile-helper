@@ -32,7 +32,6 @@ def obtain(monkeypatch):
     def put(address,fmt,*values):data.update({address+i:v for i,v in enumerate(struct.pack(fmt,*values))})
     monkeypatch.setattr(facility_ui,'read_mem',read)
     monkeypatch.setattr(facility_ui,'resolve_klass',lambda handle,ga,rva:source['resolves'][str(rva)])
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image recognition'))
     o=_Objects(process.MemorySnapshot(1,reader=read,deadline=time.perf_counter()+3))
     return NS(source=source,put=put,o=o,read=read)
 
@@ -106,3 +105,5 @@ def test_obtain_close_needs_current_native_mask_identity(obtain,fault):
     elif fault=='zero':fact['outside_close_identity'][0]=0
     else:fact['profile']='recipe'
     assert ui_nav.locate_edge(EDGE,ClientGeometry((1440,1920)),memory_view=fact,native_only=True) is None
+
+pytestmark = pytest.mark.no_images

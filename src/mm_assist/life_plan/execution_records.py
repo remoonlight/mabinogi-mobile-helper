@@ -358,9 +358,10 @@ def show_records(parent):
     """Native read-only viewer; no game capture, focus or input."""
     import tkinter as tk
     from tkinter import ttk
+    from mm_assist.platform.tk_layout import configure_table, fit_dialog
     win = tk.Toplevel(parent)
     win.title('生活备料 · 最近12小时执行记录')
-    win.geometry('1000x680')
+    fit_dialog(win, 1000, 680)
     columns = ('time','plan','status','total','stp','pause')
     listing = ttk.Frame(win)
     listing.pack(fill='both', expand=True)
@@ -370,6 +371,7 @@ def show_records(parent):
     for name, label, width in zip(columns, ('开始时间','计划','状态','总耗时/秒','等待stp/秒','暂停/秒'),
                                    (150,280,90,110,110,100)):
         tree.heading(name,text=label);tree.column(name,width=width)
+    configure_table(tree)
     tree.grid(row=0, column=0, sticky='nsew')
     list_scroll = ttk.Scrollbar(listing, orient='vertical', command=tree.yview)
     list_scroll.grid(row=0, column=1, sticky='ns')
@@ -404,6 +406,7 @@ def show_records(parent):
                       'skipped':'已跳过','interrupted':'已中断'}.get(row['status'],row['status'])
             tree.insert('', 'end', iid=key, values=(time.strftime('%m-%d %H:%M:%S',time.localtime(row['started_at'])),
                 row['plan_id']+' '+row['plan'],status,*(f"{row[k]:.2f}" for k in ('elapsed_s','stp_wait_s','paused_s'))))
+        configure_table(tree)
         if selection and selection[0] in rows:
             tree.selection_set(selection[0]);select()
     ttk.Button(win,text='刷新记录',command=refresh).pack(anchor='e')

@@ -19,13 +19,18 @@ def cmd_path(*, root: Path | None = None) -> Path:
 
 
 def request_life_cmd(cmd: str, *, root: Path | None = None, now: float | None = None,
-                     scenario: str = "", pause_on_failure: bool = False) -> Path:
+                     scenario: str = "", pause_on_failure: bool = False, task=None) -> Path:
     c = str(cmd or "").strip()
     if c not in ALLOWED:
         raise ValueError(f"life_cmd 只允许 start/resume/escape/test，收到 {c!r}")
     path = cmd_path(root=root)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"cmd": c, "ts": float(now if now is not None else time.time())}
+    if task is not None:
+        from mm_assist.life_plan.tasks import LifeTask
+        if c != 'start' or not isinstance(task, LifeTask) or task.mode != 'fishing':
+            raise ValueError('专项文件启动当前仅支持钓鱼')
+        payload['task'] = {'mode': task.mode, 'rounds': task.rounds, 'foreground': task.foreground}
     if c in {"start", "resume"} and pause_on_failure:
         payload["pause_on_failure"] = True
     if c == "test":
@@ -74,8 +79,22 @@ def consume_life_cmd(
     age = float(now if now is not None else time.time()) - ts
     if age < -2 or age > STALE_S or cmd not in ALLOWED:
         return ""
+    task = None
+    if 'task' in raw:
+        spec = raw['task']
+        if (cmd != 'start' or not isinstance(spec, dict) or set(spec) != {'mode', 'rounds', 'foreground'}
+                or spec.get('mode') != 'fishing'):
+            return ''
+        from mm_assist.life_plan.tasks import LifeTask
+        try:
+            task = LifeTask(**spec)
+        except (ValueError, TypeError):
+            return ''
     if cmd == "start" and start_fn is not None:
-        start_fn(pause_on_failure=True) if raw.get("pause_on_failure") is True else start_fn()
+        options = {'pause_on_failure': True} if raw.get('pause_on_failure') is True else {}
+        if task is not None:
+            options['task'] = task
+        start_fn(**options)
     elif cmd == "resume" and resume_fn is not None:
         resume_fn(pause_on_failure=True) if raw.get("pause_on_failure") is True else resume_fn()
     elif cmd == "escape" and escape_fn is not None:

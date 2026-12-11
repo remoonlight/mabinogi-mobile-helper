@@ -16,6 +16,8 @@ python -m mm_assist memory-audit --help
 
 状态栏文件指令仅支持开始、恢复、脱困和单场景测试；禁止文件暂停，旧的pause文件也直接丢弃。文件脱困不会暂停正在运行的计划；需要暂停时使用界面的「暂停」或「停止操作」。
 
+开始指令可通过 `request_life_cmd("start", task=LifeTask("fishing"))` 启动钓鱼；专项参数只接受钓鱼模式、0～9999次数和布尔前台选项，沿原状态栏启动与输入门执行。未带task仍启动普通生活备料，其它专项和文件暂停不扩展。
+
 `benchmark`保留只读内存基准；图像／OCR基准`perception`及其选项已退役。原始采图和正式切页验收入口保留。
 
 `capture`与`validate`保留`pair`／`transition`。菜单按钮、通用按钮裁图及HUD入口图像校准命令已退役；旧HUD校准任务直接返回退役状态。

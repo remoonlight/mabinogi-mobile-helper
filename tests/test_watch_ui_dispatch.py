@@ -61,6 +61,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
 
     monkeypatch.setattr(sw.threading, 'Thread', thread)
     monkeypatch.setattr(sw, 'tk', SimpleNamespace(Tk=Root, Frame=Widget, StringVar=Widget, Label=Widget))
+    monkeypatch.setattr(sw, 'configure_fonts', lambda root: None)
     monkeypatch.setattr(sw, 'SceneMonitor', Monitor)
     monkeypatch.setattr(sw, 'try_acquire_state_watch_singleton', lambda: True)
     monkeypatch.setattr('mm_assist.session_log.start_watch_session_log', lambda: None)
@@ -73,7 +74,7 @@ def test_watch_keeps_publishing_while_tk_does_not_drain(monkeypatch):
     monkeypatch.setattr('mm_assist.life_plan.bar_ui.attach_life_plan_controls', lambda *a, **k: None)
     monkeypatch.setattr(sw, 'JobWatcher', lambda *a, **k: SimpleNamespace(poll_once=lambda: None))
     monkeypatch.setattr(sw, 'load_job', lambda: {})
-    monkeypatch.setattr(sw, 'refresh_window', lambda w: w)
+    monkeypatch.setattr(sw, 'resolve_game_window', lambda cfg: SimpleNamespace(hwnd=0))
     monkeypatch.setattr(sw, 'write_state_watch_heartbeat', lambda: None)
     monkeypatch.setattr(sw, 'write_state_ui', lambda *a: None)
     def write_ready(*a, **k):

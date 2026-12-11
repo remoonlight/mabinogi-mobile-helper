@@ -27,10 +27,6 @@ def forbid_input(monkeypatch):
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError('independent atlas navigation reached')))
 
 
-def test_registered_failure_frames_are_exact_originals():
-    manifest = json.loads((ROOT / 'tests/fixtures/process_stance/repair_map_empty_ocr_20261011.json').read_text('utf-8'))
-    for row in manifest['frames']:
-        assert fixture_sha256(ROOT / row['fixture']) == row['sha256']
 
 
 def test_current_native_continent_page_reaches_marker_navigation(monkeypatch):

@@ -8,6 +8,7 @@ from mm_assist.memory.readers.button_hits import geometry_offsets, overlay_rect
 
 SKILL_NAMES=dict(daily='日常採集',woodcut='伐木',mine='採礦',herb='採集藥草',
                  shear='剪羊毛',harvest='收割',hoe='鋤地',insect='昆蟲採集',fish='釣魚')
+SKILL_DETAIL_ACTIONS={'fish':'前往釣魚場'}
 
 
 _FIELD_LAYOUT_CACHE={}
@@ -199,9 +200,18 @@ def read_living_skill(handle,ga,uiapi_rva,width,height,*,budget_s=.18,diagnostic
                                'rect':rect,'element':model,'control':control}
         buttons.update(_close_button(o,ui_slot,width,height))
         if not snapshot.validate(diagnostics):return None
+        catalog=[]
+        if sid=='fish':
+            for name,data,unlocked in models.values():
+                level=o.integer(o.field(data,'Level'))
+                field=o.field(data,'FisherySheetId')
+                if not o.flag(field) or not 0<=level<=1000:raise ValueError('fishery catalog')
+                catalog.append({'name':name,'level':level,'unlocked':unlocked,'id':o.integer(field+4)})
+            if not snapshot.validate(diagnostics):return None
         return {'profile':'skill','src':'unity_collection','skill_id':sid,'screen_size':[width,height],
                 'identity':[stacking,instance,ui,collection],'buttons':buttons,'viewport':viewport_rect,
-                'models':[name for name,data,unlocked in models.values()]}
+                'models':[name for name,data,unlocked in models.values()],
+                **({'catalog':catalog} if sid=='fish' else {})}
     except (OSError,ValueError,KeyError,TypeError,struct.error) as exc:
         if diagnostics is not None:diagnostics['error']=str(exc)
         return None
@@ -236,7 +246,14 @@ def _card_layout(o,detail):
             or o.link(detail,'reservedCardUIInfo')):raise ValueError('detail not ready')
     info=o.link(detail,'cardInfo')
     context=o.link(detail,'cardContext','DetailCardUIUpdateContext')
-    if o.link(context,'<CardInfo>k__BackingField')!=info:raise ValueError('detail info binding')
+    context_info=o.link(context,'<CardInfo>k__BackingField')
+    if o.name(info)=='FisheryCardUIInfo':
+        top=o.link(detail,'topContext','DetailCardUITopUpdateContext')
+        checker=o.link(context,'UpdateChecker','DetailCardUIComponentUpdateChecker')
+        if (context_info not in (0,info) or o.link(top,'<CardInfo>k__BackingField')!=info
+                or o.flag(o.field(checker,'isDirty'))):
+            raise ValueError('fishery detail info binding')
+    elif context_info!=info:raise ValueError('detail info binding')
     facade=o.link(detail,'ui','DetailCardUIFacade');control=o.link(facade,'cardControl','DetailCardUIControl')
     slot=o.link(detail,'cardSlot','DetailCardUIModalSlot')
     if o.link(control,'uiSlot')!=slot:raise ValueError('detail slot binding')
@@ -265,15 +282,17 @@ def _card_layout(o,detail):
 
 def _skill_detail(o,detail,models,stacking,living,sid,width,height):
     info,control,layout,text,title=_card_layout(o,detail)
-    o.typed(info,'GatherableSheetIdCardUIInfo')
-    selected=o.raw(o.field(info,'GatherableSheetId'),4);matches=[]
+    fish=sid=='fish'
+    o.typed(info,'FisheryCardUIInfo' if fish else 'GatherableSheetIdCardUIInfo')
+    selected=o.raw(o.field(info,'SheetId' if fish else 'GatherableSheetId'),4);matches=[]
     for name,data,unlocked in models.values():
-        address=o.field(data,'GatherableSheetId')
+        if fish and not unlocked:continue
+        address=o.field(data,'FisherySheetId' if fish else 'GatherableSheetId')
         if o.flag(address) and o.raw(address+4,4)==selected:matches.append((name,data))
     if len(matches)!=1:raise ValueError('detail model identity')
     expected,data=matches[0]
     if title!=expected:raise ValueError('detail title binding')
-    buttons=_nearby_button(o,layout,width,height)
+    buttons=_nearby_button(o,layout,width,height,caption=SKILL_DETAIL_ACTIONS.get(sid,'尋找附近位置'))
     buttons.update(_card_close_button(o,detail,width,height))
     return {'profile':'skill_detail','src':'unity_collection','skill_id':sid,'item_name':expected,
             'screen_size':[width,height],'buttons':buttons,

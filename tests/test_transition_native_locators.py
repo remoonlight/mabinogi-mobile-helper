@@ -19,7 +19,6 @@ def pixels(monkeypatch):
     def match(*args, **kwargs):
         calls.append(args)
         return NS(cx=777, cy=55, score=1.0)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', match)
     return calls
 
 
@@ -124,3 +123,5 @@ def test_declared_close_and_back_facts_use_registered_control_label(monkeypatch,
     result = tool.locate_click_point({'edge_id':edge_id}, FRAME)
     assert result['accepted'] and result['click']['client'] == [120,210]
     assert pixels == []
+
+pytestmark = pytest.mark.no_images

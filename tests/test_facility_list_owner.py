@@ -126,10 +126,9 @@ def test_bound_list_reaches_native_navigation_without_pixels(list_memory, monkey
     assert fact is not None
     fact.update(game_pid=identity['pid'], process_identity=identity)
 
-    def forbidden(*args, **kwargs):
-        pytest.fail('list ownership requested image matching')
 
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     reader = SimpleNamespace(_h=1, read=lambda **kw: ui_stack.UiStackSnap(names=m.source['before']['names'], ready=True, sampled_ts=time.time(), process_identity=identity), read_mmml_ui=lambda *args: None, read_facility_ui=lambda: fact)
     where = resolve_navigation(native_only=True, client_size=(1920, 1440), reader=reader)
     assert where.node == 'facility:wood' and where.source == 'direct+mem'
+
+pytestmark = pytest.mark.no_images

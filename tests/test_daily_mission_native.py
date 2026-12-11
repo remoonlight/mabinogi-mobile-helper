@@ -33,7 +33,6 @@ def test_daily_close_uses_its_captured_event_and_geometry(daily,monkeypatch,size
     fact=observe(daily,size)
     assert fact['owner_kind']=='daily_mission' and fact['present']
     assert fact['buttons']['關閉']==daily.source['fact']['buttons']['關閉']
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image matching'))
     assert ui_nav.locate_edge({'id':'overlay_x_main_hud'},None,memory_view=fact,client_size=size)==point
 
 
@@ -57,7 +56,6 @@ def test_daily_controller_model_and_resource_must_belong_to_current_page(daily,f
 def test_daily_close_reaches_formal_navigation_inspection_and_status(daily,monkeypatch):
     reader=install(daily,monkeypatch)
     try:
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image matching'))
         where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
         assert where.node=='overlay' and where.mmml_view['owner_kind']=='daily_mission'
         assert node_inspect.locate_spot('overlay','关闭/X',None,memory_view=where.mmml_view,client_size=(1920,1440))==(1862,58)
@@ -73,3 +71,5 @@ def test_daily_state_without_owned_native_fact_is_pending(daily):
     view=SimpleNamespace(raw={'ui_stack_names':names,'ui_stack_ready':True},mmml_view=None)
     assert node_inspect._popup_node_from_view(view)==''
     assert node_inspect._native_shell_pending(names,'overlay',False,False)
+
+pytestmark = pytest.mark.no_images

@@ -3,6 +3,23 @@ from __future__ import annotations
 import pytest
 
 
+def pytest_configure(config):
+    config.addinivalue_line('markers', 'no_images: 原生路径禁止图片匹配与 OCR 回退')
+    config.addinivalue_line('markers', 'independent_dimensions(reason): 超过十项的函数说明独立维度')
+
+
+@pytest.fixture(autouse=True)
+def _native_no_images(request, monkeypatch):
+    if request.node.get_closest_marker('no_images') is None:
+        return
+    from mm_assist.platform import match
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('原生路径调用了图片匹配／OCR')
+
+    monkeypatch.setattr(match, 'match_template', forbidden)
+
+
 
 
 @pytest.fixture(autouse=True)

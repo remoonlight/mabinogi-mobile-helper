@@ -83,11 +83,11 @@ def test_filtered_supply_groups_padding_with_each_remaining_material():
                                      unsupported={'gather|高級原木'},
                                      gather_yields={'鐵礦石': 20, '高級原木': 20, '羊毛': 10})
     controller._top_up(state, snap)
-    assert len(state.queue) == 6
+    assert len(state.queue) == 7
     assert all(p.kind == 'gather' for p in state.queue)
-    assert [p.recipe for p in state.queue] == ['鐵礦石'] * 3 + ['羊毛'] * 3
+    assert [p.recipe for p in state.queue] == ['鐵礦石'] * 4 + ['羊毛'] * 3
     assert [int(p.id[1:]) for p in state.queue] == sorted(int(p.id[1:]) for p in state.queue)
-    assert len({p.id for p in state.queue}) == 6
+    assert len({p.id for p in state.queue}) == 7
     assert state.current == state.queue[0]
 
 

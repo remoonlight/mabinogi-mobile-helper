@@ -1,6 +1,8 @@
 """从已登记加工配方的材料卡打开獲得方法。"""
 
 from __future__ import annotations
+
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
 from mm_assist.life_execute.ui_logic import UiTarget
 
 import time
@@ -100,7 +102,7 @@ def execute_obtain_gather(
                 current = resolver(frame_now())
                 current_native = getattr(current, 'mmml_view', None) or {}
                 obtain_open = (current.stack_ready and current.node == f'obtain_method:{name}'
-                    and 0 <= time.time() - current.stack_sampled_ts <= 3
+                    and native_sample_age_valid(time.time() - current.stack_sampled_ts, max_age_s=3, future_tolerance_s=0)
                     and current_native.get('profile') == 'obtain' and current_native.get('item_name') == name)
             for target, item_name in (() if obtain_open else (('facility_recipe', recipe), ('obtain_method', name))):
                 nav = prepare_to(UiTarget(target, facility=facility, item_name=item_name), grab=frame_now, click=click, on_progress=on_progress,
@@ -116,7 +118,7 @@ def execute_obtain_gather(
                 frame = frame_now()
                 where = resolver(frame)
                 sampled = where.stack_sampled_ts
-                if (where.stack_ready and sampled and 0 <= time.time() - sampled <= 3
+                if (where.stack_ready and sampled and native_sample_age_valid(time.time() - sampled, max_age_s=3, future_tolerance_s=0)
                         and where.node == f'obtain_method:{name}'):
                     break
                 if observation == 19 or time.monotonic() >= deadline:
@@ -165,7 +167,7 @@ def execute_obtain_gather(
                             return ExecuteResult(False, 'cancel', '采集地点复核已取消')
                         fresh = resolver(frame_now())
                         paired = (fresh.stack_ready and fresh.node == where.node
-                            and 0 <= time.time() - fresh.stack_sampled_ts <= 3
+                            and native_sample_age_valid(time.time() - fresh.stack_sampled_ts, max_age_s=3, future_tolerance_s=0)
                             and getattr(fresh, 'mmml_view', None) == native)
                         if paired or attempt == 19 or time.monotonic() >= deadline:
                             break

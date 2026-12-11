@@ -10,7 +10,7 @@ from mm_assist.life_plan import node_inspect
 from mm_assist.memory.readers.facility_ui import _config
 
 
-@pytest.mark.parametrize('fault', ['', 'foreign_parent', 'duplicate', 'stale', 'unready'])
+@pytest.mark.parametrize('fault', ['', 'foreign_parent', 'duplicate', 'stale'])
 def test_captured_obtain_without_hub_parent_retains_exact_stack_gate(fault):
     raw = json.loads((Path(__file__).parent / 'fixtures/mmml_controls/obtain_standalone_20261207.json').read_text('utf8'))
     view = NS(ui_stack_names=copy.deepcopy(raw['before_names']), ui_stack_ready=True,

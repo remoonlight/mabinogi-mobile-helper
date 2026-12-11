@@ -83,11 +83,10 @@ def test_declared_prefab_close_uses_captured_transform_without_template(dungeon,
     fact=observe(dungeon)
     assert fact['owner_kind']=='dungeon_'+dungeon.kind and fact['src']=='unity_prefab'
     assert fact['buttons']['關閉']['rect']==pytest.approx([1372.8,1281.6,134.4,120])
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image matching'))
     assert ui_nav.locate_edge({'id':'overlay_x_main_hud'},None,memory_view=fact,client_size=(1920,1440))==(1440,1342)
 
 
-@pytest.mark.parametrize('fault',['state','player','component','root','resource','system','disposed','foreign_node','cycle'])
+@pytest.mark.parametrize('dungeon,fault', [(kind,fault) for kind in ('list','entry') for fault in ('state','player','component','root','resource','system','disposed','foreign_node','cycle') if kind=='list' or fault=='component'], indirect=['dungeon'])
 def test_declared_prefab_close_requires_current_root_and_owner(dungeon,fault):
     m=dungeon;o=m.o
     if fault=='state':m.put(o.field(m.instance,'<UIState>k__BackingField'),'<Q',m.instance)
@@ -145,3 +144,5 @@ def test_declared_entry_can_only_close_above_its_list(factory,above):
     m=factory('entry');m.parent(above)
     shown=bool(observe(m))
     assert shown is (not above)
+
+pytestmark = pytest.mark.no_images

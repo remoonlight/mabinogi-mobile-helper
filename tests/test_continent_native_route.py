@@ -71,7 +71,6 @@ def route(monkeypatch):
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons',release)
     def forbidden(*a,**kw):pytest.fail('native continent consumed image/OCR')
     monkeypatch.setattr(maps,'snap',forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     state.run=lambda:maps.continent_pixel_enter_dubarton(AppConfig(),win,lines=[],img=image)
     return state
 
@@ -152,3 +151,5 @@ def test_map_click_wrappers_preserve_input_refusal(monkeypatch):
     monkeypatch.setattr(maps,'check_abort',lambda:None)
     assert maps._click_norm(win,.5,.5) is False
     assert len(calls)==1
+
+pytestmark = pytest.mark.no_images

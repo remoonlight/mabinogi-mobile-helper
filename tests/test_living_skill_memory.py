@@ -1,7 +1,9 @@
 import copy
+import base64
 import json
 import struct
 import time
+import zlib
 from pathlib import Path
 
 import pytest
@@ -10,15 +12,18 @@ from mm_assist.memory.readers import living_skill_ui as mod,ui_stack
 
 
 def arena(monkeypatch,sid='mine'):
-    source=json.loads((Path(__file__).parent/f'fixtures/living_skill/{sid}.json').read_text(encoding='utf8'))
+    name='fishing_current_20261211' if sid=='fish' else sid
+    source=json.loads((Path(__file__).parent/f'fixtures/living_skill/{name}.json').read_text(encoding='utf8'))
+    pages={int(a):zlib.decompress(base64.b64decode(raw)) for a,raw in source.get('memory_pages_zlib_base64',{}).items()}
     data={}
-    for field in source['memory_fields']:
+    for field in source.get('memory_fields',[]):
         for index,value in enumerate(bytes.fromhex(field['hex'])):
             address=field['address']+index
             assert address not in data or data[address]==value
             data[address]=value
     def read(h,address,size):
-        try:return bytes(data[address+i] for i in range(size))
+        def byte(a):return data[a] if a in data else pages[a-a%4096][a%4096]
+        try:return bytes(byte(address+i) for i in range(size))
         except KeyError:return None
     def put(address,fmt,*values):
         data.update({address+i:value for i,value in enumerate(struct.pack(fmt,*values))})

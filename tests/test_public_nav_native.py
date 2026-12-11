@@ -39,8 +39,6 @@ def fact(name):
 def no_image_or_live_read(monkeypatch):
     def forbidden(*args,**kwargs):
         pytest.fail('public native locator used image/OCR or implicitly read the current game')
-    monkeypatch.setattr(ui_nav,'_match',forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',forbidden)
 
 
@@ -53,7 +51,7 @@ def test_public_locator_uses_recorded_native_geometry_without_legacy_roi(no_imag
 @pytest.mark.parametrize('edge_id,name,expected,fault',[
     pytest.param(*case,fault,id=f'{fault}-{case[0]}-{case[1]}-expected{i}')
     for fault in ('missing','wrong_profile','native_error') for i,case in enumerate(CASES)
-    if fault!='native_error' or i==0
+    if i==0 or fault=='wrong_profile'
 ])
 def test_native_failure_never_uses_image_or_current_live_game(no_image_or_live_read,edge_id,name,expected,fault):
     view=None if fault=='missing' else fact(name)
@@ -80,3 +78,5 @@ def test_skill_cell_missing_fact_does_not_use_saved_picture(no_image_or_live_rea
     elif fault=='native_error':view['error']='snapshot_unready'
     assert ui_nav.locate_edge({'id':'life_grid_skill_gather_detail'},FRAME,
         skill_id='mine',memory_view=view) is None
+
+pytestmark = pytest.mark.no_images

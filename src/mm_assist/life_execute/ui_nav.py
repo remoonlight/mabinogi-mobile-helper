@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
+
 from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_time
 
 import json
@@ -13,7 +15,7 @@ from typing import Any, Callable
 from mm_assist.config import ROOT
 from mm_assist.life_execute.ui_logic import UiTarget, graph_node, hud_page_pending, is_craft_shell, observe, Observation, recognized_click_xy, read_inspect_record, resolve_navigation, skip_click, skip_wait_ui_params, ui_param_key
 from mm_assist.life_plan.types import ExecuteResult
-from mm_assist.platform.match import match_template as _match
+
 
 GRAPH_REL = Path("knowledge") / "ui" / "contracts" / "ui_transition_graph.json"
 NAV_WAIT_S = 2.0
@@ -508,7 +510,7 @@ def _verify_late_edges(where: Any, *, frame_started_at: float) -> None:
         return
     sampled = float(getattr(where, "stack_sampled_ts", 0.0) or 0.0)
     now = time.time()
-    if sampled <= 0 or not 0 <= now - sampled <= 16.0:
+    if sampled <= 0 or not native_sample_age_valid(now - sampled, max_age_s=16.0, future_tolerance_s=0):
         return
     node = str(getattr(where, "node", "") or "")
     if graph_node(node) in {"unknown", "overlay", ""}:
@@ -552,7 +554,7 @@ def _native_edge_check(where,frame,edge,xy,*,root,skill_id,facility,item_name):
     def signature(current):
         view=getattr(current,'mmml_view',None)
         if (not isinstance(view,dict) or not str(current.source).startswith('direct')
-                or not current.stack_ready or not -.05<=time.time()-current.stack_sampled_ts<=1.5
+                or not current.stack_ready or not native_sample_age_valid(time.time()-current.stack_sampled_ts)
                 or not view.get('identity') or (view.get('process_identity') or {}).get('verified') is not True):
             return None
         targets={}
@@ -717,7 +719,7 @@ def ensure_node(
             if t == "craft_hub":
                 if (getattr(where, "source", "") == "direct+mem"
                         and getattr(where, "stack_ready", False)
-                        and -0.05 <= time.time() - float(getattr(where, "stack_sampled_ts", 0) or 0) <= 1.5):
+                        and native_sample_age_valid(time.time() - float(getattr(where, "stack_sampled_ts", 0) or 0))):
                     return True
                 return False
             return True

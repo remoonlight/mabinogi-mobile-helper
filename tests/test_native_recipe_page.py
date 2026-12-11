@@ -29,8 +29,6 @@ def current_view(kind='recipe'):
 
 def test_captured_native_recipe_page_needs_no_facility_title_pixels(monkeypatch):
     from mm_assist.perception import process_sense
-    def forbidden(*a,**k):pytest.fail('native recipe page requested image or OCR recognition')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     result=node_inspect.compute_inspect(np.zeros((1440,1920,3),np.uint8),view=current_view())
     assert result['node']=='facility:metal:合金鋼錠' and result['source']=='stack+mem'
     assert result['cost']['tpl_n']==result['cost']['ocr_n']==0
@@ -93,8 +91,7 @@ def test_current_iron_process_button_refuses_other_recipe_or_unavailable_button(
     assert not result['ok']
 
 
-@pytest.mark.parametrize('change',['stale','unready','blocked','wrong_parent','duplicate_panel',
-                                   'wrong_root','invalid_identity','wrong_size','unknown_recipe','ambiguous_recipe'])
+@pytest.mark.parametrize('change',['stale', 'blocked', 'wrong_parent', 'duplicate_panel', 'wrong_root', 'invalid_identity', 'wrong_size', 'unknown_recipe', 'ambiguous_recipe'])
 def test_native_recipe_identity_requires_current_uncovered_matching_window(change):
     view=current_view();view.mmml_view=copy.deepcopy(view.mmml_view)
     if change=='stale':view.ui_stack_ts-=5
@@ -137,8 +134,8 @@ def test_watch_publishes_native_process_pages_without_ocr_or_title_images(monkey
     (tmp_path/'logs').mkdir()
     (tmp_path/'logs/state_watch_ui.json').write_text(json.dumps(payload),encoding='utf8')
     monkeypatch.setattr('mm_assist.perception.state_ui._pid_alive',lambda pid:True)
-    def forbidden(*a,**k):pytest.fail('published MMML process page requested image or OCR recognition')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     result=node_inspect.compute_inspect(np.zeros((1440,1920,3),np.uint8),view=read_state_ui(root=tmp_path))
     assert result['node']==('facility:metal' if kind=='facility' else 'facility:metal:合金鋼錠')
     assert result['source']=='stack+mem' and result['cost']['tpl_n']==result['cost']['ocr_n']==0
+
+pytestmark = pytest.mark.no_images

@@ -31,7 +31,6 @@ def test_cloth_native_render_independently_proves_recipe(monkeypatch):
 
 def test_memory_identity_locates_real_recipe_without_ocr(monkeypatch):
     frame,row=fixture()
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('old title identity'))
     hit=sense.locate_process_recipe(frame,facility='cloth',name='布料+',memory_view=row['fact'])
     assert hit['ok'] and hit['src']=='memory'
     assert abs(hit['click_client'][0]-1276)<5 and abs(hit['click_client'][1]-358)<5
@@ -45,7 +44,6 @@ def test_invalid_memory_identity_cannot_authorize_recipe_or_fall_back(monkeypatc
     if change=='window':fact['window']+=1
     if change=='screen':fact['screen_size']=[100,100]
     if change=='empty':frame=ClientGeometry((0,0))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('fallback'))
     assert not sense.locate_process_recipe(frame,facility='cloth',name='布料+',memory_view=fact)['ok']
 
 @pytest.mark.parametrize('changed',[False,True])
@@ -73,3 +71,5 @@ def test_executor_binds_paired_native_identity_to_recipe_locator(monkeypatch,cha
     else:
         assert out.ok and out.action_issued and len(clicks)==2
         assert abs(clicks[0][0]-1276)<5 and clicks[1]==(1493,1354)
+
+pytestmark = pytest.mark.no_images

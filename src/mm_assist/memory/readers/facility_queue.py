@@ -249,77 +249,50 @@ def _read_status_queues(
     return cur
 
 
-def _scan_slot_cap_dict(
-    hproc,
-    pid: int,
-    cfg: dict[str, Any],
-    ga: int,
-    off: dict[str, int],
-    *,
-    typeinfo_key: str,
-    field: str,
-) -> dict[FacilityId, int]:
-    rva = parse_int((cfg.get("typeinfo_rva") or {}).get(typeinfo_key) or 0)
-    if not rva:
-        return {}
-    klass = resolve_klass(hproc, ga, rva)
-    if not klass:
-        return {}
-    dict_offs = _dict_offs(off)
+def _read_slot_cap_dict(hproc, pid, cfg, ga, off, *, typeinfo_key, field):
+    from mm_assist.memory.process import MemorySnapshot
+    from mm_assist.memory.readers.living_skill_ui import _Objects
+    from mm_assist.memory.readers.system_containers import current_components
+    from mm_assist.memory.readers.ui_tree import load_priority, default_priority_path
+
+    rva = parse_int((cfg.get('typeinfo_rva') or {}).get(typeinfo_key) or 0)
     field_off = off.get(field)
-    if field_off is None:
+    if not rva or field_off is None:
         return {}
-
-    def decode(comp: int) -> dict[FacilityId, int]:
-        if read_ptr(hproc, comp) != klass:
+    snapshot = MemorySnapshot(hproc, deadline=time.perf_counter()+.5, reader=read_mem)
+    o = _Objects(snapshot)
+    try:
+        _, components, _ = current_components(snapshot, ga,
+            load_priority(default_priority_path())['FrameworkSingleton'], (typeinfo_key,))
+        comp = components[typeinfo_key]
+        if o.ptr(comp) != resolve_klass(hproc, ga, rva):
             return {}
-        addr = comp + field_off
-        dptr = read_ptr(hproc, addr)
-        if not dptr:
+        member = field.split('.', 1)[1]
+        member = member[0].lower()+member[1:]
+        if o.field(comp, member) != comp+field_off:
             return {}
-        count_addr = dptr + dict_offs['count']
-        count = read_u32(hproc, count_addr)
-        if count is None or not 1 <= count <= 6:
-            return {}
-        pairs = dict(iter_key_int_pairs(hproc, dptr, dict_offs))
-        if (len(pairs) != count or dict(iter_key_int_pairs(hproc, dptr, dict_offs)) != pairs
-                or read_u32(hproc, count_addr) != count or read_ptr(hproc, addr) != dptr):
-            return {}
-        return {fac: pairs[key] for key, fac in _KEY_TO_FACILITY.items()
-                if key in pairs and 1 <= pairs[key] <= 8}
-
-    def verify(comp: int, expected: dict[FacilityId, int] | None = None) -> dict[FacilityId, int]:
         with root_observation('facility_slot_caps', hproc, comp, (0, field_off), accepted=False) as root:
-            caps = decode(comp)
-            root.accepted = bool(caps) and (expected is None or caps == expected)
-            return caps if root.accepted else {}
-
-    hinted = load_hint(hproc, pid, typeinfo_key, klass)
-    if hinted:
-        caps = verify(hinted)
-        if caps:
+            dptr = o.typed(o.ptr(comp+field_off), 'MMDictionary`2')
+            count = o.integer(dptr+off['MMDictionary.count'])
+            if not 1 <= count <= 6:
+                return {}
+            keys = o.ptr(dptr+off['MMDictionary.keys'])
+            values = o.ptr(dptr+off['MMDictionary.values'])
+            if not keys or not values or keys == values or any(not count <= o.integer(ptr+off['Il2CppArray.max_length']) <= 8192
+                                               for ptr in (keys, values)):
+                return {}
+            raw_keys = struct.unpack('<'+str(count)+'i', o.raw(keys+off['Il2CppArray.vector'], count*4))
+            raw_values = struct.unpack('<'+str(count)+'i', o.raw(values+off['Il2CppArray.vector'], count*4))
+            if len(set(raw_keys)) != count:
+                return {}
+            caps = {_KEY_TO_FACILITY[key]: value for key,value in zip(raw_keys,raw_values)
+                    if key in _KEY_TO_FACILITY and 1 <= value <= 8}
+            if not snapshot.validate():
+                return {}
+            root.accepted = bool(caps)
             return caps
-
-    candidates: dict[int, dict[FacilityId, int]] = {}
-
-    def valid(_name: str, comp: int) -> bool:
-        caps = decode(comp)
-        if caps:
-            candidates[comp] = caps
-        return bool(caps)
-
-    hits = scan_klass_objects(hproc, klass, max_hits=4, max_wall_s=20.0, hit_filter=valid,
-                              resume=True)
-    if not hits:
+    except (OSError, ValueError, KeyError, TypeError, struct.error):
         return {}
-    comp = hits[0]
-    expected = candidates[comp]
-    if any(candidates[hit] != expected for hit in hits[1:]):
-        return {}
-    caps = verify(comp, expected)
-    if len(caps) == len(FACILITY_ORDER):
-        save_hint(pid, typeinfo_key, comp)
-    return caps
 
 
 def read_facility_slot_caps(hproc, pid: int) -> dict[FacilityId, int] | None:
@@ -329,7 +302,7 @@ def read_facility_slot_caps(hproc, pid: int) -> dict[FacilityId, int] | None:
     if not ga:
         return None
     off = {k: parse_int(v) for k, v in cfg["offsets"].items()}
-    primary = _scan_slot_cap_dict(
+    primary = _read_slot_cap_dict(
         hproc, pid,
         cfg,
         int(ga),
@@ -339,7 +312,7 @@ def read_facility_slot_caps(hproc, pid: int) -> dict[FacilityId, int] | None:
     )
     if len(primary) == len(FACILITY_ORDER):
         return primary
-    secondary = _scan_slot_cap_dict(
+    secondary = _read_slot_cap_dict(
         hproc, pid,
         cfg,
         int(ga),

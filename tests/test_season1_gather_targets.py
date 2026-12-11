@@ -20,9 +20,6 @@ CASES = [
 @pytest.mark.parametrize(('sid', 'name'), CASES)
 def test_s1_target_uses_native_rows_title_and_nearby(monkeypatch, sid, name):
 
-    def forbidden(*args, **kwargs):
-        pytest.fail('native S1 target used a template matcher')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     listing, popup = (recorded_geometry(FIXTURES / f'{sid}_list.png'), recorded_geometry(FIXTURES / f'{sid}_detail.png'))
     from synthetic_skill_facts import listing as native_list, detail as native_detail, resolver
     native = native_list(listing, sid, name, point=(1280, 1326))
@@ -43,3 +40,5 @@ def test_s1_target_uses_native_rows_title_and_nearby(monkeypatch, sid, name):
     assert not item_sense.locate_skill_item(popup, skill_id=sid, name=name, memory_view=card)['ok']
     other_sid = 'insect' if sid != 'insect' else 'woodcut'
     assert not item_sense.locate_skill_item(recorded_geometry(FIXTURES / f'{other_sid}_list.png'), skill_id=sid, name=name, memory_view=native_list(recorded_geometry(FIXTURES / f'{other_sid}_list.png'), other_sid, name))['ok']
+
+pytestmark = pytest.mark.no_images

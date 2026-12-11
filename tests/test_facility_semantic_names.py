@@ -25,7 +25,6 @@ def test_retained_current_native_widgets_and_semantic_table_reach_real_locator(m
     mod,*_=arena(row,monkeypatch)
     fact=mod.read_active_facility(1,1,1,budget_s=2)
     assert fact is not None and fact['facility']=='metal'
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('no image button fallback'))
     frame=ClientGeometry((1440,1920))
     assert process_sense.locate_claim_all(frame,memory_view=fact,facility='metal')['ok']
 
@@ -65,3 +64,5 @@ def test_semantic_identity_is_paired_and_unknown_table_stops(monkeypatch,fault):
             return value
         monkeypatch.setattr(mod,'read_mem',changing)
     assert mod.read_active_facility(1,1,1,budget_s=2) is None
+
+pytestmark = pytest.mark.no_images

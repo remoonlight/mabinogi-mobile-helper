@@ -34,7 +34,6 @@ def test_source_uses_named_native_button_instead_of_first_method(monkeypatch, ma
     flow.reset_insect_visits_for_tests()
     reset_stage_gates_for_tests()
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('native source used pixels'))
     fact = obtain(mat, xy=(1200, 460), size=(1920, 1440))
     fact['buttons']['伐木'] = {'present': True, 'usable': True, 'rect': [1100, 300, 100, 40]}
     clicks = []
@@ -49,3 +48,5 @@ def test_source_uses_named_native_button_instead_of_first_method(monkeypatch, ma
     finally:
         flow.reset_insect_visits_for_tests()
         reset_stage_gates_for_tests()
+
+pytestmark = pytest.mark.no_images

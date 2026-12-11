@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid, stack_pair_current
+
 import json
 import logging
 import math
@@ -353,7 +355,7 @@ def _current_map_observation(frame: np.ndarray | None, win: WindowInfo) -> UiWhe
         where = resolve_navigation(frame,native_only=True)
         age = time.time() - float(where.stack_sampled_ts)
         if (not where.stack_ready or where.node not in {'map', 'map_continent', 'map_dunbarton'}
-                or not math.isfinite(age) or not -.5 <= age <= 3):
+                or not math.isfinite(age) or not native_sample_age_valid(age, max_age_s=3, future_tolerance_s=.5)):
             return None
         return where
     except Exception as exc:
@@ -578,12 +580,11 @@ def _map_target_view(win,*,npc=None,place=None,pan=False):
             or first.get('src')!=('unity_prefab' if marker else 'mmml')
             or marker and first.get('place_name' if place is not None else 'npc_name')!=(place if place is not None else npc)
             or not marker and first.get('present') is not True or first.get('error') or first.get('diagnostic_only')
-            or not after.ready or after.error or before.names!=after.names
+            or not stack_pair_current(before,after,first.get('process_identity'))
             or before.map_identity!=after.map_identity or list(before.map_identity or ())!=first.get('map_identity')
-            or before.map_view!=after.map_view or not before.process_identity
-            or before.process_identity!=after.process_identity or first.get('process_identity')!=before.process_identity
+            or before.map_view!=after.map_view
             or pid_from_hwnd(win.hwnd)!=first.get('game_pid')
-            or any(not -.05<=time.time()-snap.sampled_ts<=1.5 for snap in (before,after))):return None
+            or any(not native_sample_age_valid(time.time()-snap.sampled_ts) for snap in (before,after))):return None
     identity=first.get('identity')
     if (not isinstance(identity,(list,tuple)) or len(identity)!=(14 if marker else 13)
             or any(type(value) is not int or value<0x10000 for value in identity)
@@ -652,8 +653,8 @@ def _arrival_observation(stack_reader, action_reader, win):
     if (not before.ready or not after.ready or before.error or after.error
             or not identity or identity.get('verified') is not True
             or identity.get('pid') != pid_from_hwnd(win.hwnd)
-            or identity != after.process_identity or before.names != after.names
-            or any(not -.05 <= time.time()-s.sampled_ts <= 1.5 for s in (before, after))):
+            or not stack_pair_current(before,after,identity)
+            or any(not native_sample_age_valid(time.time()-s.sampled_ts) for s in (before, after))):
         return '', None
     stp = (stop['stop_visible'] if stop and stop.get('game_pid') == identity['pid']
            and stop.get('process_identity') == identity and type(stop.get('stop_visible')) is bool else None)

@@ -236,6 +236,7 @@ def test_prepare_true_hud_stack_ready_not_unknown_ui(monkeypatch):
         read_stp=lambda: 0,
     )
     assert r.ok is True
+    assert r.status != "unknown_ui"
     assert clicks == []
 
 

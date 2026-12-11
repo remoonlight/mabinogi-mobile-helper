@@ -11,15 +11,10 @@ from mm_assist.life_execute import skill_list,skill_nearby,ui_act,ui_logic
 from mm_assist.life_plan import node_inspect
 from mm_assist.perception import item_sense
 
+pytestmark = pytest.mark.no_images
 
 def sample(sid):
     return json.loads((Path(__file__).parent/f'fixtures/living_skill/{sid}.json').read_text(encoding='utf8'))['fact']
-
-
-def forbid_images(monkeypatch):
-    def forbidden(*a,**k):pytest.fail('native execution called OCR/image recognition')
-    for target in ('mm_assist.platform.match.match_template',):
-        monkeypatch.setattr(target,forbidden)
 
 
 @pytest.mark.parametrize('sid',['mine','insect'])
@@ -27,7 +22,6 @@ def test_real_skill_executor_uses_paired_native_rows_and_detail_button(monkeypat
     listing=sample(sid)
     name=next(name for name in item_sense.items_for_skill(sid) if name in listing['buttons'])
     card=sample('insect_card_buttons');card.update(skill_id=sid,item_name=name)
-    forbid_images(monkeypatch)
     monkeypatch.setattr(ui_logic,'read_inspect_record',lambda **k:{'node':'gather_skill:'+sid,'zh':'生活技能'})
     monkeypatch.setattr(ui_logic,'wait_ui_params_refresh',lambda **k:True)
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
@@ -48,7 +42,6 @@ def test_real_skill_executor_uses_paired_native_rows_and_detail_button(monkeypat
 
 
 def test_native_row_positions_do_not_use_templates_and_match_current_rectangles(monkeypatch):
-    forbid_images(monkeypatch)
     listing=sample('mine')
     positions=item_sense.item_list_row_positions(np.zeros((1440,1920,3),np.uint8),'mine',memory_view=listing)
     assert positions=={'礦脈':938,'鐵礦脈':1082,'冰':1226,'煤炭礦脈':1370}
@@ -58,7 +51,6 @@ def test_native_row_positions_do_not_use_templates_and_match_current_rectangles(
 
 @pytest.mark.parametrize('change',['disabled','wrong_skill','wrong_profile','outside'])
 def test_invalid_native_detail_button_never_falls_back_to_ocr(monkeypatch,change):
-    forbid_images(monkeypatch)
     card=sample('insect_card_buttons')
     if change=='disabled':card['buttons']['尋找附近位置']['usable']=False
     elif change=='wrong_skill':card['profile']='skill'
@@ -69,7 +61,6 @@ def test_invalid_native_detail_button_never_falls_back_to_ocr(monkeypatch,change
 
 
 def test_native_scroll_uses_current_rows_for_each_independent_validation(monkeypatch):
-    forbid_images(monkeypatch)
     listing=sample('mine');state=[0];drags=[];captures=[];clock=[1000.]
     shifted=copy.deepcopy(listing)
     shifted['buttons']={name:copy.deepcopy(value) for name,value in
@@ -88,9 +79,8 @@ def test_native_scroll_uses_current_rows_for_each_independent_validation(monkeyp
     assert captures.count(0)>=2 and captures.count(1)>=2 and not skill_list._pending
 
 
-@pytest.mark.parametrize('change',['wrong_item','wrong_skill','disabled','stale','unready'])
+@pytest.mark.parametrize('change',['wrong_item','wrong_skill','disabled','stale','unready','future'])
 def test_current_native_detail_rejects_wrong_or_unavailable_action(monkeypatch,change):
-    forbid_images(monkeypatch)
     card=sample('insect_card_buttons')
     if change=='wrong_item':card['item_name']='雪原光群'
     elif change=='wrong_skill':card['skill_id']='mine'
@@ -101,7 +91,7 @@ def test_current_native_detail_rejects_wrong_or_unavailable_action(monkeypatch,c
     result=skill_nearby.execute_skill_nearby(skill_id='insect',item_name='光群',output='光群',
         grab=lambda:np.zeros((1440,1920,3),np.uint8),
         resolve=lambda f:NS(node='gather_detail:'+card['item_name'],stack_ready=change!='unready',
-            stack_sampled_ts=time.time()-(5 if change=='stale' else 0),mmml_view=card),
+            stack_sampled_ts=time.time()+(100 if change=='future' else -5 if change=='stale' else 0),mmml_view=card),
         do_click=lambda *a:pytest.fail('unavailable native action dispatched'),defer_completion=True)
     assert not result.action_issued and result.status in {'wrong_gather_detail','寻找附近位置'}
 
@@ -109,7 +99,6 @@ def test_current_native_detail_rejects_wrong_or_unavailable_action(monkeypatch,c
 def test_card_without_native_button_geometry_never_uses_registered_image_path(monkeypatch):
     card=sample('insect_card_buttons');card['buttons']={}
     frame=np.zeros((1440,1920,3),np.uint8)
-    forbid_images(monkeypatch)
     monkeypatch.setattr(ui_logic,'read_inspect_record',lambda **k:{'node':'gather_detail:光群','zh':'技能详情'})
     monkeypatch.setattr(ui_logic,'wait_ui_params_refresh',lambda **k:True)
     monkeypatch.setattr(ui_logic,'skip_wait_ui_params',lambda:True)

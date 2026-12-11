@@ -155,13 +155,12 @@ def test_button_rebinding_invalidates_the_whole_snapshot(model,monkeypatch):
     assert read_model(m) is None
 
 
-@pytest.mark.parametrize('fault',['','disabled','covered','stale','process','geometry_changed'])
+@pytest.mark.parametrize('fault',['', 'disabled', 'stale', 'geometry_changed'])
 def test_formal_navigation_consumes_paired_map_buttons(model,monkeypatch,fault):
     m = model
     if fault=='disabled':m.m.put(m.control_fields['enabled'], '<B', 0)
     m.geometry_changed=fault=='geometry_changed'
     reader = install_reader(m,monkeypatch,fault)
-    monkeypatch.setattr(ui_nav, '_match', lambda *a,**kw:pytest.fail('native close used image matching'))
     where = ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
     point = ui_nav.locate_edge(EDGE,None,memory_view=where.mmml_view,native_only=True,client_size=(1920,1440))
     assert point==((1876,40) if not fault else None)
@@ -170,7 +169,6 @@ def test_formal_navigation_consumes_paired_map_buttons(model,monkeypatch,fault):
 @pytest.mark.parametrize('native_only',[True,False])
 def test_explicit_map_fact_precedes_images(model,monkeypatch,native_only):
     fact = read_model(model)
-    monkeypatch.setattr(ui_nav, '_match', lambda *a,**kw:pytest.fail('explicit native map fact used image'))
     assert ui_nav.locate_edge(EDGE,None,memory_view=fact,native_only=native_only,client_size=(1280,960))==(1251,27)
 
 
@@ -199,3 +197,5 @@ def test_map_listener_change_refuses_published_fact(model,monkeypatch):
     assert diagnostic['error']=='map_listener_changed'
 
 
+
+pytestmark = pytest.mark.no_images

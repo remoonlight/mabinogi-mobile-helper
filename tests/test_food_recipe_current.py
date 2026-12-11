@@ -12,10 +12,7 @@ from mm_assist.perception import process_sense
 
 @pytest.fixture
 def food_view(monkeypatch):
-    def forbidden(*args, **kwargs):
-        pytest.fail('food recipe location used image/OCR')
 
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     path = Path(__file__).parent / 'fixtures/mmml_controls/food_facility_20261207.json'
     raw = json.loads(path.read_text('utf-8'))
     assert raw['before']['process_identity'] == raw['after']['process_identity']
@@ -80,3 +77,5 @@ def test_rice_feed_executor_reaches_native_card_and_honors_click_refusal(food_vi
     )
     assert clicks == [(1690, 650)]
     assert not result.ok and not result.action_issued
+
+pytestmark = pytest.mark.no_images

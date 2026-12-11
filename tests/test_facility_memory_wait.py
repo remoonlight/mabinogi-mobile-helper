@@ -38,8 +38,6 @@ def test_claim_waits_for_a_new_matching_memory_pair_after_navigation(monkeypatch
     monkeypatch.setattr(ui_act,'stack_has_facility_result',lambda **k:state['result'])
     monkeypatch.setattr(ui_act,'stack_has_common_popup',lambda **k:False)
     monkeypatch.setattr(ui_act,'dismiss_facility_result',lambda *a,**k:None)
-    def forbidden(*a,**k):pytest.fail('pending facility memory used image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_page',lambda **k:'')
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node',lambda **k:SimpleNamespace(node='unknown',facility_id=''))
     out=process._run_process(None,facility='metal',recipe='',mode='claim',items={},do_click=click,
@@ -54,3 +52,5 @@ def test_claim_waits_for_a_new_matching_memory_pair_after_navigation(monkeypatch
         assert out.status=='cancel' and state['clock']<=0.1
     elif case=='wrong_facility':
         assert out.status=='no_facility_page'
+
+pytestmark = pytest.mark.no_images

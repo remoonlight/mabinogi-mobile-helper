@@ -61,7 +61,6 @@ def scene(monkeypatch):
     monkeypatch.setattr('mm_assist.safety.input.press_escape', forbidden)
     for name in ('snap',):
         monkeypatch.setattr(maps, name, forbidden)
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
     return s
 
 
@@ -162,3 +161,5 @@ def test_repeated_current_page_remains_within_original_eight_round_limit(scene):
     s.pages = [page('craft_hub', controls('hub'))]
     maps.dismiss_pre_map_blockers(AppConfig(), s.win)
     assert len(s.clicks) == len(s.reads) == s.grabs == 8
+
+pytestmark = pytest.mark.no_images

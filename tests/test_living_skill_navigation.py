@@ -22,7 +22,6 @@ def sample(sid='mine'):
 @pytest.mark.parametrize('sid',SKILLS)
 def test_native_rows_reach_production_locator_without_images_or_ocr(monkeypatch,sid):
     fact=sample(sid);name,button=next(iter(fact['buttons'].items()))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('image locator ran'))
     frame=np.zeros((1440,1920,3),np.uint8)
     result=item_sense.locate_skill_item(frame,skill_id=sid,name=name,memory_view=fact)
     x,y,w,h=button['rect'];expected=(round(x+w/2),round(y+h/2))
@@ -39,7 +38,6 @@ def test_native_row_failure_does_not_fall_back_to_image_or_ocr(monkeypatch,chang
     elif change=='wrong_profile':fact['profile']='profile'
     elif change=='outside':fact['buttons'][name]['rect'][1]=2000
     else:fact['buttons'].pop(name)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('image fallback ran'))
     result=item_sense.locate_skill_item(np.zeros((1440,1920,3),np.uint8),skill_id='mine',name=name,memory_view=fact)
     assert result['ok'] is False
 
@@ -113,7 +111,7 @@ def test_current_card_and_native_button_replace_detail_image_recognition(monkeyp
     else:assert node_inspect._skill_node_from_view(view)==''
 
 
-@pytest.mark.parametrize('change',['none','changed','covered','stale','malformed'])
+@pytest.mark.parametrize('change',['none', 'changed', 'stale', 'malformed'])
 def test_navigation_pairs_current_skill_controls_before_publishing(monkeypatch,change):
     from mm_assist.life_plan import node_inspect
     fact=sample();names=['NewProfileUIInstance','LivingSkillUIInstance','SizeAdjustmentSender']
@@ -140,3 +138,5 @@ def test_navigation_pairs_current_skill_controls_before_publishing(monkeypatch,c
         assert where.node=='unknown' and where.mmml_view is None
     else:
         assert where.node!='gather_skill:mine'
+
+pytestmark = pytest.mark.no_images

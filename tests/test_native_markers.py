@@ -19,14 +19,10 @@ def view(fact,detail=False):
               (['DetailCardUIInstance'] if detail else []),ui_stack_ready=True,ui_stack_ts=time.time(),ui_stack_error='')
 
 
-def forbid_pixels(monkeypatch):
-    def forbidden(*a,**k):pytest.fail('native marker requested pixels/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
 
 
 @pytest.mark.parametrize('sid',tuple(CARDS))
 def test_actual_native_rows_and_detail_markers_need_no_capture(monkeypatch,sid):
-    forbid_pixels(monkeypatch)
     fact=json.loads((FOLDER/'living_skill'/f'{sid}.json').read_text('utf8'))['fact']
     label,button=next(iter(fact['buttons'].items()));x,y,w,h=button['rect']
     result=inspect.compute_inspect(None,spot=label,view=view(fact),client_size=SIZE)
@@ -44,7 +40,6 @@ def test_actual_native_rows_and_detail_markers_need_no_capture(monkeypatch,sid):
     ('hub','hub','craft_hub','制作',(96,847)),
 ])
 def test_registered_mmml_markers_use_the_same_native_geometry(monkeypatch,fixture,profile,node,spot,expected):
-    forbid_pixels(monkeypatch)
     raw=json.loads((FOLDER/'mmml_controls'/f'{fixture}.json').read_text('utf8'))['fact']
     render=raw['render']
     if profile=='menu':render['multiple_roots']=True
@@ -53,14 +48,12 @@ def test_registered_mmml_markers_use_the_same_native_geometry(monkeypatch,fixtur
 
 
 def test_recipe_material_marker_uses_the_registered_event_and_label(monkeypatch):
-    forbid_pixels(monkeypatch)
     native=json.loads((FOLDER/'mmml_controls/recipe_material_sap_uncovered_20261206.json').read_text('utf8'))['fact']
     assert inspect.locate_spot('facility:wood:柔軟木材','樹液',None,memory_view=native,client_size=SIZE)==(1603,1112)
 
 
 def test_generic_facility_material_edge_uses_the_current_native_event(monkeypatch):
     from mm_assist.life_execute import ui_nav
-    forbid_pixels(monkeypatch)
     native=json.loads((FOLDER/'mmml_controls/recipe_material_sap_uncovered_20261206.json').read_text('utf8'))['fact']
     image=ClientGeometry((1440,1920))
     edge={'id':'facility_item_item_info','from':'facility','to':'item_info'}
@@ -68,7 +61,6 @@ def test_generic_facility_material_edge_uses_the_current_native_event(monkeypatc
 
 
 def test_native_item_markers_require_visible_complete_unique_names(monkeypatch):
-    forbid_pixels(monkeypatch)
     native=json.loads((FOLDER/'living_skill/woodcut.json').read_text('utf8'))['fact']
     label=next(iter(native['buttons']));last=next(reversed(native['buttons']))
     assert inspect.locate_spot('gather_skill:woodcut',last,None,memory_view=native,client_size=SIZE)
@@ -83,7 +75,6 @@ def test_native_item_markers_require_visible_complete_unique_names(monkeypatch):
 
 def test_all_six_facility_cards_and_crafting_tabs_have_native_markers(monkeypatch):
     from mm_assist.life_execute import ui_nav
-    forbid_pixels(monkeypatch)
     raw=json.loads((FOLDER/'mmml_controls/hub.json').read_text('utf8'))['fact']
     native=select_buttons(raw['render']);native['profile']='hub';image=ClientGeometry((1440,1920))
     points=[]
@@ -97,7 +88,7 @@ def test_all_six_facility_cards_and_crafting_tabs_have_native_markers(monkeypatc
 
 @pytest.mark.parametrize('fault',['disabled','outside','wrong_skill','wrong_item','size','unknown'])
 def test_invalid_native_markers_never_use_pixels(monkeypatch,fault):
-    forbid_pixels(monkeypatch);fact=copy.deepcopy(CARDS['insect']['fact']);size=SIZE;spot='寻找附近'
+    fact=copy.deepcopy(CARDS['insect']['fact']);size=SIZE;spot='寻找附近'
     if fault=='disabled':fact['buttons']['尋找附近位置']['usable']=False
     elif fault=='outside':fact['buttons']['尋找附近位置']['rect'][0]=3000
     elif fault=='wrong_skill':fact['profile']='skill'
@@ -105,3 +96,5 @@ def test_invalid_native_markers_never_use_pixels(monkeypatch,fault):
     elif fault=='size':size=(1920,1080)
     else:spot='不存在的按钮'
     assert inspect.locate_spot('gather_detail:光群',spot,None,memory_view=fact,client_size=size) is None
+
+pytestmark = pytest.mark.no_images

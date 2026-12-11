@@ -18,7 +18,6 @@ from mm_assist.life_plan.types import LifeSnapshot, PlanItem, ExecuteResult
 def scene(monkeypatch,tmp_path):
     m=importlib.import_module('mm_assist.life_plan.game_stop')
     monkeypatch.setattr(m,'_capture_evidence',lambda *_: (_ for _ in ()).throw(OSError('offline evidence')))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('network regression requested image matching'))
     controller.reset_controller_for_tests()
     item=PlanItem('p1','feed','投料 布料')
     monkeypatch.setattr(controller,'plan_life',lambda *a,**k:[item])
@@ -266,3 +265,5 @@ def test_fatal_during_retry_keeps_exact_fatal_frame_and_original_pause_rule(scen
     assert controller.get_controller().paused
     assert '連線已中斷' in controller.get_controller().current_action
     assert len(saved)==1 and saved[0] is fatal
+
+pytestmark = pytest.mark.no_images

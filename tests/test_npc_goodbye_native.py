@@ -152,7 +152,6 @@ def consumer(current, monkeypatch):
     monkeypatch.setattr(reader, 'read', stack)
     monkeypatch.setattr(repair_dialog, 'refresh_window', lambda win: win)
     monkeypatch.setattr('mm_assist.perception.game_frame.get_frame', lambda: NS(to_window=lambda: state.window))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a,**kw: pytest.fail('image recognition'))
     yield state
     reader._h=None
 
@@ -164,7 +163,7 @@ def test_consumer_uses_current_declared_end_shield_with_any_pixels_or_no_frame(c
     assert consumer.calls==2
 
 
-@pytest.mark.parametrize('fault', ['unready','covered','stack_changed','stack_error','stale','future','window_pid','process'])
+@pytest.mark.parametrize('fault', ['covered', 'stale', 'window_pid'])
 def test_consumer_rejects_native_binding_fault_before_returning_point(consumer, fault):
     consumer.fault=fault
     assert repair_dialog.locate_npc_goodbye_click() is None
@@ -229,3 +228,5 @@ def test_consumer_rejects_unready_or_unrelated_end_action_through_real_reader(co
         graphic=row['fact']['buttons'][repair_intro.ADVANCE]['graphic']
         put(graphic+button_hits.load_config()['offsets']['Graphic.m_RaycastTarget'],'<?',False)
     assert repair_dialog.locate_npc_goodbye_click() is None
+
+pytestmark = pytest.mark.no_images

@@ -269,13 +269,15 @@ def format_life_needs_block(state: LifeController) -> str:
     snap = state.snapshot
     if snap is not None and (snap.ok or snap.items):
         from dataclasses import replace
-        from mm_assist.life_plan.planner import _stock_totals, _virtual_have
+        from mm_assist.life_plan.planner import _stock_totals, projected_items
+        from mm_assist.life_plan.controller import execution_items, pending_feed_counts
 
-        total = _stock_totals(snap)
+        available = replace(snap, items=execution_items(state))
+        total = _stock_totals(available)
         return format_need_items(
             status=True,
             have=total,
-            projected_have=_virtual_have(replace(snap, items=total)) if snap.ok else None,
+            projected_have=projected_items(available, pending_feed_counts(state)) if snap.ok else None,
             taken_at=float(snap.taken_at or 0.0),
             remain_s=max_remain_s(snap.facilities),
         )
@@ -376,13 +378,20 @@ def _finish_pending_action() -> None:
             count = latest.idle.completed_segments(now) if latest is not None else 0
             set_current_action(f"等待采集结束：stp=0 连续2秒 {count}/2", run_started_at=pending.run_started_at)
             return
+    verified = None
+    if st.task is not None:
+        from mm_assist.life_plan.task_verify import finish_task_action
+        verified = finish_task_action(st, item)
+        if verified is None:
+            return
     from mm_assist.life_plan.anomalies import log_life_anomaly
     log_life_anomaly(plan_title=item.title, plan_id=item.id, kind=item.kind,
         tag="action_finished", stage="stp_idle_2x2" if item.kind == 'gather' else 'plan_actions_complete',
         extra="连续两个2秒段 stp=0；调度完成" if item.kind == 'gather' else '全部计划动作完成',
         run_started_at=pending.run_started_at)
     acknowledge_done(item.id, run_started_at=pending.run_started_at,
-                     claim_received=pending.result.ok and pending.result.status == 'done')
+                     claim_received=pending.result.ok and pending.result.status == 'done',
+                     **({"snapshot": verified, "now": verified.taken_at} if verified is not None else {}))
 
 
 def _execution_page_ready(win) -> bool:
@@ -459,17 +468,36 @@ def _interrupt_gather_for_repair(win, item, run_at, *, evidence='') -> None:
 from mm_assist.life_plan.game_stop import guard_life_pump
 
 
+def _watch_game_wait():
+    import os
+    from mm_assist.jobs.state_watch import load_watch_ready
+    from mm_assist.memory.readers.game_phase import PHASE_LABELS
+    row = load_watch_ready()
+    if row.get('pid') != os.getpid() or not row.get('game_phase'):
+        return ''
+    phase = row['game_phase']
+    return '' if phase == 'in_game' else PHASE_LABELS.get(phase, '页面未就绪')
+
+
 @execution_records.trace_pump
 @guard_life_pump
 def pump_life_once(cfg, win, *, initial_result=None) -> None:
     """采集完成等两段2秒；识别失败三次脱困，再三次留证跳过。"""
     from mm_assist.life_plan.controller import (select_ready_current, get_controller, execution_items,
-        set_action, set_current_action, wait_action_completion)
+        set_action, set_current_action, wait_action_completion, pending_feed_counts)
     from mm_assist.life_plan.execute import try_execute
     from mm_assist.life_plan.types import ExecuteResult
     from mm_assist.life_execute.ui_act import pump_aborted
     st = select_ready_current()
     if not st.running or st.current is None or pump_aborted():
+        return
+    game_wait = _watch_game_wait()
+    if game_wait:
+        set_current_action(game_wait, run_started_at=st.life_started_at)
+        return
+    if st.current.kind == 'fishing':
+        from mm_assist.life_plan.fishing_runtime import pump_fishing_once
+        pump_fishing_once(cfg, win)
         return
     global _INPUT_YIELD, _IDLE_KEY, _IDLE_T0
     plan_key = (st.life_started_at, st.current.id)
@@ -506,6 +534,15 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
         pending = st.snapshot is not None and st.snapshot.error == "mem_pending"
         set_action(st.current.title, "等待本次扫描完成" if pending else "扫描失败，等待下次读取")
         return
+    if st.task is not None:
+        from mm_assist.life_plan.task_verify import prepare_task_action
+        prepared_for = (st.life_started_at, st.current)
+        if not prepare_task_action(st):
+            return
+        st = get_controller()
+        if (not st.running or st.paused or st.current is None
+                or (st.life_started_at, st.current) != prepared_for):
+            return
     item = st.current
     run_at = st.life_started_at
     recovering = _RECOVERY_KEY == (run_at, item.id) and _RECOVERY_FAILURE is not None
@@ -556,6 +593,7 @@ def pump_life_once(cfg, win, *, initial_result=None) -> None:
                         facilities=st.snapshot.facilities, on_progress=progress,
                         facility_slot_caps=st.snapshot.facility_slot_caps,
                         planning_snapshot=st.snapshot,
+                        reserved_feeds=pending_feed_counts(st),
                         defer_completion=True, on_action_issued=issued)
         if watch.check():
             r = ExecuteResult(False, REPAIR_REQUIRED,
@@ -867,14 +905,18 @@ def _pump_loop(cfg, get_win) -> None:
 
     try:
         while get_controller().running:
-            tick_facility_progress()
+            if _watch_game_wait():
+                time.sleep(.2)
+                continue
+            if get_controller().fishing is None:
+                tick_facility_progress()
             st = get_controller()
             if st.current is None:
                 time.sleep(0.2)
                 continue
             win = _resolve_life_win(cfg, get_win)
             try:
-                initial_result = _maybe_idle_stall(win)
+                initial_result = _maybe_idle_stall(win) if st.fishing is None else None
                 pump_life_once(cfg, win, initial_result=initial_result)
             except Exception as exc:
                 failed = get_controller()
@@ -1003,7 +1045,7 @@ def start_escape_recovery(cfg, get_win, on_hint) -> bool:
 
 
 def start_life_prepare(cfg, get_win, *, snapshot_fn=None, on_hint=None,
-                       pause_on_failure: bool = False) -> bool:
+                       pause_on_failure: bool = False, task=None) -> bool:
     """与测试/修理互斥。快照在泵位线程；暂停后即使扫完也不能置 running。"""
     from mm_assist.life_plan.controller import (
         apply_prepared_snapshot,
@@ -1016,14 +1058,24 @@ def start_life_prepare(cfg, get_win, *, snapshot_fn=None, on_hint=None,
     with _PUMP_LOCK:
         if pump_thread_alive() or get_controller().running or get_controller().preparing:
             return False
-        token, _ = mark_life_preparing(pause_on_failure=pause_on_failure)
+        token, _ = mark_life_preparing(pause_on_failure=pause_on_failure, task=task)
 
         def run():
             hint = on_hint or (lambda _m: None)
             start_pump = False
             try:
+                while game_wait := _watch_game_wait():
+                    state = get_controller()
+                    if not state.preparing or state.paused or state.prepare_token != token:
+                        return
+                    hint(game_wait)
+                    time.sleep(.2)
                 hint("准备中")
-                snap_fn = snapshot_fn or take_snapshot
+                if task is not None and task.mode == 'fishing':
+                    from mm_assist.life_plan.fishing_runtime import take_fishing_snapshot
+                    snap_fn = snapshot_fn or take_fishing_snapshot
+                else:
+                    snap_fn = snapshot_fn or take_snapshot
                 snap = snap_fn(budget_s=0, include_skills=True)
                 view = apply_prepared_snapshot(snap, token)
                 if not view.running:
@@ -1052,13 +1104,15 @@ def _clear_pump_if_self() -> None:
             _PUMP = None
 
 
-def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None:
+def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None):
     import tkinter as tk
+    from tkinter import ttk
 
     from mm_assist.life_plan.controller import get_controller, pause_life, resume_life
 
     _ = tk_mod
-    font = ("Segoe UI", 8)
+    from mm_assist.platform.tk_layout import FONT_FAMILY
+    font = (FONT_FAMILY, 8)
     box = tk.LabelFrame(parent, text="生活技能", font=font)
     box.pack(fill="x", padx=8, pady=(0, 8))
     btns = tk.Frame(box)
@@ -1068,12 +1122,21 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         anchor="w", padx=6, pady=(0, 4)
     )
 
+    tabs = ttk.Notebook(box)
+    tabs.pack(fill="both", expand=True, padx=6, pady=(0, 4))
+    life_page, tools_page = ttk.Frame(tabs), ttk.Frame(tabs)
+    tabs.add(life_page, text="生活备料")
+    tabs.add(tools_page, text="生活工具")
+    life_start = tk.Frame(life_page)
+    life_start.pack(anchor="w", padx=4, pady=4)
+    tools = None
+
     plan_var = tk.StringVar()
     proc_var = tk.StringVar()
     need_caption = tk.StringVar()
     need_left = tk.StringVar()
     need_right = tk.StringVar()
-    overview_fr = tk.Frame(box)
+    overview_fr = tk.Frame(life_page)
     overview_fr.pack(fill="x", padx=6, pady=(0, 4))
     overview_fr.columnconfigure(0, weight=1, uniform='overview_columns')
     overview_fr.columnconfigure(1, weight=1, uniform='overview_columns')
@@ -1087,7 +1150,7 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
     tk.Label(
         proc_fr, textvariable=proc_var, font=font, justify="left", wraplength=300, anchor="nw"
     ).pack(anchor="w", padx=4, pady=2)
-    need_fr = tk.LabelFrame(box, text="必要物品", font=font)
+    need_fr = tk.LabelFrame(life_page, text="必要物品", font=font)
     need_fr.pack(fill="x", padx=6, pady=(0, 4))
     need_fr.columnconfigure(0, weight=1, uniform='need_columns')
     need_fr.columnconfigure(1, weight=1, uniform='need_columns')
@@ -1105,20 +1168,25 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         need_caption.set(caption)
         need_left.set(left)
         need_right.set(right)
+        if tools is not None:
+            tools.refresh(st)
 
     _refresh()
 
-    def _start(*, pause_on_failure: bool = False) -> None:
+    def _start(*, pause_on_failure: bool = False, task=None) -> bool:
         if pump_thread_alive():
             _hint("已有任务运行，先停止再开始")
-            return
+            return False
         _hint("准备中")
         try:
-            if not start_life_prepare(cfg, get_win, on_hint=_hint, pause_on_failure=pause_on_failure):
+            if not start_life_prepare(cfg, get_win, on_hint=_hint, pause_on_failure=pause_on_failure, task=task):
                 _hint("已有任务运行，先停止再开始")
+                return False
         except Exception as exc:
             _hint(f"开始失败:{exc}")
+            return False
         _refresh()
+        return True
 
     def _pause() -> None:
         pause_life()
@@ -1166,11 +1234,16 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         request_stop_repair()
         _hint("已停止操作")
 
-    tk.Button(btns, text="生活备料", command=_start, font=font).pack(side="left", padx=4)
+    tk.Button(life_start, text="生活备料", command=_start, font=font).pack(side="left", padx=4)
     tk.Button(btns, text="暂停", command=_pause, font=font).pack(side="left", padx=4)
     tk.Button(btns, text="恢复", command=_resume, font=font).pack(side="left", padx=4)
     tk.Button(btns, text="执行记录", command=lambda: execution_records.show_records(parent), font=font).pack(side="left", padx=4)
     tk.Button(btns, text="停止操作", command=_stop_ops, font=font).pack(side="left", padx=4)
+
+    from mm_assist.life_plan.task_ui import LifeTaskPanels
+    tools = LifeTaskPanels(tools_page, start=lambda task: _start(task=task))
+    tools.main_notebook = tabs
+    _refresh()
 
     def _test(scenario: str) -> None:
         start_scenario_test(cfg, get_win, scenario, _hint)
@@ -1205,3 +1278,4 @@ def attach_life_plan_controls(parent, *, tk_mod, cfg=None, get_win=None) -> None
         parent.after(500, _poll)
     except Exception:
         pass
+    return tools

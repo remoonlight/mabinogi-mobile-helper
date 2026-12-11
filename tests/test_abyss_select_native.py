@@ -34,7 +34,6 @@ def test_owned_current_close_uses_mmml_geometry(abyss,monkeypatch,size,point):
     fact=read(abyss,size)
     assert fact['owner_kind']=='abyss_select' and fact['present']
     assert fact['buttons']['關閉']==abyss.source['fact']['buttons']['關閉']
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image matching'))
     assert ui_nav.locate_edge({'id':'overlay_x_main_hud'},None,memory_view=fact,client_size=size)==point
 
 
@@ -70,7 +69,6 @@ def test_rebound_or_unready_close_cannot_authorize_input(abyss,monkeypatch,fault
 def test_status_navigation_and_inspection_share_current_owner(abyss,monkeypatch):
     reader=install(abyss,monkeypatch)
     try:
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('image matching'))
         where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
         assert where.node=='overlay' and where.mmml_view['owner_kind']=='abyss_select'
         assert node_inspect.locate_spot('overlay','关闭/X',None,memory_view=where.mmml_view,client_size=(1920,1440))==(1862,58)
@@ -100,3 +98,5 @@ def test_page_visibility_and_stack_must_match_current_window(abyss,monkeypatch,f
         monkeypatch.setattr(overlay_ui,'read_mmml_windows',windows)
     fact=read(abyss,(1920,1080) if fault=='size' else (1920,1440))
     assert not fact or not fact['buttons']['關閉']['usable']
+
+pytestmark = pytest.mark.no_images

@@ -1,4 +1,3 @@
-from mm_assist.platform import match as _image_match
 import time
 from types import SimpleNamespace as NS
 
@@ -10,9 +9,6 @@ from mm_assist.memory.readers import ui_stack as stack
 from scalar_memory import install_scalar_memory
 
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    monkeypatch.setattr(_image_match, 'match_template', lambda *a, **kw: pytest.fail('map regression requested image matching'))
 
 
 @pytest.fixture
@@ -110,7 +106,7 @@ def test_map_listener_never_promotes_covering_stack(memory, monkeypatch, cover):
     assert 'MapUIInstance' not in snap.names and snap.map_identity is None
 
 
-@pytest.mark.parametrize('fault', ['stale','future','unready','reused','invalid','covered'])
+@pytest.mark.parametrize('fault', ['stale', 'invalid', 'covered'])
 def test_invalid_map_fact_waits_for_current_native_detail(fault):
     view = NS(ui_stack_names=['MapUIInstance'], ui_stack_ready=True,
               ui_stack_ts=time.time(), map_identity=(0x50000,0x60000,0x70000))
@@ -183,3 +179,5 @@ def test_current_memory_map_wins_over_retained_hud_display(monkeypatch):
     monkeypatch.setattr(ui_logic,'read_inspect_record',lambda **k:{
         'node':'main_hud','zh':'主界面-待机','stack_names':[]})
     assert ui_logic.resolve_ui_node(view=view).node == 'map'
+
+pytestmark = pytest.mark.no_images

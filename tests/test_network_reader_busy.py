@@ -13,7 +13,8 @@ def no_release_input(monkeypatch):
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda **k: None)
 
 
-@pytest.mark.parametrize('error', ['reader_busy', 'heap_read_busy', 'changed:0x1cbeba83534/4', 'budget:recheck'])
+@pytest.mark.parametrize('error', ['reader_busy', 'heap_read_busy', 'changed:0x1cbeba83534/4',
+                                 'budget:recheck', 'unreadable:recheck:0x123/4'])
 def test_native_contention_is_not_classified_as_bad_pixels(monkeypatch, error):
     from mm_assist.life_plan.game_stop import FrameUnavailable
     def read(*a, diagnostics, **k):
@@ -27,7 +28,7 @@ def test_native_contention_is_not_classified_as_bad_pixels(monkeypatch, error):
 
 @pytest.mark.parametrize('error', ['changed', 'changed:0x123/0', 'changed:unknown/4', 'changed:0x123/4 extra',
                                  'MMML hierarchy unavailable', 'process_binding_changed', 'budget', 'budget:read',
-                                 'budget:recheck extra', 'unreadable:recheck:0x123/4'])
+                                 'budget:recheck extra', 'unreadable:recheck:0x123/0'])
 def test_non_snapshot_errors_keep_original_unavailable_class(error):
     from mm_assist.life_plan.game_stop import FrameUnavailable, native_read_error
     assert type(native_read_error('test: ',error)) is FrameUnavailable

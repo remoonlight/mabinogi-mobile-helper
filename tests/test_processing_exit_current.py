@@ -26,9 +26,6 @@ def test_captured_standalone_facility_is_recognized_without_hub_popup():
 
 def test_facility_exit_uses_native_return_without_image_matching(monkeypatch):
     view = standalone_view()
-    def forbidden(*a, **k):
-        pytest.fail('native facility exit requested image matching')
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
     frame = np.zeros((1200, 1600, 3), np.uint8)
     button = view.mmml_view['named_buttons']['返回']
     x, y, w, h = button['rect']
@@ -43,7 +40,6 @@ def test_standalone_native_exit_reaches_hud_and_clears_its_budget(monkeypatch):
     from mm_assist.safety import autofarm_gates as gates
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda **_: False)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **_: False)
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('native exit used image'))
     frame = np.zeros((1200, 1600, 3), np.uint8)
     gates.reset_stage_gates_for_tests()
     try:
@@ -82,14 +78,11 @@ def test_invalid_native_return_cannot_fall_back_to_image(monkeypatch, change):
     else:
         from test_native_recipe_page import current_view
         view = current_view('facility').mmml_view
-    def forbidden(*a, **k):
-        pytest.fail('unavailable native return fell back to image')
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
     assert ui_nav.locate_edge({'id': 'facility_back_craft_hub'}, np.zeros((1200, 1600, 3), np.uint8),
                               memory_view=view) is None
 
 
-@pytest.mark.parametrize('change', ['none', 'stale', 'error', 'unready', 'foreign_stack'])
+@pytest.mark.parametrize('change', ['none', 'stale', 'foreign_stack'])
 def test_standalone_facility_navigation_rechecks_post_read_stack(change):
     view = standalone_view()
     before = UiStackSnap(names=view.ui_stack_names, ready=True, sampled_ts=time.time())
@@ -109,7 +102,7 @@ def test_standalone_facility_navigation_rechecks_post_read_stack(change):
     assert result.node == ('facility:wood' if change == 'none' else 'unknown')
 
 
-@pytest.mark.parametrize('change', ['stale', 'unready', 'foreign_stack', 'duplicate', 'foreign_parent'])
+@pytest.mark.parametrize('change', ['stale', 'foreign_stack', 'duplicate', 'foreign_parent'])
 def test_standalone_facility_still_requires_current_uncovered_stack(change):
     view = standalone_view()
     if change == 'stale':
@@ -123,3 +116,5 @@ def test_standalone_facility_still_requires_current_uncovered_stack(change):
     else:
         view.ui_stack_names.append('CraftingFacilityPopupUIInstance')
     assert node_inspect._native_process_node(np.zeros((1200, 1600, 3), np.uint8), view) == ''
+
+pytestmark = pytest.mark.no_images

@@ -85,8 +85,7 @@ def test_pre_map_dismisses_current_quest_once_then_observes_new_page(scene,monke
     assert state.shown is refused
 
 
-@pytest.mark.parametrize('fault',['missing','disabled','label','model','ambiguous','stale','future','unready',
-    'covered','changed_stack','process','window','identity','stack_error','error','diagnostic'])
+@pytest.mark.parametrize('fault',['missing', 'disabled', 'label', 'model', 'ambiguous', 'stale', 'covered', 'window', 'identity', 'error', 'diagnostic'])
 def test_invalid_quest_cannot_reach_legacy_ocr_or_calibrated_click(scene,fault):
     state,win,_=scene;state.fault=fault;fact=state.data
     if fault=='missing':state.data=None

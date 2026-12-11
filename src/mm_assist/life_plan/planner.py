@@ -54,32 +54,22 @@ def _stock_totals(snap: LifeSnapshot) -> dict[str, int]:
     return have
 
 
+def projected_items(snap: LifeSnapshot, reserved_feeds: dict[str, int] | None = None) -> dict[str, int]:
+    have = _virtual_have(replace(snap, items=_stock_totals(snap)))
+    for recipe, count in (reserved_feeds or {}).items():
+        have[recipe] = have.get(recipe, 0) + count * _batch_out(recipe)
+    return have
+
+
 def needs_repair(snap: LifeSnapshot) -> bool:
     return any(float(t.durability) < DURABILITY_REPAIR_BELOW for t in snap.tools)
 
 
 def _needed_batches(facility: FacilityId, projected: dict[str, int], desired: dict[str, int]) -> dict[str, int]:
-    """Expand every branch; projected outputs satisfy demand but are not spendable."""
-    stock = dict(projected)
-    counts = dict.fromkeys(FEED_ORDER[facility], 0)
-    known = material_recipes()
-
-    def require(name: str, amount: int) -> None:
-        rec = known.get(name)
-        if rec is None or rec.facility != facility:
-            return
-        use = min(amount, max(0, stock.get(name, 0)))
-        stock[name] = stock.get(name, 0) - use
-        batch = batches_for(amount - use, rec.output_n)
-        if name in counts:
-            counts[name] += batch
-        stock[name] += batch * rec.output_n - (amount - use)
-        for mat, qty in rec.inputs.items():
-            require(mat, batch * qty)
-
-    for name, amount in desired.items():
-        require(name, amount)
-    return counts
+    from mm_assist.life_plan.recipes import display_need_totals
+    missing = {name: max(0, want-got) for name, got, want in display_need_totals(projected, desired)}
+    return {name: batches_for(missing.get(name, 0), RECIPES[name].output_n)
+            for name in FEED_ORDER[facility]}
 
 
 def _pick_feed(facility: FacilityId, have: dict[str, int], desired: dict[str, int],
@@ -215,9 +205,7 @@ def plan_life(
     items: list[PlanItem] = []
     seq = start_id
     supply_have = _stock_totals(snap)
-    projected = _virtual_have(replace(snap, items=supply_have))
-    for recipe, count in (reserved_feeds or {}).items():
-        projected[recipe] = projected.get(recipe, 0) + count * _batch_out(recipe)
+    projected = projected_items(snap, reserved_feeds)
     have = dict(snap.items)
     desired = necessary_desired(projected)
     blocked = frozenset(blocked_facilities or ())
@@ -229,8 +217,7 @@ def plan_life(
         if item is None or item.detail not in WIRED_GATHER_DETAILS:
             return
         yield_n = yields.get(item.recipe, gather_click_yield(item.recipe))
-        count = (ceil(needs[item.recipe] / yield_n)
-                 if yield_n and isfinite(yield_n) and yield_n > 0 else 1)
+        count = ceil(needs[item.recipe] / (yield_n if yield_n and isfinite(yield_n) and yield_n > 0 else 1))
         supply.append((item, min(PLAN_CAP, count)))
 
     def push(item: PlanItem) -> None:
@@ -309,30 +296,28 @@ def plan_life(
             extra_occ[fac] = extra_occ.get(fac, 0) + 1
             free -= 1
 
+    from mm_assist.life_plan.acquisition import acquisition_plan
+    reserve_routes = acquisition_plan(projected, necessary_desired(projected))
+    full_needs = {row['name']: row['missing'] for row in reserve_routes['gather'] if row['ready']}
     for fac in FACILITY_ORDER:
         if fac in blocked or len(items) >= PLAN_CAP:
             continue
         raw_needs = _slot_material_needs(fac, free_slots(fac), have, projected, desired, supply_have)
-        add_supply(raw_needs)
+        add_supply({name: full_needs[name] for name in raw_needs if full_needs.get(name, 0) > 0})
 
-    from mm_assist.life_plan.acquisition import acquisition_plan
-    reserve_routes = acquisition_plan(projected, desired)
     scheduled = {p.recipe for p, _ in supply}
     reserve_needs = {row['name']: row['missing'] for row in reserve_routes['gather']
                   if row['ready'] and row['name'] not in scheduled
                   and GATHER_NODE[row['name']][1] in WIRED_GATHER_DETAILS}
-    if not supply:
-        add_supply(reserve_needs)
+    while reserve_needs and len(items) + sum(count for _, count in supply) < PLAN_CAP:
+        name = max(reserve_needs, key=reserve_needs.get)
+        add_supply({name: reserve_needs.pop(name)})
 
     if supply:
         for turn in range(max(count for _, count in supply)):
             for item, count in supply:
                 if turn < count:
                     push(item)
-        while len(items) < PLAN_CAP:
-            for item, _ in supply:
-                push(item)
-        return group_plan_actions(items[:PLAN_CAP])
 
     training = (training_target if training_target is not None
                 and training_target_allowed(training_target, snap, automatic=True)

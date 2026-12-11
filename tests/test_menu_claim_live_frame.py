@@ -51,9 +51,6 @@ def _ensure_from_menu(frame, clicks, native_view=None):
 
 @pytest.fixture(autouse=True)
 def _reset_nav(monkeypatch):
-    def forbidden(*args, **kwargs):
-        pytest.fail('native menu requested image matching')
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
     ui_nav.reset_edge_memo_for_tests()
     ui_nav._graph.cache_clear()
     yield
@@ -108,3 +105,5 @@ def test_offline_menu_ignores_foreign_watch_feed_but_explicit_feed_still_works(t
     clicks = []
     result = _ensure_from_menu(frame, clicks, native)
     assert result.ok and clicks == [EVIDENCE_CLICK]
+
+pytestmark = pytest.mark.no_images

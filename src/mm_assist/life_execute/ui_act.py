@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
+
 from mm_assist.life_plan.game_stop import operation_monotonic, operation_wall_time
 
 from dataclasses import replace
@@ -676,7 +678,7 @@ def prepare_to(
         where = resolver(frame)
         stamp = float(where.stack_sampled_ts or 0)
         return (where.node == 'main_hud' and where.stack_ready
-                and 0 <= time.time() - stamp <= 3
+                and native_sample_age_valid(time.time() - stamp, max_age_s=3, future_tolerance_s=0)
                 and (not native_only or where.source == 'direct+mem'
                      and (where.mmml_view or {}).get('profile') == 'hud'))
 

@@ -22,8 +22,6 @@ def test_new_map_parameters_click_fixed_point_without_header_ocr(monkeypatch, wi
     observed, clicks = [], []
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation',
                         lambda image, **kwargs: observed.append(image) or where())
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-                        lambda *a, **kw: pytest.fail('header pixels must not gate fixed click'))
     monkeypatch.setattr(maps, '_click', lambda window, x, y, **kw: clicks.append((x, y)))
     assert maps._click_ulara_breadcrumb([], win, frame=frame)
     assert len(observed) == 1 and observed[0] is frame
@@ -125,3 +123,5 @@ def test_repair_map_entry_reaches_fixed_click_when_ocr_cannot_confirm_open(monke
                                 idle_abort_s=1)
     assert clicks == [(116, 59)]
     assert not result['ok'] and result['stage'] == 'continent_region_stuck'
+
+pytestmark = pytest.mark.no_images

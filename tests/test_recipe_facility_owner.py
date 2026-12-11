@@ -94,8 +94,6 @@ def test_current_recipe_identity_reaches_native_navigation_and_process_locator(r
     from mm_assist.perception.process_sense import locate_process_button
     m=recipe_memory;identity=m.source['before']['process_identity'];fact=m.observe()
     fact.update(game_pid=identity['pid'],process_identity=identity)
-    def forbidden(*a,**kw):pytest.fail('recipe identity requested image matching')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     reader=SimpleNamespace(_h=1,read=lambda **kw:ui_stack.UiStackSnap(names=m.source['before']['names'],ready=True,sampled_ts=time.time(),process_identity=identity),read_mmml_ui=lambda *a:fact)
     where=resolve_navigation(ClientGeometry((1440,1920)),reader=reader,native_only=True)
     assert where.node=='facility:wood:高級木材' and where.source=='direct+mem'
@@ -161,3 +159,5 @@ def test_parent_return_bytes_are_rechecked_with_child_before_publication(parent_
         return raw
     monkeypatch.setattr(facility_ui,'read_mem',read)
     assert m.observe() is None and seen[0]>=2
+
+pytestmark = pytest.mark.no_images

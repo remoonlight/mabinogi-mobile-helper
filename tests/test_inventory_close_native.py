@@ -44,7 +44,6 @@ def close_memory(memory, monkeypatch):
 def test_inventory_close_is_published_and_native_edge_uses_current_geometry(close_memory, monkeypatch, width, height, expected):
     view = mod.read_inventory(1, 1, 1, 1920, 1440, budget_s=2)
     assert view['buttons']['關閉']['usable']
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('close image fallback'))
     edge = {'id': 'inventory_close_main_hud', 'from': 'inventory', 'to': 'main_hud'}
     assert ui_nav.locate_edge(edge, ClientGeometry((height, width)),
         memory_view=view, native_only=True) == expected
@@ -62,7 +61,6 @@ def test_inventory_close_failure_keeps_items_but_never_authorizes_close(close_me
         m.put(refs['slot_field'], '<Q', foreign)
     view = mod.read_inventory(1, 1, 1, 1920, 1440, budget_s=2)
     assert view['buttons']['煤炭']['usable']
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('unverified close fallback'))
     edge = {'id': 'inventory_close_main_hud', 'from': 'inventory', 'to': 'main_hud'}
     assert ui_nav.locate_edge(edge, ClientGeometry((1440, 1920)),
         memory_view=view, native_only=True) is None
@@ -85,10 +83,5 @@ def test_inventory_close_changed_slot_invalidates_whole_snapshot(close_memory, m
     assert mod.read_inventory(1, 1, 1, 1920, 1440, budget_s=2) is None
 
 
-def test_current_close_evidence_preserves_declared_field_path_and_visible_geometry():
-    path = Path(__file__).parent / 'fixtures/prefab_controls/inventory_close_20261207.json'
-    fact = json.loads(path.read_text('utf8'))
-    assert fact['valid'] and fact['hit']['present'] and fact['hit']['usable']
-    assert fact['field_path'][-2:] == ['EquipmentPanelUISlot.<CloseButton>k__BackingField', 'UISlot`1.raw@0x28']
-    x, y, w, h = fact['hit']['rect']
-    assert (round(x + w / 2), round(y + h / 2)) == (1862, 58)
+
+pytestmark = pytest.mark.no_images

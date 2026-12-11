@@ -1,5 +1,4 @@
 
-from mm_assist.platform import match as _image_match
 import copy,time
 from types import SimpleNamespace as NS
 
@@ -12,10 +11,6 @@ from mm_assist.life_plan import node_inspect
 from mm_assist.perception import process_sense
 
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **k: pytest.fail('native controls used pixels'))
 
 
 def synthetic_confirmation(o,put,api,title='前往設備'):
@@ -74,8 +69,6 @@ def test_confirm_locator_does_not_use_ocr_for_missing_or_unusable_native_button(
 
 def test_common_popup_recognition_and_missing_fact_never_use_pixels(monkeypatch):
     source,native=generic(monkeypatch)
-    def forbidden(*a,**kw):pytest.fail('common popup used image/OCR')
-    for name in ('match_template',):monkeypatch.setattr(_image_match, name, forbidden)
     view=NS(ui_stack_names=source['stack'],ui_stack_ready=True,ui_stack_ts=time.time(),mmml_view=native)
     record=node_inspect.compute_inspect(None,view=view)
     assert record['node']=='overlay' and record['popup_mem'] and not record['network_mem']
@@ -186,3 +179,5 @@ def test_popup_reader_route_keeps_shared_identity_checks(monkeypatch,changed):
         result=reader.read_popup_ui(1920,1440)
         assert result is None if changed else result=={**native,'game_pid':123,'process_identity':identity}
     finally:reader._h=None;reader.close()
+
+pytestmark = pytest.mark.no_images

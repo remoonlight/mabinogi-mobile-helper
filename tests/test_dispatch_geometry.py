@@ -30,7 +30,6 @@ def test_dispatch_refreshes_client_geometry_without_capture_and_keeps_native_obs
     def forbidden(*args,**kwargs):pytest.fail('dispatch requested image pixels')
     monkeypatch.setattr('mm_assist.platform.window.refresh_window',refresh)
     monkeypatch.setattr('mm_assist.platform.capture.grab_client',forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     count=2 if native_only else 4
     for size in [(1280,960),(960,720)]:
         assert bar_ui._execution_page_ready(original)
@@ -47,3 +46,5 @@ def test_dispatch_unavailable_geometry_does_not_observe_or_dispatch(monkeypatch)
     for frame in [None,ClientGeometry((0,1440)),ClientGeometry((720,-1))]:
         monkeypatch.setattr('mm_assist.life_plan.game_stop.sample_client',lambda _,value=frame:value)
         assert bar_ui._execution_page_ready(NS(hwnd=123)) is False
+
+pytestmark = pytest.mark.no_images

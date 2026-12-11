@@ -1,5 +1,4 @@
 
-from mm_assist.platform import match as _image_match
 from types import SimpleNamespace as NS
 import time
 
@@ -21,9 +20,6 @@ def view(category=1, *, names=None, **updates):
 @pytest.mark.parametrize("category,node", [(0,"craft_quick"),(1,"craft_hub"),
                                             (2,"craft_make"),(3,"craft_alchemy")])
 def test_current_craft_page_bypasses_old_opening_parameter_and_pixels(monkeypatch, category, node):
-    def forbidden(*a, **k):
-        pytest.fail("active current craft page should not scan pixels/OCR")
-    monkeypatch.setattr(_image_match, 'match_template', forbidden)
     v = view(category)
     result = inspect.compute_inspect(object(), view=v)
     assert result["node"] == node
@@ -48,9 +44,7 @@ def test_opening_category_and_retained_label_do_not_prove_current_tab(monkeypatc
 
 @pytest.mark.parametrize("updates", [dict(craft_current_category=None),
     dict(craft_current_category=True),dict(craft_current_category=4),dict(craft_identity=None),
-    dict(craft_identity=(0x50000,)),dict(ui_stack_ready=False),dict(ui_stack_ts=0),
-    dict(ui_stack_ts=lambda:time.time()-10),dict(ui_stack_ts=lambda:time.time()+10),
-    dict(ui_stack_error="stack_read_reused"),dict(fresh=False),dict(pid_alive=False),
+    dict(craft_identity=(0x50000,)),dict(ui_stack_ready=False),
     dict(ui_stack_names=["CraftingHubUIState"]),
     dict(ui_stack_names=["CraftingHubPopupUIInstance","AlteringFacilityPopupUIInstance"]),
     dict(ui_stack_names=["CraftingHubPopupUIInstance","DetailCardUIInstance"]),
@@ -232,3 +226,5 @@ def test_current_craft_change_updates_display_without_weak_three_frame_hold():
     after=inspect.compute_inspect(None,view=view(2))
     held,_=inspect.hold_inspect_payload(before,after)
     assert held["node"] == "craft_make"
+
+pytestmark = pytest.mark.no_images

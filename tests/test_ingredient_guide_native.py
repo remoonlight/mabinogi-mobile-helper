@@ -64,7 +64,6 @@ def test_captured_missing_tool_uses_its_cancel_not_the_fullscreen_shield(model, 
     fact = read_model(model)
     assert fact['profile']=='ingredient_guide' and fact['present']
     assert fact['buttons']['取消']['rect']==pytest.approx([521.9999389648438,1046,556,80])
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('native cancel requested a template'))
     assert ui_nav.locate_edge(EDGE,None,memory_view=fact,client_size=(1920,1440))==(960,1303)
     assert [e['id'] for e in ui_nav.path_edges('ingredient_guide','main_hud')]==[
         EDGE['id'],'item_info_back_inventory','inventory_close_main_hud']
@@ -193,3 +192,5 @@ def test_public_navigation_cancels_once_and_waits_for_independent_parent(model,m
     assert result.ok is accepted
     assert clicks==[(960,1303)]
     assert shown[0] is not accepted
+
+pytestmark = pytest.mark.no_images

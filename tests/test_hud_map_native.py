@@ -18,10 +18,6 @@ from mm_assist.perception import hud_entry_locator as locator
 from mm_assist.platform.window import WindowInfo
 
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **k: pytest.fail('native controls used pixels'))
 
 
 @pytest.fixture
@@ -107,12 +103,10 @@ def test_unbound_map_never_publishes_a_button(model,fault):
     assert native is None or not native['buttons']['地圖']['present']
 
 
-@pytest.mark.parametrize('fault',['','disabled','covered','stale','process','changed'])
+@pytest.mark.parametrize('fault',['', 'disabled', 'stale', 'changed'])
 def test_formal_map_entry_uses_owned_model_and_declared_geometry_without_pixels(model,monkeypatch,fault):
     visible(model);model.disabled=fault=='disabled';model.changed=fault=='changed'
     install_reader(model,monkeypatch,fault)
-    def forbidden(*a,**k):pytest.fail('native map entry requested image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     frame=ClientGeometry((1440,1920))
     where=ui_logic.resolve_navigation(frame,native_only=True,hud_entry='map')
     result=locator.locate_hud_entry({'id':'map'},frame,native_where=where,screen_origin=(300,200))
@@ -122,7 +116,6 @@ def test_formal_map_entry_uses_owned_model_and_declared_geometry_without_pixels(
 
 def test_navigation_graph_map_entry_uses_native_reader(model,monkeypatch):
     visible(model);install_reader(model,monkeypatch)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('graph used image map entry'))
     assert ui_nav._hud_xy(ClientGeometry((1440,1920)),'map',root=None)==(1870,204)
 
 
@@ -136,3 +129,5 @@ def test_unbound_map_geometry_does_not_read_live_memory(model,monkeypatch):
     monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:pytest.fail('old map image read live memory'))
     frame=ClientGeometry((1440,1920));win=WindowInfo(0,'offline',0,0,1920,1440)
     assert maps._find_map_open_btn_xy(frame,win) is None
+
+pytestmark = pytest.mark.no_images

@@ -1,0 +1,139 @@
+{
+  "files": [
+    {
+      "original": "tests/test_ablation_evidence.py",
+      "archive": "_ref/ui_archive/test_evidence/test_ablation_evidence.py",
+      "original_sha256": "d90be7f139c89193934acf9404ce98f9efd310a82d70eeef957a218228f51ec6",
+      "archive_sha256": "3c89f9dd710eb286914b159dafd6bff8140eb03dae1ba6a70c12d795a878f493",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_coverage_evidence.py",
+      "archive": "_ref/ui_archive/test_evidence/test_coverage_evidence.py",
+      "original_sha256": "ceb92ad5d6fe7424c36c8e9643bdb558a7bf598e4cce313c1ce76f49d31106f8",
+      "archive_sha256": "bf8ac0427ced65a0cf2f8993fc0c2406952e5610179f11d64a6226f777d6688b",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_historical_rva_evidence.py",
+      "archive": "_ref/ui_archive/test_evidence/test_historical_rva_evidence.py",
+      "original_sha256": "d4b4c7b95582e4731cc0334d22325983ea508fe992d3fd99174b4a2785e3e4ca",
+      "archive_sha256": "a4b4e535862cd9b03bb5662498d56aeafe7013372216592fefaf15bb8661f239",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_agent_text_inventory.py",
+      "archive": "_ref/ui_archive/test_evidence/test_agent_text_inventory.py",
+      "original_sha256": "4f42797b0b3c4039b6371f0a7e3c4d4a3dbbf23bbc6bdd7baccb63695fbf8998",
+      "archive_sha256": "c0cceb3f13a7ae48e807cc8f0d66f7e56d37769e5ab60122b0b073d0119e0535",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_semantic_review_evidence.py",
+      "archive": "_ref/ui_archive/test_evidence/test_semantic_review_evidence.py",
+      "original_sha256": "f502e3423f51035fd0fc54a78d8e76b1da34eea001de9bf00a22a6c507b2a322",
+      "archive_sha256": "5b8f3d588ce64ba91a2915ba38f47829eefa24190eeb186d118873a5c7e6cf82",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_recipe_catalog_current.py",
+      "archive": "_ref/ui_archive/test_evidence/test_recipe_catalog_current.py",
+      "original_sha256": "81e909ae33c60ec52f60c3ff185f08b5eec14503789266f8fd19e9b5cc6ae189",
+      "archive_sha256": "cc21c18e46dc17ffda1b2b9ab6503a0b5a288282a80638e528fd435de61908d0",
+      "reason": "采证／历史数据与归档审阅规则；不调用运行期生产实现"
+    },
+    {
+      "original": "tests/test_claim_loading_unknown.py",
+      "archive": "_ref/ui_archive/test_evidence/test_claim_loading_unknown.py",
+      "functions": [
+        "test_loading_fixture_preserves_the_original_frame"
+      ],
+      "original_sha256": "7a7911bb578da96c1f406ea77a150833b92dde5a21a2d0a79a46e9e2f58d8e95",
+      "archive_sha256": "4ab0db1c742c207a0cd9d422ae718eebafdbd6688f295cf8ce1bf0f395888442",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_cloud_header_native.py",
+      "archive": "_ref/ui_archive/test_evidence/test_cloud_header_native.py",
+      "functions": [
+        "test_current_cloud_capture_preserves_original_and_independent_binding"
+      ],
+      "original_sha256": "ba7983ae02385a9abb1d3b094f5a56b006c921375401af9d162176890d2ef554",
+      "archive_sha256": "f88400181368371cd9bb8f176587ff5130ae850aca39a92d5036196f47a81c82",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_insect_native.py",
+      "archive": "_ref/ui_archive/test_evidence/test_insect_native.py",
+      "functions": [
+        "test_registered_historical_make_and_recipe_provenance"
+      ],
+      "original_sha256": "0f81c0e92899e9ae00fc53189f920ef37f3041c9ef8ab348a7a05e769add8e7a",
+      "archive_sha256": "7e12566cdfc90cc90bdfeaaf0fc6ce895f7147a6e2f79a57b7b98900c9ef5d7c",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_inventory_close_native.py",
+      "archive": "_ref/ui_archive/test_evidence/test_inventory_close_native.py",
+      "functions": [
+        "test_current_close_evidence_preserves_declared_field_path_and_visible_geometry"
+      ],
+      "original_sha256": "00fe34416dec3e1e18c9d887a9c6b4944aac5676374a1ce48ab0ce9a8d2d1f78",
+      "archive_sha256": "355f4a94fdf9285902e992cc9ae155022403d29bb72b4a47f4e4656f929e1d7b",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_life_npc_skip.py",
+      "archive": "_ref/ui_archive/test_evidence/test_life_npc_skip.py",
+      "functions": [
+        "test_recorded_frame_manifest_preserves_source_bytes_and_client_geometry"
+      ],
+      "original_sha256": "6e608296478fbe7fc0a61ec0be65c34222d2e01b93b726e80bbc298d6191ce94",
+      "archive_sha256": "deffe772d9a202250d67370703e923b557ca690ae125dd7b9503f5b7b9558f91",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_repair_map_empty_ocr.py",
+      "archive": "_ref/ui_archive/test_evidence/test_repair_map_empty_ocr.py",
+      "functions": [
+        "test_registered_failure_frames_are_exact_originals"
+      ],
+      "original_sha256": "9b7e112d636f8bcd3ed269f9f4090a489d28633c08e4e8947593e333b417fa52",
+      "archive_sha256": "419e683423b98ff2b224ade1ec0629b353d1a6755808cb25ca3290dc79c429bf",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_skill_list_initial_transition.py",
+      "archive": "_ref/ui_archive/test_evidence/test_skill_list_initial_transition.py",
+      "functions": [
+        "test_fixture_is_the_unmodified_failure_frame"
+      ],
+      "original_sha256": "ac18254d943ce93392be6b6fded9c0908db12f476e692ed6ae78d7760069eedf",
+      "archive_sha256": "3c54bf8e3f5cfa4c772fffcff4ae0ec17673492d37737df28ba7c747d53986e9",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    },
+    {
+      "original": "tests/test_docs_integrity.py",
+      "archive": "_ref/ui_archive/test_evidence/test_docs_integrity.py",
+      "functions": [
+        "test_authority_files_exist",
+        "test_markdown_repo_links_resolve",
+        "test_life_loop_keeps_data_index_and_recipe_catalogs"
+      ],
+      "original_sha256": "39e41337ca1e566ef7684bed6fcde17e5cf6084993f89f491a6669551c6ac9c9",
+      "archive_sha256": "3bb83700840ab6de156d83ea7d457aef9fcce20265c7b9ec4e61ef1dab4f48ca",
+      "reason": "原图／裁剪／来源／文档一致性检查单独归档；当前生产行为与运行时路径检查留原文件"
+    }
+  ],
+  "cloud_rules_retained": {
+    "tests/test_agent_policy.py": "检查只读内存权限、输入入口及现行仓库安全约束，保护推送源码",
+    "tests/test_architecture_boundaries.py": "检查当前生产依赖边界、图片／OCR禁令和只读接口",
+    "tests/test_recipe_catalog.py": "验证可执行目录投影工具的状态判定与拒绝行为，属于工具生产行为",
+    "tests/test_mmml_inventory_sender.py": "通过导入的arena调用当前facility读者，属于间接生产测试",
+    "tests/test_menu_background_retired.py": "只保留现行架构约束：退役菜单图片模块与旧入口不存在；原12项运行期枚举守卫已退役",
+    "tests/test_docs_integrity.py": "仅保留现行knowledge_paths运行资产可用性；文档与历史目录检查移入本地归档",
+    "tests/test_code_symbols.py": "验证当前可执行AST索引工具的定位、语法拒绝及不导入游戏代码的行为",
+    "tests/test_doc_commands.py": "验证现行操作命令示例与真实argparse对齐，防止发布失效或非预期操作入口",
+    "tests/test_watch_lifecycle.py": "正式Windows启动入口须随仓可用，防止生命周期入口断链"
+  }
+}

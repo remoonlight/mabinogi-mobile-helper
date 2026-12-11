@@ -1,5 +1,4 @@
 
-from mm_assist.platform import match as _image_match
 import copy
 import json
 import struct
@@ -43,11 +42,9 @@ def test_actual_network_popup_and_retry_coordinates_need_no_pixels_or_ocr(monkey
     native=network_ui.read_network_dialog(1,1,1,1920,1440,budget_s=2)
     assert native==source['fact'] and native['present']
     def forbidden(*a,**k):pytest.fail('native retry used image/OCR recognition')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr('cv2.matchTemplate',forbidden)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',lambda:NS(read_network_ui=lambda *a,**k:native))
     assert network_retry.observe_network_retry(ClientGeometry((1440,1920)),NS(width=1920,height=1440))==(1130,1296)
-    for symbol in ('match_template',):monkeypatch.setattr(_image_match, symbol, forbidden)
     view=NS(ui_stack_names=source['stack'],ui_stack_ready=True,ui_stack_ts=time.time(),mmml_view=native)
     assert not node_inspect.inspect_needs_grab('overlay',view)
     result=node_inspect.compute_inspect(None,view=view)
@@ -131,3 +128,5 @@ def test_unknown_native_sample_does_not_end_five_second_retry_wait(scene,monkeyp
     assert run(scene)==[]
     assert len(scene.clicks)==1 and scene.clicks[0][:3]==pytest.approx((10,433,497),abs=.001)
     assert len(reads)>=5
+
+pytestmark = pytest.mark.no_images

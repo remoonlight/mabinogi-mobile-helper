@@ -32,8 +32,6 @@ def view():
 
 @pytest.mark.parametrize('kind,point', [('go_equip',[223,305]),('claim_all',[187,1087])])
 def test_live_widgets_locate_without_templates_or_ocr(monkeypatch,kind,point):
-    def forbidden(*a,**k):pytest.fail('memory widget must not run image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     fn=sense.locate_go_equip if kind=='go_equip' else sense.locate_claim_all
     hit=fn(np.zeros((1440,1920,3),np.uint8),memory_view=view(),facility='metal')
     assert hit['ok'] and hit['src']=='memory'
@@ -323,3 +321,5 @@ def test_memory_claim_travels_first_then_uses_new_arrival_view(monkeypatch):
         memory_reader=lambda:copy.deepcopy(facts[int(state['arrived'])]))
     assert out.ok and clicks==[(223,305),(187,1087)]
     assert ui_logic.LAST_UI_WAIT['outcome']=='two_beat'
+
+pytestmark = pytest.mark.no_images

@@ -22,12 +22,25 @@ from mm_assist.safety.autofarm_gates import reset_stage_gates_for_tests
 
 
 @pytest.fixture(autouse=True)
+def _process_clock(monkeypatch):
+    wall, monotonic = time.time, time.monotonic
+    advanced = [0.0]
+    monkeypatch.setattr(time, 'time', lambda: wall() + advanced[0])
+    monkeypatch.setattr(time, 'monotonic', lambda: monotonic() + advanced[0])
+    monkeypatch.setattr(time, 'sleep', lambda delay: advanced.__setitem__(0, advanced[0] + delay))
+
+
+@pytest.fixture(autouse=True)
 def _reset_stage_gates():
+    from mm_assist.life_execute.ui_nav import reset_edge_memo_for_tests
+
     _PROCESS_STANCE_NAMES.clear()
     reset_stage_gates_for_tests()
+    reset_edge_memo_for_tests()
     yield
     _PROCESS_STANCE_NAMES.clear()
     reset_stage_gates_for_tests()
+    reset_edge_memo_for_tests()
 
 
 @pytest.fixture(autouse=True)
@@ -38,8 +51,6 @@ def _no_live_facility_result(monkeypatch):
     )
     monkeypatch.setattr("mm_assist.life_execute.ui_act.stack_has_facility_recipe",
         lambda: False, raising=False)
-    # Successful scenarios supply an independently observed closed result page.
-    # Persistent-popup cases below override it with the still-visible layer.
     monkeypatch.setattr('mm_assist.life_execute.ui_act.read_state_ui',
         lambda **_: _popup_stack_view())
 
@@ -337,7 +348,7 @@ def test_feed_ocr_false_still_clicks_when_inventory_enough(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
         read_items=lambda: {"淨淨蘑菇": 37, "紙": 11},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
     )
     assert r.ok is True
@@ -397,7 +408,7 @@ def test_feed_skips_recipe_click_when_detail_open(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: np.zeros((64, 64, 3), dtype=np.uint8),
         read_items=lambda: {"淨淨蘑菇": 37, "紙": 11},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
     )
     assert r.ok is True
@@ -1131,7 +1142,7 @@ def test_medicine_feed_facade_preserves_guards_and_forwards_options(
         items=items,
         grab=lambda: None,
         do_click=lambda *_a: True,
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
         facilities=fac_arg,
     )
@@ -1184,7 +1195,7 @@ def test_medicine_feed_forwards_run_options_through_generic_slot_guard(monkeypat
         "mm_assist.life_plan.snapshot.take_snapshot",
         lambda **_k: snaps.append(1) or (_ for _ in ()).throw(AssertionError("slots kwargs skip snapshot")),
     )
-    sleeper = lambda *_a, **_k: None
+    sleeper = time.sleep
     reader = lambda: 0
     fac = {"medicine": tuple(QueueSlot("淨淨蘑菇汁液", False) for _ in range(SLOT_CAP))}
     r = execute_medicine_feed(
@@ -1307,7 +1318,7 @@ def test_feed_stale_here_then_away_travels_before_feed(monkeypatch,away_pair):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=_grab,
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
         on_progress=labels.append,
     )
@@ -1335,7 +1346,7 @@ def test_feed_stable_here_direct_feed(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: here,
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
         on_progress=labels.append,
     )
@@ -1398,7 +1409,7 @@ def test_wood_feed_from_live_metal_recipe_navigates_before_recipe_search(monkeyp
     result = execute_facility_feed(facility="wood", recipe="高級木材",
         items={"木材+": 3, "高級原木": 100, "樹液": 8}, facilities={"wood": ()},
         grab=lambda: frame, do_click=lambda x, y: clicks.append((x, y)) or True,
-        sleep_fn=lambda _: None, read_stp=lambda: 0)
+        sleep_fn=time.sleep, read_stp=lambda: 0)
     assert not result.ok
     assert exits and clicks == [], result
 
@@ -1444,7 +1455,7 @@ def test_feed_unknown_stp_does_not_click_process(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: here,
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: None,
     )
     assert r.ok is False
@@ -1463,7 +1474,7 @@ def test_feed_late_cancel_does_not_click(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: _process_stance_bgr("here_stable.png"),
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
     )
     assert r.ok is False
@@ -1488,7 +1499,7 @@ def test_feed_away_timeout_does_not_retry(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=lambda: away,
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
         on_progress=labels.append,
     )
@@ -1564,7 +1575,7 @@ def test_claim_from_live_recipe_exits_layer_before_claim(monkeypatch):
     result = execute_facility_claim(facility="metal", items={},
         grab=lambda: recipe if not clicks else overview,
         do_click=lambda x,y: clicks.append((x,y)) or True,
-        sleep_fn=lambda _: None, read_stp=lambda: 0, defer_completion=True)
+        sleep_fn=time.sleep, read_stp=lambda: 0, defer_completion=True)
     assert result.ok and clicks == [close, (80,1200), (960,1280)]
 
 
@@ -1614,7 +1625,7 @@ def test_feed_final_unknown_then_here_does_not_click_process(monkeypatch):
         do_click=lambda x, y: clicks.append((x, y)) or True,
         grab=_grab,
         read_items=lambda: {"鋼錠": 5, "銅礦石": 539, "煤炭": 786},
-        sleep_fn=lambda *_a, **_k: None,
+        sleep_fn=time.sleep,
         read_stp=lambda: 0,
         on_progress=labels.append,
     )

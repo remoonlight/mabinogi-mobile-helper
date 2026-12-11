@@ -12,8 +12,6 @@ from mm_assist.perception import process_sense
 
 @pytest.fixture
 def current_listing(monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **kw: pytest.fail('crystal recipe used image matching'))
     path = Path(__file__).parent / 'fixtures/mmml_controls/crystal_facility_20261207.json'
     return json.loads(path.read_text('utf8'))['fact']
 
@@ -55,3 +53,5 @@ def test_crystal_list_rejects_unavailable_full_label_even_with_short_label(curre
     edge = {'id': 'facility_open_recipe', 'from': 'facility', 'to': 'facility_recipe'}
     assert ui_nav.locate_edge(edge, ClientGeometry((1440, 1920)),
         facility='medicine', item_name=recipe, memory_view=current_listing, native_only=native_only) is None
+
+pytestmark = pytest.mark.no_images

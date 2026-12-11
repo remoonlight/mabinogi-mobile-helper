@@ -141,7 +141,8 @@ def cmd_watch(
         return cmd_spawn_hidden(args)
 
     assert_protocol_ready()
-    win = _require_window(cfg)
+    from mm_assist.jobs.state_watch import resolve_game_window
+    win = resolve_game_window(cfg)
     return run_state_watch(cfg, win, interval_s=interval_s, duration_s=duration_s, lean=True)
 
 

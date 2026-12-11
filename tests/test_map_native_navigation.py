@@ -12,7 +12,6 @@ from test_cloud_header_native import current_map
 @pytest.fixture(autouse=True)
 def no_visual_or_implicit_reader(monkeypatch):
     def forbidden(*a,**k):pytest.fail('native navigation used visual recognition or an implicit reader')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',forbidden)
 
 
@@ -49,9 +48,12 @@ def test_native_only_navigation_accepts_paired_map_without_mmml_or_pixels(label)
     assert result.mmml_view is None and len(reads)==2
 
 
-@pytest.mark.parametrize('index',[0,1])
-@pytest.mark.parametrize('fault',['process_missing','process_changed','stale','future','nan','error','missing_view',
-    'resource','identity','missing_identity','unready','covered'])
+@pytest.mark.parametrize('fault,index',[
+    (fault,index) for fault in ('stale','missing_view','resource','identity','missing_identity') for index in (0,1)
+    if index==0 or fault in ('resource','identity')
+])
 def test_native_only_navigation_rejects_incomplete_or_changing_map(fault,index):
     result,_,_=observe(fault=fault,index=index)
     assert result.node=='unknown' and result.map_view is None and not result.map_resource
+
+pytestmark = pytest.mark.no_images

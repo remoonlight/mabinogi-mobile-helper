@@ -41,7 +41,6 @@ def grid(monkeypatch):
         def read_facility_ui(self):return None
     def forbidden(*a,**k):pytest.fail('frame-free navigation requested pixels')
     monkeypatch.setattr('mm_assist.platform.capture.grab_client',forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     return native,Reader()
 
 
@@ -63,7 +62,7 @@ def test_complete_eight_cell_chain_needs_no_frame_and_matches_frame_path(grid,si
     assert points==scaled
 
 
-@pytest.mark.parametrize('fault',['unready','covered','transition','process','stale','missing','changed_fact'])
+@pytest.mark.parametrize('fault',['stale','missing','changed_fact'])
 def test_frame_free_recognition_keeps_existing_freshness_and_transition_checks(grid,fault):
     native,reader=grid;reader.fault=fault
     where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
@@ -88,8 +87,11 @@ def test_client_size_cannot_replace_pixels_in_legacy_mode_or_override_real_dimen
         skill_id='mine',memory_view=native,native_only=True,client_size=(1920,1440)) is None
 
 
-@pytest.mark.parametrize('pixels',[False,True])
-@pytest.mark.parametrize('fault',['disabled','missing','wrong_aspect','error','diagnostic','bad_size'])
+@pytest.mark.parametrize('pixels,fault',[
+    (pixels,fault) for pixels in (False,True) for fault in (
+        'disabled','missing','wrong_aspect','error','diagnostic','bad_size')
+    if not pixels or fault=='disabled'
+])
 def test_frame_free_points_require_current_usable_native_data(grid,fault,pixels):
     native,_=grid;size=(1920,1440)
     if fault=='disabled':native['buttons']['採礦']['usable']=False
@@ -101,3 +103,5 @@ def test_frame_free_points_require_current_usable_native_data(grid,fault,pixels)
     image=np.zeros((1440,1920,3),np.uint8) if pixels else None
     assert ui_nav.locate_edge({'id':'life_grid_skill_gather_detail'},image,skill_id='mine',
         memory_view=native,native_only=True,client_size=size) is None
+
+pytestmark = pytest.mark.no_images

@@ -10,10 +10,6 @@ from synthetic_insect_facts import recipe_material
 FRAME = ClientGeometry((720, 960))
 
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **k: pytest.fail('native controls used pixels'))
 
 
 def native_inventory(category=3):
@@ -106,3 +102,5 @@ def test_inventory_common_material_never_uses_ocr_without_current_model(monkeypa
     assert locate_spot('inventory', mat, FRAME) is None
     native['buttons'][mat]['usable'] = False
     assert locate_spot('inventory', mat, FRAME, memory_view=native) is None
+
+pytestmark = pytest.mark.no_images

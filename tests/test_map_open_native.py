@@ -38,7 +38,6 @@ def navigation(monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail('map opening used OCR or image classification')
     monkeypatch.setattr(maps, 'snap', forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     return win, frame, clock, captures, clicks, options
 
 
@@ -110,3 +109,5 @@ def test_refusal_or_cancellation_never_retries_the_map_input(navigation, model, 
         with pytest.raises(AbortRequested, match='manual pause'):
             maps.open_map(AppConfig(), win, settle=0, skip_precheck=True)
     assert len(clicks) == len(captures) == 1 and clock[0] == 0
+
+pytestmark = pytest.mark.no_images

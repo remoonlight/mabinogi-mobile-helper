@@ -165,6 +165,8 @@ def build_state_ui_payload(
     payload: dict[str, Any] = {
         "pid": int(pid if pid is not None else os.getpid()),
         "ts_unix": float(now if now is not None else time.time()),
+        "game_phase": str(getattr(snap, 'game_phase', '') or ''),
+        "game_process": dict(getattr(snap, 'game_process', {}) or {}),
         "family": family_from_scene(
             ui,
             craft_hub_category=hub,

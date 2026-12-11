@@ -44,6 +44,8 @@ _UI_READERS = {
     'ingredient_guide':('ingredient_guide_ui','read_ingredient_guide'),
     'inventory':('inventory_ui','read_inventory'),
     'windows':('mmml_windows','read_mmml_windows'),
+    'task_state':('life_tasks','read_task_state'),
+    'fishing':('fishing','read_fishing'),
     'stop':('mmml_windows','read_stop_ui'),
     'network':('network_ui','read_network_dialog'),
     'popup':('network_ui','read_button_dialog'),
@@ -605,6 +607,29 @@ _SHARED_READER = None
 _SHARED_READER_LOCK = threading.Lock()
 
 
+def native_sample_age_valid(age, *, max_age_s=1.5, future_tolerance_s=.05):
+    return -future_tolerance_s <= age <= max_age_s
+
+
+def sample_in_window(sampled, after, *, clock, inclusive_after=False,
+                     future_tolerance_s=0., max_age_s=None):
+    lower = after <= sampled if inclusive_after else after < sampled
+    if not lower:
+        return False
+    upper = clock()
+    if future_tolerance_s:
+        upper += future_tolerance_s
+    if not sampled <= upper:
+        return False
+    return max_age_s is None or clock() - sampled <= max_age_s
+
+
+def stack_pair_current(before, after, process_identity):
+    return bool(before.ready and after.ready and not before.error and not after.error
+                and before.names == after.names and before.process_identity
+                and before.process_identity == after.process_identity == process_identity)
+
+
 def native_ui_reader(reader, snap, size, *, watch=False, hud_entry=''):
     if not watch and not getattr(reader, '_h', 0):return lambda: None, ''
     names=set(snap.names)
@@ -692,7 +717,7 @@ class Il2CppUiStackReader:
         self.last_timing: dict[str, float] = {}
 
     def close(self) -> None:
-        with self._lock:
+        with self._read_gate, self._lock:
             self._native_epoch=getattr(self,'_native_epoch',0)+1
             self._hud_owner=None;self._hud_metadata={}
             h = self._h
@@ -1081,6 +1106,15 @@ class Il2CppUiStackReader:
     def read_inventory_ui(self,width,height,*,diagnostics=None):
         return self._read_mmml_window('inventory',diagnostics=diagnostics,size=(width,height))
 
+    def read_task_state(self, profile, *, diagnostics=None):
+        if profile not in {"fishing", "parttime", "noticeboard"}:
+            raise ValueError("unknown life task profile")
+        return self._read_mmml_window("task_state", profile=profile, diagnostics=diagnostics)
+
+    def read_fishing_state(self, width=None, height=None, *, inventory=False, diagnostics=None):
+        return self._read_mmml_window('fishing', size=(width, height) if width is not None else None,
+                                      inventory=inventory, diagnostics=diagnostics)
+
     def read_mmml_windows(self,*,diagnostics=None):
         return self._read_mmml_window('windows',diagnostics=diagnostics)
 
@@ -1210,6 +1244,10 @@ class Il2CppUiStackReader:
                         options={'framework_rva':scene_config()['typeinfo_rva']['FrameworkSingleton'],
                                  'presentation_rva':self._rva['PresentationSingleton'],**options}
                         if options.get('evidence') is None:options.pop('evidence',None)
+                    elif kind in {'task_state', 'fishing'}:
+                        from mm_assist.memory.readers.ui_tree import load_priority, default_priority_path
+                        options['framework_rva'] = load_priority(default_priority_path())['FrameworkSingleton']
+                        if kind == 'task_state':options['_profile'] = profile
                     elif kind in {'overlay','cash_shop','currency_wallet','quick_navigator'}:
                         options['presentation_rva']=self._rva['PresentationSingleton']
                     elif profile:options['_profile']=profile

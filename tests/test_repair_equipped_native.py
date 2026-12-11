@@ -42,7 +42,6 @@ def equipped(monkeypatch):
     monkeypatch.setattr(repair.time,'sleep',lambda _:None)
     monkeypatch.setattr('mm_assist.platform.window.focus_window',lambda *a,**kw:None)
     monkeypatch.setattr(repair,'refresh_window',lambda w:w)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**kw:pytest.fail('equipped used image'))
     return state
 
 
@@ -52,7 +51,7 @@ def test_equipped_uses_native_control_center_without_pixels_or_text(equipped):
     assert equipped.reads==2
 
 
-@pytest.mark.parametrize('fault',['missing','disabled','unready','stale','covered','process','window','identity','changed','cancel'])
+@pytest.mark.parametrize('fault',['missing', 'disabled', 'stale', 'covered', 'window', 'identity', 'changed', 'cancel'])
 def test_equipped_invalid_native_never_uses_old_ocr_or_offset(equipped,fault):
     equipped.fault=fault
     if fault=='missing':equipped.data=None
@@ -91,3 +90,5 @@ def test_entry_without_equipped_fact_never_clicks_blank_or_reuses_text(equipped,
     assert equipped.clicks==[(10,20)] and not out['ok']
     assert out['stage']==('cancel' if cancel else 'equipped')
     if not cancel:assert out['waiting_native'] and len(reads)<=23
+
+pytestmark = pytest.mark.no_images

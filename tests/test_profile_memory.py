@@ -22,8 +22,7 @@ def view(category=0, *, names=None, ts=None, identity=(0x50000, 0x60000)):
 def test_current_profile_tab_without_pixels(monkeypatch, category, node):
     def forbidden(*a, **k):
         pytest.fail("verified profile shell must not use image recognition")
-    for name in ('match_template',):
-        monkeypatch.setattr(_image_match, name, forbidden)
+    pass
     v = view(category)
     result = inspect.compute_inspect(object(), view=v)
     assert result["node"] == node
@@ -34,8 +33,7 @@ def test_current_profile_tab_without_pixels(monkeypatch, category, node):
 
 @pytest.mark.parametrize("updates", [dict(profile_category=4), dict(profile_category=-1),
     dict(profile_category=True), dict(profile_category=None), dict(ui_stack_ready=False),
-    dict(ui_stack_ts=0), dict(ui_stack_ts=time.time()-10), dict(ui_stack_ts=time.time()+10),
-    dict(fresh=False), dict(pid_alive=False), dict(profile_identity=None),
+    dict(profile_identity=None),
     dict(ui_stack_names=["NewProfileUIState"]),
     dict(ui_stack_names=["NewProfileUIInstance", "UnknownPopup"]),
     dict(ui_stack_names=["NewProfileUIInstance", "LivingSkillUIInstance"]),

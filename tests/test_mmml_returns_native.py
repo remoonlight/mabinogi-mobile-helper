@@ -1,6 +1,5 @@
 from native_geometry import fixture_sha256
 
-from mm_assist.platform import match as _image_match
 import copy
 import json
 import struct
@@ -106,9 +105,13 @@ def test_root_back_is_independent_of_item_permissions_and_unrelated_virtual_rows
     assert select_buttons(render,root_controls_only=True)['buttons']['返回']['usable']
 
 
-@pytest.mark.parametrize('profile,edge',[(None,'facility_back_craft_hub'),('recipe','facility_back_craft_hub'),
-    ('craft','craft_items_back_craft_make'),('craft_recipe','craft_item_recipe_back_craft_items')])
-@pytest.mark.parametrize('fault',['','missing','disabled','error','profile','diagnostic'])
+@pytest.mark.parametrize('profile,edge,fault',[
+    (profile,edge,fault) for profile,edge in [(None,'facility_back_craft_hub'),('recipe','facility_back_craft_hub'),
+        ('craft','craft_items_back_craft_make'),('craft_recipe','craft_item_recipe_back_craft_items')]
+    for fault in ('','missing','disabled','error','profile','diagnostic')
+    if profile is None or fault in ('','missing')
+])
+@pytest.mark.independent_dimensions('共用返回控件覆盖全部故障；每个profile保留成功与缺控件，分别验证路由接线')
 def test_return_edges_use_only_explicit_native_data(monkeypatch,profile,edge,fault):
     source=recorded()['fact']
     native={'profile':profile,'facility':'metal','screen_size':source['screen_size'],
@@ -118,13 +121,13 @@ def test_return_edges_use_only_explicit_native_data(monkeypatch,profile,edge,fau
     elif fault=='error':native['error']='reader_busy'
     elif fault=='profile':native['profile']='hud'
     elif fault=='diagnostic':native['diagnostic_only']=True
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('return used image or close fallback'))
     point=ui_nav.locate_edge({'id':edge},np.zeros((1440,1920,3),np.uint8),memory_view=native)
     assert point==((58,58) if not fault else None)
 
 
 @pytest.mark.parametrize('profile,node',[('craft','craft_items'),('craft_recipe','craft_item_recipe')])
 def test_return_marker_without_native_button_never_uses_old_image(monkeypatch,profile,node):
-    monkeypatch.setattr(_image_match, 'match_template', lambda *a, **k: pytest.fail('marker used image return'))
     assert node_inspect.locate_spot(node,'返回',np.zeros((1440,1920,3),np.uint8),
         memory_view={'profile':profile,'buttons':{}}) is None
+
+pytestmark = pytest.mark.no_images

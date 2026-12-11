@@ -44,8 +44,6 @@ def navigation(monkeypatch):
     monkeypatch.setattr(maps, '_grab_map_frame', lambda *a, **kw: (win, state.frame))
     monkeypatch.setattr(maps, 'snap', lambda *a, **kw: (win, state.frame, [], None))
     monkeypatch.setattr('mm_assist.safety.input.release_mouse_buttons', lambda: None)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **kw: pytest.fail('native town used image matching'))
     monkeypatch.setattr(maps, '_click', lambda *a, **kw: pytest.fail('no breadcrumb click'))
     monkeypatch.setattr(maps, '_drag_map', lambda *a, **kw: pytest.fail('no native drag'))
     def arrive(*a, **kw):
@@ -178,3 +176,5 @@ def test_invalid_town_memory_never_reaches_npc_without_visual_evidence(navigatio
                         lambda *a, **kw: {'ok': False, 'stage': 'unproven'})
     result = goto(n.win)
     assert not result['ok'] and n.state.arrivals == [] and n.state.clicks == []
+
+pytestmark = pytest.mark.no_images

@@ -1,6 +1,8 @@
 """生活技能格 → 详情物 → 寻找附近。流程结束=曾 stp=1 后新鲜主界面明确待机。"""
 
 from __future__ import annotations
+
+from mm_assist.memory.readers.ui_stack import sample_in_window
 from mm_assist.life_execute.ui_logic import UiTarget
 
 from mm_assist.life_plan.game_stop import operation_wall_time
@@ -65,6 +67,7 @@ def execute_skill_nearby(
     sid = str(skill_id or "").strip()
     detail = str(item_name or "").strip()
     out_name = str(output or "").strip()
+    action_stage = '前往钓鱼场' if sid == 'fish' else '寻找附近位置'
     from mm_assist.life_plan.node_inspect import LIFE_GRID_GATHER
     if not detail or not out_name or sid not in {key for name,key in LIFE_GRID_GATHER}:
         return ExecuteResult(ok=False, status="bad_skill", message="未知采集技能")
@@ -152,7 +155,8 @@ def execute_skill_nearby(
 
             def _one(stage: str, pt: tuple[int, int] | None) -> ExecuteResult | None:
                 err = click_spot(_click, pt, stage, on_progress=_prog,
-                    on_dispatch=kwargs.get("on_action_issued") if stage == "寻找附近位置" else None)
+                    wait_refresh=not (sid == 'fish' and kwargs.get('defer_completion') and stage == action_stage),
+                    on_dispatch=kwargs.get("on_action_issued") if stage == action_stage else None)
                 if err is not None:
                     return err
                 return None
@@ -215,7 +219,7 @@ def execute_skill_nearby(
                 fact=getattr(where,'mmml_view',None) or {}
                 if (not getattr(where,'stack_ready',False) or fact.get('profile')!='skill_detail'
                         or fact.get('skill_id')!=sid
-                        or not started<float(getattr(where,'stack_sampled_ts',0) or 0)<=time.time()+.05):
+                        or not sample_in_window(float(getattr(where,'stack_sampled_ts',0) or 0), started, clock=time.time, future_tolerance_s=.05)):
                     return '',{'ok':False,'error':'invalid_native_detail'}
                 return str(where.node),locate_find_nearby(image,root=root,memory_view=fact)
             detail_node,nearby=detail_hit(frame,captured_at) if layer=='detail' else ('',None)
@@ -248,7 +252,7 @@ def execute_skill_nearby(
                     return where if (getattr(where,'stack_ready',False)
                         and str(where.node) == 'gather_skill:'+sid
                         and fact.get('profile')=='skill' and fact.get('skill_id')==sid
-                        and captured_at < float(getattr(where,'stack_sampled_ts',0) or 0) <= time.time()+.05) else False
+                        and sample_in_window(float(getattr(where,'stack_sampled_ts',0) or 0), captured_at, clock=time.time, future_tolerance_s=.05)) else False
                 frame, item, error = skill_list.seek_item(frame,item,skill_id=sid,name=detail,
                     grab=_frame,drag=drag if kwargs.get('do_drag') is not None or (armed and win is not None) else None,
                     validate=validate,cancelled=list_cancelled,
@@ -278,7 +282,7 @@ def execute_skill_nearby(
             if fold_zh(actual) != fold_zh(expected):
                 return ExecuteResult(False, 'wrong_gather_detail',
                                      f'详情目标不符或未认出：{actual or "未知"}；需要{detail}')
-            err = _one("寻找附近位置", _client_of(nearby))
+            err = _one(action_stage, _client_of(nearby))
             if err:
                 return err
             return _wait_end()

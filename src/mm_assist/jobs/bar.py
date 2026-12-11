@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
+
 import ctypes
 import json
 import logging
@@ -906,7 +908,7 @@ def _action_readonly_ui_fine(ctx: JobContext, args: dict[str, Any]) -> dict[str,
         pass
 
 
-    stack_fresh = bool(stack.ready and not stack.error and -.05 <= time.time()-stack.sampled_ts <= 1.5)
+    stack_fresh = bool(stack.ready and not stack.error and native_sample_age_valid(time.time()-stack.sampled_ts))
     category = stack.craft_current_category if stack.craft_current_category is not None else stack.craft_category
     craft_present = any(name.startswith(('Crafting','Altering')) for name in stack.names)
     craft_open = None

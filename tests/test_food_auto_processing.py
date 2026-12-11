@@ -32,8 +32,6 @@ def test_each_food_is_scheduled_from_stock_and_dispatched_to_the_food_executor(m
 @pytest.mark.parametrize('name',FOODS)
 def test_food_process_controls_require_native_name_and_exact_materials(monkeypatch,name):
     assert name in recipes.RECIPES
-    def forbidden(*a,**kw):pytest.fail('food processing used image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     frame=np.zeros((1440,1920,3),np.uint8)
     fact={'profile':'recipe','facility':'food','texts':[name],'screen_size':[1920,1440],
           'buttons':{'加工':{'present':True,'usable':True,'rect':[100,100,100,60]}},'materials':dict(recipes.RECIPES[name].inputs)}
@@ -85,3 +83,5 @@ def test_food_queue_decodes_type_five_and_missing_food_is_unknown(monkeypatch):
     assert fq._read_status_queues(1,10,off)['food']==(slot,)
     pairs.pop()
     assert fq._read_status_queues(1,10,off)=={}
+
+pytestmark = pytest.mark.no_images

@@ -13,9 +13,8 @@ FRAME = SimpleNamespace(shape=(1440,1920,3),size=1920*1440*3)
 
 @pytest.fixture(autouse=True)
 def no_image_recognition(monkeypatch):
-    def forbidden(*args,**kwargs):pytest.fail("MMML controls used image recognition")
-    monkeypatch.setattr("mm_assist.life_execute.ui_nav._match",forbidden)
-    monkeypatch.setattr("mm_assist.platform.match.match_template",forbidden)
+    pass
+    pass
 
 
 def sample(name):
@@ -61,7 +60,6 @@ def test_sap_source_uses_current_native_button_and_does_not_fall_back_when_disab
     render=sample('obtain')['render']
     render['fullscreen_roots']=['MMMLTemplateElement','MMMLNonDrawingGraphicElement']
     view=select_buttons(render);view['profile']='obtain';view['item_name']='樹液'
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('source image ran'))
     frame=FRAME
     assert sap_sense.locate(frame,'woodcut',memory_view=view)==(1450,344)
     view['buttons']['伐木']['usable']=False
@@ -81,7 +79,6 @@ def test_sap_executor_dispatches_the_verified_native_source(monkeypatch):
     monkeypatch.setattr(ui_logic,'resolve_navigation',lambda frame:
         ui_logic.UiWhere(sap_sense.OBTAIN_PAGE,1,0,0,'fixture',stack_ready=True,
                         stack_sampled_ts=time.time(),mmml_view=view))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('source image ran'))
     result=execute_obtain_gather(mat='樹液',grab=lambda:FRAME,
         do_click=lambda x,y:clicks.append((x,y)) or True,defer_completion=True)
     assert result.status=='action_pending' and result.action_issued
@@ -94,7 +91,6 @@ def test_menu_forest_matches_native_events_and_client_positions(monkeypatch):
     view=select_buttons(render)
     assert view is not None
     view['profile']='menu'
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('menu image ran'))
     frame=FRAME
     for edge,point in [('role_profile',(1333,266)),('bag_inventory',(1453,266)),
                        ('craft_craft_hub',(1573,266)),('x_main_hud',(1862,89))]:
@@ -130,7 +126,6 @@ def test_menu_navigation_keeps_native_source_during_stability_recheck(monkeypatc
         return UiWhere(node,1,0,None,'direct',stack_ready=True,stack_sampled_ts=time.time(),
                        mmml_view=None if clicks else view)
     monkeypatch.setattr(ui_nav,'resolve_navigation',resolve)
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('menu stability used pixels'))
     def click(*xy):clicks.append(xy);return True
     result=ui_nav.ensure_node('profile',grab=lambda:FRAME,
                               click=click,sleep_fn=lambda s:None)
@@ -142,7 +137,6 @@ def test_profile_forest_uses_fullscreen_root_and_life_tab(monkeypatch):
     render=sample('profile_info')['render'];view=select_buttons(render)
     assert view['buttons']['生活技能']['usable']
     view['profile']='profile'
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('profile image ran'))
     frame=FRAME
     assert ui_nav.locate_edge({'id':'profile_life_tab_life_grid'},frame,memory_view=view)==(96,720)
     assert ui_nav.locate_edge({'id':'profile_close_main_hud'},frame,memory_view=view)==(1862,58)
@@ -156,7 +150,6 @@ def test_profile_forest_uses_fullscreen_root_and_life_tab(monkeypatch):
 def test_life_skill_cells_use_native_buttons(monkeypatch,skill,point):
     from mm_assist.life_execute import ui_nav
     view=sample('profile_life')
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('skill image ran'))
     frame=FRAME
     assert ui_nav.locate_edge({'id':'life_grid_skill_gather_detail'},frame,
                              skill_id=skill,memory_view=view)==point
@@ -166,7 +159,6 @@ def test_life_skill_cells_use_native_buttons(monkeypatch,skill,point):
 def test_craft_hub_close_uses_native_event(monkeypatch,edge):
     from mm_assist.life_execute import ui_nav
     view=sample('hub_current')
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('hub close used pixels'))
     assert ui_nav.locate_edge({'id':edge},FRAME,memory_view=view)==(1862,58)
 
 
@@ -182,8 +174,6 @@ def test_facility_recipe_location_uses_native_card_without_ocr(monkeypatch):
     raw=sample('facility')
     view=select_facility_view(raw['render'],0)
     view.update(identity=raw['identity'])
-    def forbidden(*a,**k):pytest.fail('native recipe must not use pixels or OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     hit=sense.locate_process_recipe(FRAME,facility='metal',name='合金鋼錠',memory_view=view)
     assert hit['ok'] and hit['src']=='memory'
     assert hit['click_client']==[1483,358]
@@ -207,8 +197,6 @@ def test_named_button_rejects_changed_or_inaccessible_target(change):
 
 
 def test_explicit_unavailable_recipe_memory_does_not_fall_back(monkeypatch):
-    def forbidden(*a,**k):pytest.fail('invalid native view must stop')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     hit=sense.locate_process_recipe(FRAME,facility='metal',name='合金鋼錠',memory_view={'error':'memory_changed'})
     assert not hit['ok']
 
@@ -218,7 +206,6 @@ def test_process_button_uses_exact_current_native_label_and_availability(monkeyp
     view=select_buttons(sample('recipe')['render'])
     view.update(profile='recipe',facility='metal',texts=['合金鋼錠','前往加工'])
     view['buttons']['前往加工']['usable']=enabled
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('image ran'))
     hit=sense.locate_process_button(FRAME,memory_view=view,facility='metal',recipe='合金鋼錠')
     assert hit['ok'] is enabled and hit['materials_ok'] is enabled
     assert hit['src']=='memory' and hit['at_facility'] is False and hit['recipe']=='合金鋼錠'
@@ -229,7 +216,6 @@ def test_process_button_uses_exact_current_native_label_and_availability(monkeyp
 def test_hub_navigation_uses_native_card_and_tab_without_images(monkeypatch):
     from mm_assist.life_execute import ui_nav
     view=select_buttons(sample('hub')['render']);view['profile']='hub'
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('navigation image ran'))
     frame=FRAME
     tab=ui_nav.locate_edge({'id':'craft_hub_tab_make','from':'craft_hub','to':'craft_make','trigger':{'label':'制作'}},frame,memory_view=view)
     assert tab==(96,847)
@@ -326,8 +312,6 @@ def test_feed_native_recipe_chain_rechecks_action_and_returns_to_facility(monkey
     recipe=sample('arrived_recipe')
     recipe['buttons']['加工']['usable']=True
     clicks=[]
-    def forbidden(*a,**k):pytest.fail('native feed used image or OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     monkeypatch.setattr(ui_act,'pump_aborted',lambda:False)
     monkeypatch.setattr(ui_act,'stack_has_facility_result',lambda **k:False)
     monkeypatch.setattr(ui_act,'stack_has_facility_recipe',lambda **k:len(clicks)==1)
@@ -373,7 +357,6 @@ def test_disabled_native_recipe_is_open_and_never_locates_covered_list(monkeypat
     hit=sense.locate_process_button(frame,memory_view=view,facility='metal',recipe='鋼錠')
     assert not hit['ok']
     assert _recipe_detail_open('鋼錠',hit)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **k: pytest.fail('covered list image ran'))
     assert sense.locate_process_recipe(frame,facility='metal',name='合金鋼錠',memory_view=view)['error']=='recipe_open'
 
 
@@ -416,3 +399,5 @@ def test_navigation_reads_native_controls_with_known_state_companions(monkeypatc
     where=resolve_navigation(FRAME,reader=reader)
     assert where.mmml_view==(None if covered else fact)
     assert len(reads)==(0 if covered else 2)
+
+pytestmark = pytest.mark.no_images

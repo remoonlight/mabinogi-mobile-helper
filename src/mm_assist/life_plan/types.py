@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 FacilityId = Literal["metal", "wood", "cloth", "medicine", "food"]
-PlanKind = Literal["repair", "claim", "feed", "gather"]
-GatherMode = Literal["process_mat", "skill"]
+PlanKind = Literal["repair", "claim", "feed", "gather", "fishing"]
+GatherMode = Literal["process_mat", "skill", "task"]
 
 TARGETS = ("合金鋼錠", "高級木材", "高級布料")
 FACILITY_ORDER: tuple[FacilityId, ...] = ("metal", "wood", "cloth", "medicine", "food")

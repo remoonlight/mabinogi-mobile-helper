@@ -17,14 +17,16 @@ def isolated():
     controller.reset_controller_for_tests()
 
 
-@pytest.mark.parametrize('amount', [20, 50, 80])
-def test_current_yield_keeps_ten_gathers_without_funding_feeds(amount):
+@pytest.mark.parametrize('amount,expected', [(20, 10), (50, 7), (80, 5)])
+def test_current_yield_limits_supply_to_shortage_without_funding_feeds(amount, expected):
     snap = LifeSnapshot(ok=True, items=stock())
     plan = planner.plan_life(snap, gather_yields={'鐵礦石': amount})
     assert len(plan) == 10
-    assert all(p.recipe == '鐵礦石' and p.gather_mode == 'process_mat' for p in plan)
+    assert all(p.kind == 'gather' for p in plan)
+    assert all(p.recipe == '鐵礦石' and p.gather_mode == 'process_mat' for p in plan[:expected])
+    assert all(p.gather_mode == 'skill' for p in plan[expected:])
     assert [p.id for p in plan] == [f'p{i}' for i in range(1, 11)]
-    assert all(f'按{amount}/次' in p.reason for p in plan)
+    assert all(f'按{amount}/次' in p.reason for p in plan[:expected])
 
 
 def test_unknown_tool_yield_keeps_ten_gathers_without_assumed_inventory():

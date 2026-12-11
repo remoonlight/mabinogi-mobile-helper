@@ -121,7 +121,6 @@ def flow(monkeypatch, *, fault='', mat='煤炭', inventory_identity=None):
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     def forbidden(*a, **k):
         pytest.fail('inventory flow requested pixels or OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
     def drag(*xy):
         drags.append(xy)
         state['dragged'] = True
@@ -232,7 +231,6 @@ def test_post_scroll_transient_model_change_rechecks_without_repeating_drag(monk
 
 
 def test_native_only_navigation_never_falls_back_to_images(monkeypatch):
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **k: pytest.fail('native navigation used images'))
     edge = {'id': 'main_hud_bag_inventory', 'from': 'main_hud', 'to': 'inventory'}
     assert ui_nav.locate_edge(edge, FRAME, native_only=True) is None
     native = {'profile': 'hud', 'screen_size': [1920, 1440], 'buttons': {'背包': button()}}
@@ -325,3 +323,5 @@ def test_native_recovery_verifies_hud_without_pixel_probe(monkeypatch):
     result=recover_once('need_verify',grab=lambda:FRAME,native_only=True,
                         press_esc=lambda:pytest.fail('already HUD sent Esc'))
     assert result['ok'] and not result['esc_sent']
+
+pytestmark = pytest.mark.no_images

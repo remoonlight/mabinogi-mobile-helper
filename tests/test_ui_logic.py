@@ -448,7 +448,6 @@ def test_locate_edge_craft_missing_evidence_returns_none(monkeypatch):
     import numpy as np
     from mm_assist.life_execute import ui_nav
 
-    monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: None)
     img = np.zeros((1440, 1920, 3), dtype=np.uint8)
     xy = ui_nav.locate_edge({"id": "system_menu_craft_craft_hub"}, img)
 
@@ -1181,3 +1180,5 @@ def test_node_from_mem_overlay_not_guessed():
     node, tab = ui_logic.node_from_mem(v)
     assert node == "overlay"
     assert tab == ""
+
+pytestmark = pytest.mark.no_images

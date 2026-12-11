@@ -21,6 +21,8 @@ def test_background_startup_uses_bounded_base_warmup(monkeypatch):
 
 def test_inventory_stack_survives_missing_location_reader(monkeypatch):
     mon = SceneMonitor(load_config())
+    from mm_assist.memory.readers.game_phase import GamePhase
+    monkeypatch.setattr(mon, '_read_game_phase', lambda win: GamePhase('in_game'))
     mon._mem = SimpleNamespace(read=lambda **k: None, last_error="pending", resolving=False)
     mon._scene_mem = SimpleNamespace(read=lambda **k: None, _cache=None, _pause_resolve=False, resolving=False)
     monkeypatch.setattr(mon, "_stack_snap", lambda: UiStackSnap(names=["EquipmentInventoryUIInstance"], ready=True, line="背包"))

@@ -1,6 +1,8 @@
 """逐帧查找技能列表：每段下翻独立核对，停稳后才返回可点目标。"""
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid, sample_in_window
+
 import time
 from mm_assist.life_plan.game_stop import operation_monotonic
 
@@ -17,8 +19,8 @@ def verify_closed_list(where, *, frame_started_at):
     now = time.time()
     sampled = float(getattr(where, 'stack_sampled_ts', 0) or 0)
     if (not getattr(where, 'stack_ready', False)
-            or not 0 <= now - frame_started_at <= 16
-            or not frame_started_at < sampled <= now):
+            or not native_sample_age_valid(now - frame_started_at, max_age_s=16, future_tolerance_s=0)
+            or not sample_in_window(sampled, frame_started_at, clock=lambda: now)):
         return
     names = set(getattr(where, 'stack_names', ()) or ())
     shell = {'HudUIStepState', 'TutorialTooltipUIState'}
@@ -113,7 +115,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
         common = set(before) & set(after)
         if any(after[n] < before[n]-max(20, int(size[0]*.02)) for n in common):
             return True
-        catalog = items_for_skill(skill_id, root=root)
+        catalog = items_for_skill(skill_id, root=root, **options())
         old = [catalog.index(n) for n in before if n in catalog]
         new = [catalog.index(n) for n in after if n in catalog]
         return bool(not common and old and new and min(new) > max(old))
@@ -197,7 +199,7 @@ def seek_item(frame, item, *, skill_id, name, grab, drag=None, validate=None,
                 continue
             if not before or (item.get('scroll_plan') or {}).get('direction') != 'down':
                 return fail('item_not_visible', '新画面无完整行图或向下依据，不拖动')
-            (x,y0),(_,y1) = item_list_scroll_drag_points(frame, step=step)
+            (x,y0),(_,y1) = item_list_scroll_drag_points(frame, step=step, **options())
             try:
                 sent = stage_click(stage, lambda *_: drag(x,y0,x,y1), x,y0)
             except Exception as exc:

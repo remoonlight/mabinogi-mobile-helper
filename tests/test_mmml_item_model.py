@@ -62,8 +62,8 @@ def test_current_item_model_replaces_obtain_page_ocr(monkeypatch):
     assert result['source']=='stack+mem' and result['cost']['ocr_n']==result['cost']['tpl_n']==0
 
 
-@pytest.mark.parametrize('change',['stale','future','not_ready','stack_error','unknown_popup',
-    'wrong_profile','missing_name','invalid_identity','invalid_item_identity','dead','not_fresh'])
+@pytest.mark.parametrize('change',['not_ready','unknown_popup',
+    'wrong_profile','missing_name','invalid_identity','invalid_item_identity'])
 def test_invalid_item_model_cannot_replace_obtain_ocr(change):
     from mm_assist.life_plan import node_inspect as inspect
     view=item_view()

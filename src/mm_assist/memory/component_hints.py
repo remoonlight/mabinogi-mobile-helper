@@ -62,7 +62,7 @@ def prepare_hints(pid: int) -> bool:
         try:
             row = json.loads((ROOT / "logs/life_component_hints.json").read_text(encoding="utf-8"))
             return row.get("pid") == pid and row.get("birth") == birth and all(
-                int(row.get("components", {}).get(k, 0)) > 0 for k in ("bag", "facilities"))
+                int(row.get("components", {}).get(k, 0)) > 0 for k in ("facilities",))
         except (OSError, ValueError, TypeError):
             return False
     if ready():

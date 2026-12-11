@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
+
 import contextvars
 import json
 import logging
@@ -673,7 +675,7 @@ def _active_stack(view, identity, size):
         age = time.time() - float(_view_field(view, "ui_stack_ts") or 0)
     except (TypeError, ValueError):
         return None
-    if not -0.05 <= age <= 1.5 or _view_field(view, "ui_stack_error"):
+    if not native_sample_age_valid(age) or _view_field(view, "ui_stack_error"):
         return None
     if (not isinstance(identity, (tuple, list)) or len(identity) != size
             or any(type(p) is not int or p < 0x10000 for p in identity)):
@@ -764,7 +766,7 @@ def _obtain_node_from_view(view: Any) -> str:
 
 def _skill_node_from_view(view,frame=None):
     from mm_assist.memory.readers.ui_stack import LIVING_SKILL_STACK_NAMES,LIVING_SKILL_DETAIL_STACK_NAMES
-    from mm_assist.memory.readers.living_skill_ui import SKILL_NAMES
+    from mm_assist.memory.readers.living_skill_ui import SKILL_NAMES,SKILL_DETAIL_ACTIONS
     native=_view_field(view,'mmml_view') or {}
     detail=native.get('profile')=='skill_detail'
     if native.get('profile') not in {'skill','skill_detail'} or native.get('skill_id') not in SKILL_NAMES:return ''
@@ -775,7 +777,8 @@ def _skill_node_from_view(view,frame=None):
         item=native.get('item_name')
         try:
             import math
-            button=native['buttons']['尋找附近位置'];x,y,w,h=button['rect'];sw,sh=native['screen_size']
+            caption=SKILL_DETAIL_ACTIONS.get(native['skill_id'],'尋找附近位置')
+            button=native['buttons'][caption];x,y,w,h=button['rect'];sw,sh=native['screen_size']
             native_button=(button['present'] is True and type(button['usable']) is bool
                 and all(type(button[key]) is int and button[key]>=0x10000 for key in ('control','graphic'))
                 and all(math.isfinite(v) for v in (x,y,w,h,sw,sh))

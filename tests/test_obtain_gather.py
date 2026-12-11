@@ -7,7 +7,6 @@ import json
 from types import SimpleNamespace as NS
 
 from native_geometry import recorded_geometry
-from mm_assist.platform import match as _image_match
 import pytest
 
 from mm_assist.config import ROOT
@@ -18,11 +17,6 @@ from mm_assist.life_plan.execute import try_execute
 from mm_assist.life_plan.types import PlanItem
 
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    def forbidden(*args, **kwargs):
-        pytest.fail('native sap recognition used pixels')
-    monkeypatch.setattr(_image_match, 'match_template', forbidden)
 
 
 def test_sap_repeated_plan_leaves_inventory_for_softwood_recipe(monkeypatch):
@@ -268,3 +262,5 @@ def test_sap_unverified_recipe_does_not_open_material(monkeypatch, sap_frames, s
     assert result.status == 'nav_verify_timeout'
     assert clicks == [(1690, 355)]
     ui_nav.reset_edge_memo_for_tests()
+
+pytestmark = pytest.mark.no_images

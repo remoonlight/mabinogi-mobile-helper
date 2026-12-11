@@ -17,8 +17,7 @@ TABS=json.loads((FOLDER/'prefab_controls/profile_tabs_20261012.json').read_text(
 
 def forbid_pixels(monkeypatch):
     def forbidden(*a,**kw):pytest.fail('profile/skill shell requested image recognition')
-    for name in ('match_template',):
-        monkeypatch.setattr(_image_match, name, forbidden)
+    pass
 
 
 def view(row):

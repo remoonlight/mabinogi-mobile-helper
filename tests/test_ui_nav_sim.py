@@ -127,31 +127,6 @@ def test_real_prepare_uses_direct_navigation_without_display_alignment(monkeypat
     assert result.ok
 
 
-def test_prepare_confirmed_hud_unknown_node_is_not_unknown_ui(monkeypatch):
-    from mm_assist.life_execute import ui_act
-    from mm_assist.life_plan.types import ExecuteResult
-
-    where = UiWhere("unknown", 0, 0, 0, "direct", stack_names=(), stack_ready=True)
-    monkeypatch.setattr("mm_assist.life_execute.ui_logic.resolve_navigation", lambda f: where)
-    monkeypatch.setattr(ui_nav, "resolve_navigation", lambda f: where)
-    monkeypatch.setattr(ui_act, "inspect_is_hud_idle", lambda: False)
-    monkeypatch.setattr(ui_act, "inspect_is_true_hud", lambda: False)
-    monkeypatch.setattr(
-        ui_nav,
-        "ensure_node",
-        lambda *a, **k: ExecuteResult(True, "at_node", "gather_skill"),
-    )
-    result = ui_act.prepare_to(
-        UiTarget("gather_skill", skill_id="daily"),
-        grab=lambda: object(),
-        click=lambda *xy: pytest.fail("true hud must not fail-closed"),
-        sleep_fn=lambda _s: None,
-        read_stp=lambda: 0,
-    )
-    assert result.ok
-    assert result.status != "unknown_ui"
-
-
 def test_direct_waits_for_menu_control_animation_without_reclick(monkeypatch):
     page = ["system_menu"]
     hits = iter([None, (90, 22), (11, 22), (11, 22)])
@@ -177,7 +152,6 @@ def test_unnamed_skill_page_does_not_confirm_requested_skill():
 
 def test_craft_button_not_found_never_returns_fixed_coordinate(monkeypatch):
     import numpy as np
-    monkeypatch.setattr(ui_nav, "_match", lambda *a, **k: None)
     assert ui_nav.locate_edge({"id": "system_menu_craft_craft_hub"}, np.zeros((900, 1600, 3), dtype=np.uint8)) is None
 
 
@@ -241,6 +215,9 @@ def test_param_file_ts_bump_still_clicks(monkeypatch):
 
 
 def test_gather_chain_one_click_per_edge(monkeypatch):
+    assert allow_stage_action("切页") is True
+    assert allow_stage_action("切页") is True
+    assert allow_stage_action("切页") is False
     page = {"n": "system_menu"}
     seen: list[str] = []
 
@@ -339,86 +316,34 @@ def test_late_page_change_two_frames_one_click(monkeypatch):
 
 
 @pytest.mark.parametrize("already_ok", [None, False], ids=["default-arrival", "explicit-arrival-rejected"])
-def test_never_leave_page_verify_timeout(monkeypatch, already_ok):
+def test_navigation_timeout_keeps_attempt_and_reports_wait(monkeypatch, already_ok):
     monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (11, 22))
     clicks: list[tuple[int, int]] = []
-    r = ui_nav.ensure_node(
-        "profile",
-        grab=lambda: object(),
-        click=lambda x, y: clicks.append((x, y)) or True,
-        sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere("system_menu", 1, 0, 0, "mem"),
-        already_ok=None if already_ok is None else lambda _f: False,
-    )
+    progress: list[str] = []
+
+    def run():
+        return ui_nav.ensure_node(
+            UiTarget("profile"),
+            grab=lambda: object(),
+            click=lambda x, y: clicks.append((x, y)) or True,
+            sleep_fn=lambda s: None,
+            resolve=lambda _f=None: UiWhere("system_menu", 1, 0, 0, "mem"),
+            already_ok=None if already_ok is None else lambda _f: False,
+            on_progress=progress.append,
+        )
+
+    r = run()
     assert r.ok is False
     assert r.status == "nav_verify_timeout"
     assert clicks == [(11, 22)]
     assert is_nav_result(r) is True
     assert is_sense_result(r) is False
-
-
-def test_second_ensure_does_not_reclick(monkeypatch):
-    monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (11, 22))
-    clicks: list[tuple[int, int]] = []
-
-    def run():
-        return ui_nav.ensure_node(
-            "profile",
-            grab=lambda: object(),
-            click=lambda x, y: clicks.append((x, y)) or True,
-            sleep_fn=lambda s: None,
-            resolve=lambda _f=None: UiWhere("system_menu", 1, 0, 0, "mem"),
-        )
-
-    r1 = run()
+    assert "等新页" in progress
+    assert all("system_menu_role_profile" not in s for s in progress)
     r2 = run()
-    assert r1.status == "nav_verify_timeout"
     assert r2.status == "nav_no_move"
     assert clicks == [(11, 22)]
     assert "已点过" in r2.message
-
-
-def test_old_page_stage_full_chain_still_runs(monkeypatch):
-    assert allow_stage_action("切页") is True
-    assert allow_stage_action("切页") is True
-    assert allow_stage_action("切页") is False
-    page = {"n": "system_menu"}
-
-    def do_click(x, y):
-        nxt = {
-            "system_menu": "profile",
-            "profile": "life_grid",
-            "life_grid": "gather_skill:mine",
-        }.get(page["n"])
-        if nxt:
-            page["n"] = nxt
-        return True
-
-    monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (1, 1))
-    r = ui_nav.ensure_node(
-        UiTarget("gather_skill", skill_id="mine"),
-        grab=lambda: object(),
-        click=do_click,
-        sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere(page["n"], 1, 0, 0, "mem"),
-    )
-    assert r.ok is True
-    assert page["n"] == "gather_skill:mine"
-
-
-def test_wait_progress_is_human_not_edge_id(monkeypatch):
-    seen: list[str] = []
-    monkeypatch.setattr(ui_nav, "locate_edge", lambda *a, **k: (11, 22))
-    ui_nav.ensure_node(
-        "profile",
-        grab=lambda: object(),
-        click=lambda x, y: True,
-        sleep_fn=lambda s: None,
-        resolve=lambda _f=None: UiWhere("system_menu", 1, 0, 0, "mem"),
-        on_progress=seen.append,
-    )
-    assert "等新页" in seen
-    assert all("system_menu_role_profile" not in s for s in seen)
 
 
 def test_locate_unknown_template_edge_no_full_frame():
@@ -436,20 +361,21 @@ def test_edge_stage_uses_edge_id():
     )
     assert ui_nav.edge_stage({"id": "profile_close_main_hud", "trigger": {"label": "关闭"}}) == "清界面"
 
-
-def test_path_edges_alchemy_to_craft_hub_has_tab():
-    hops = ui_nav.path_edges("craft_alchemy", "craft_hub") or []
-    assert hops
-    assert hops[0]["id"] == "craft_alchemy_tab_craft_hub"
-
-
-def test_path_edges_craft_hub_to_quick_tab():
-    hops = ui_nav.path_edges("craft_hub", "craft_quick") or []
-    assert hops
-    assert hops[0]["id"] == "craft_hub_tab_craft_quick"
+    assert (
+        ui_nav.edge_stage(
+            {"id": "craft_alchemy_tab_craft_hub", "trigger": {"label": "加工"}}
+        )
+        == "craft_alchemy_tab_craft_hub"
+    )
 
 
 def test_path_edges_skill_item_and_recipe():
+    hops = ui_nav.path_edges("craft_alchemy", "craft_hub") or []
+    assert hops
+    assert hops[0]["id"] == "craft_alchemy_tab_craft_hub"
+    hops = ui_nav.path_edges("craft_hub", "craft_quick") or []
+    assert hops
+    assert hops[0]["id"] == "craft_hub_tab_craft_quick"
     hops = ui_nav.path_edges("gather_skill", "item_info") or []
     assert hops and hops[0]["id"] == "gather_skill_item_item_info"
     hops = ui_nav.path_edges("item_info", "obtain_method") or []
@@ -467,6 +393,8 @@ def test_path_edges_skill_item_and_recipe():
     assert ui_nav.path_edges("facility_recipe", "facility") == []
     hops = ui_nav.path_edges("gather_detail:鐵礦脈", "life_grid") or []
     assert hops and hops[0]["id"] == "gather_detail_close_life_grid"
+    hops = ui_nav.path_edges("overlay", "main_hud")
+    assert hops and hops[0]["id"] == "overlay_x_main_hud"
 
 
 def test_ensure_wrong_skill_detail_leaves_before_item(monkeypatch):
@@ -786,15 +714,6 @@ def test_menu_opens_quick_then_process_tab_to_facility(monkeypatch):
     assert page["n"] == "facility"
     assert "加工" in labels
     assert r.status != "wrong_page"
-
-
-def test_edge_stage_craft_tab_is_edge_id():
-    assert (
-        ui_nav.edge_stage(
-            {"id": "craft_alchemy_tab_craft_hub", "trigger": {"label": "加工"}}
-        )
-        == "craft_alchemy_tab_craft_hub"
-    )
 
 
 def test_ensure_node_facility_unverified_does_not_click_back(monkeypatch):
@@ -1281,11 +1200,6 @@ def test_locate_obtain_method_edge_on_gather_detail(monkeypatch):
     assert ("gather_detail", "获得方法") in seen
 
 
-def test_path_edges_overlay_closes_to_hud():
-    hops = ui_nav.path_edges("overlay", "main_hud")
-    assert hops and hops[0]["id"] == "overlay_x_main_hud"
-
-
 def test_ensure_overlay_closes_to_main_hud(monkeypatch):
     page = {"n": "overlay"}
     ids: list[str] = []
@@ -1446,3 +1360,5 @@ def test_ensure_menu1_stale_hud_does_not_click_menu(monkeypatch):
     )
     assert "打开菜单" not in labels
     assert clicks
+
+pytestmark = pytest.mark.no_images

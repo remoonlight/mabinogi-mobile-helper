@@ -34,8 +34,6 @@ def recorded(request, monkeypatch):
         data.update({address+i: value for i, value in enumerate(struct.pack(fmt, *values))})
     monkeypatch.setattr(process, 'read_mem', read)
     monkeypatch.setattr(map_ui, 'resolve_klass', lambda *args: source['uiapi_class'])
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **kw: pytest.fail('map close used image'))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('map close used image backend'))
     return NS(source=source, put=put, read=read)
 
 
@@ -114,6 +112,7 @@ def test_formal_navigation_pairs_current_map_title_and_close(recorded, monkeypat
 @pytest.mark.parametrize('native_only', [False, True])
 @pytest.mark.parametrize('fact', [None, {}, {'profile':'hud'}, {'profile':'map_controls','src':'diagnostic'}])
 def test_map_close_without_bound_native_fact_has_no_image_fallback(monkeypatch, native_only, fact):
-    monkeypatch.setattr(ui_nav, '_match', lambda *a, **kw: pytest.fail('unready map close used image'))
     assert ui_nav.locate_edge(EDGE, NS(shape=(1440,1920,3), size=1440*1920*3),
         memory_view=fact, native_only=native_only) is None
+
+pytestmark = pytest.mark.no_images

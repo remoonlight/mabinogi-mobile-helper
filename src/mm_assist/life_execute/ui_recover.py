@@ -1,6 +1,8 @@
 """独立 Esc 脱困：每次一次，等待两秒后重新认页，不复用失败导航。"""
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import sample_in_window
+
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -53,8 +55,7 @@ def recover_once(
 
     def fresh(where, *, after=0.0):
         sampled = float(getattr(where, 'stack_sampled_ts', 0) or 0)
-        return (where.stack_ready and after < sampled <= time.time()
-                and time.time() - sampled <= 16.0
+        return (where.stack_ready and sample_in_window(sampled, after, clock=time.time, max_age_s=16.0)
                 and not input_blocking_layers(where.stack_names))
 
     def hud(where, frame):

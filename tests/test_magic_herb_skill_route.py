@@ -64,13 +64,15 @@ def stock(crystals):
             **dict.fromkeys(CRYSTAL_VARIANTS, 201), '光輝結晶': crystals, '魔力藥草': 0}
 
 
-@pytest.mark.parametrize('crystals,measured', [(0, None), (195, None), (195, 20)])
-def test_magic_herb_supply_fills_ten_slots_and_uses_measured_yield(crystals, measured):
+@pytest.mark.parametrize('crystals,measured,expected', [(0, None, 10), (195, None, 3), (195, 20, 1)])
+def test_magic_herb_supply_respects_shortage_and_uses_measured_yield(crystals, measured, expected):
     items = stock(crystals)
     plan = planner.plan_life(LifeSnapshot(ok=True, items=items, facility_slot_caps={}),
                             gather_yields={} if measured is None else {'魔力藥草': measured})
-    assert len(plan) == 10 and all(p.recipe == '魔力藥草' for p in plan)
-    assert all(f'按{8 if measured is None else measured:g}/次' in p.reason for p in plan)
+    assert len(plan) == 10
+    assert all(p.recipe == '魔力藥草' and p.gather_mode == 'process_mat' for p in plan[:expected])
+    assert all(p.gather_mode == 'skill' for p in plan[expected:])
+    assert all(f'按{8 if measured is None else measured:g}/次' in p.reason for p in plan[:expected])
     assert recipes.gather_click_yield('魔力藥草') == 8
     assert items['魔力藥草'] == 0 and all(p.kind == 'gather' for p in plan)
 

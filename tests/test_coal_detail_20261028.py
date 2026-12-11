@@ -13,8 +13,7 @@ CURRENT = 'tests/fixtures/process_stance/coal_detail_20261028.png'
 OLD = 'tests/fixtures/life_faults_20261024/coal_detail.png'
 
 
-@pytest.mark.parametrize('path', [CURRENT, OLD])
-@pytest.mark.parametrize('display_node', ['gather_detail', 'gather_detail:煤炭礦脈', 'gather_skill:mine'])
+@pytest.mark.parametrize('path,display_node', [(path,node) for path in (CURRENT,OLD) for node in ('gather_detail','gather_detail:煤炭礦脈','gather_skill:mine') if path==CURRENT or node=='gather_detail:煤炭礦脈'])
 def test_coal_actual_popup_reaches_nearby_without_ocr(monkeypatch, path, display_node):
     from mm_assist.life_execute.skill_nearby import execute_skill_nearby
 

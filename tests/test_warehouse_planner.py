@@ -57,7 +57,8 @@ def test_partial_stored_raw_materials_reduce_slot_supply_gap():
     snap = stored(reserves(合金鋼錠=99, 鋼錠=3), {'銅礦石': 14, '煤炭': 8})
     plan = planner.plan_life(snap)
     supply = [p for p in plan if p.gather_mode == 'process_mat']
-    assert supply and all(p.recipe == '銅礦石' and p.reason == '缺銅礦石×1' for p in supply)
+    copper = [p for p in supply if p.recipe == '銅礦石']
+    assert len(copper) == 1 and copper[0].reason == '缺銅礦石×1'
     assert not any(p.kind == 'feed' and p.recipe == '合金鋼錠' for p in plan)
 
 

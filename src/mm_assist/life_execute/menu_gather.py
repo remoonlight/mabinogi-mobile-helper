@@ -1,3 +1,4 @@
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid
 from mm_assist.life_execute.ui_logic import UiTarget
 from mm_assist.life_plan.types import ExecuteResult
 
@@ -47,7 +48,7 @@ def execute_menu_gather(cfg=None, win=None, *, mat, skill='', detail='', items=N
                 native = getattr(where, 'mmml_view', None) or {}
                 if (not getattr(where, 'stack_ready', False) or where.node != 'gather_skill:' + sid
                         or native.get('profile') != 'skill' or native.get('skill_id') != sid
-                        or not 0 <= time.time() - getattr(where, 'stack_sampled_ts', 0) <= 3):
+                        or not native_sample_age_valid(time.time() - getattr(where, 'stack_sampled_ts', 0), max_age_s=3, future_tolerance_s=0)):
                     return ExecuteResult(False, 'item_list_unknown', '采集菜单尚未读就绪，不查找物品')
                 views.append(native)
             if views[0] != views[1]:

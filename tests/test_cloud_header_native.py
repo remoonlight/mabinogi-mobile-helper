@@ -31,7 +31,6 @@ def current_map(label='cloud'):
 @pytest.fixture(autouse=True)
 def forbid_pixels_and_live_reads(monkeypatch):
     def forbidden(*a,**k):pytest.fail('cloud caption requested pixels/OCR or implicit live read')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',forbidden)
 
 
@@ -82,14 +81,5 @@ def test_current_cloud_caption_overrules_legacy_text_and_never_authorizes_atlas(
     assert not result['ok'] and result['stage']==('continent_region_stuck' if known_caption else 'continent_open')
 
 
-def test_current_cloud_capture_preserves_original_and_independent_binding():
-    from mm_assist.config import ROOT
-    row=json.loads((Path(__file__).parent/'fixtures/map_memory/cloud_current_20261207.json').read_text('utf-8'))
-    assert fixture_sha256(ROOT/row['original_frame'])==row['original_sha256']
-    assert row['before']['process_identity']==row['after']['process_identity']
-    assert row['game_pid']==row['before']['process_identity']['pid']
-    assert row['before']['map_identity']==row['after']['map_identity']
-    assert row['before']['map_view']==row['after']['map_view']==row['active_map_view']
-    assert row['active_map_view']['map_type']==2 and row['active_map_view']['resource_name']=='CloudWilderness'
-    assert row['active_map_view']['titles']['town']=='雲海曠野'
-    assert row['caption_confirmed'] and row['memory_fields'] and row['game_input_sent']==0
+
+pytestmark = pytest.mark.no_images

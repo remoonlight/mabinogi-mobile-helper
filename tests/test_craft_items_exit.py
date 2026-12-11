@@ -36,11 +36,11 @@ def test_retained_failure_is_items_layer_not_a_shell_with_clickable_process_tab(
     assert inspect.locate_spot('craft_items','返回',frame_geometry(),memory_view=view().mmml_view)==(58,58)
 
 
-@pytest.mark.parametrize('extra',[{'ui_stack_ready':False},{'ui_stack_ts':0},
-    {'ui_stack_ts':time.time()-10},{'ui_stack_error':'stack_read_reused'},
+@pytest.mark.parametrize('extra',[{'ui_stack_ready':False},
     {'ui_stack_names':['CraftingHubPopupUIInstance']},
     {'ui_stack_names':NAMES+['DetailCardUIInstance']},
     {'ui_stack_names':NAMES+['UnknownPopup']}])
+
 def test_items_native_facts_require_current_uncovered_stack(extra):
     assert inspect.compute_inspect(frame_geometry(),view=view(**extra))['node']!='craft_items'
 

@@ -18,6 +18,10 @@ from mm_assist.platform.window import WindowInfo, focus_window, is_foreground
 
 log = logging.getLogger(__name__)
 
+
+class ClickPointerMoved(RuntimeError):
+    pass
+
 _MOUSE_SAFETY_INSTALLED = False
 _INPUT_HUD_HWND = 0
 _INPUT_HUD_RESTORE = False
@@ -668,6 +672,7 @@ def click_client(
     refocus: bool = False,
     hold_s: float | None = None,
     transition_id: str | None = None,
+    before_down=None,
 ) -> bool:
     from mm_assist.safety.readonly import deny_input
 
@@ -692,6 +697,8 @@ def click_client(
     from mm_assist.safety.lease import ACTION_CLICK, in_test_mode
 
     m = normalize_input_method(method, default="sendinput")
+    if before_down is not None and m not in ('sendinput', 'si'):
+        raise RuntimeError('click_target_guard_requires_sendinput')
     cx, cy = require_valid_client_xy(win, cx, cy)
     from mm_assist.life_plan.live_test import record_input, check_input_deadline
 
@@ -739,7 +746,7 @@ def click_client(
                          win.hwnd, cx, cy, current.left, current.top, sx, sy)
                 log.info("click pointer before_down=%s expected=(%s,%s)", pointer, sx, sy)
                 if max(abs(pointer[0] - sx), abs(pointer[1] - sy)) > 2:
-                    raise RuntimeError("click_pointer_moved: yield to mouse input")
+                    raise ClickPointerMoved("click_pointer_moved: yield to mouse input")
                 trace.sample('before_down', sx, sy)
                 _require_pointer_geometry(current)
                 if foreground_input_enabled(win.hwnd):
@@ -753,12 +760,21 @@ def click_client(
                 if op_cancelled():
                     raise AbortRequested('user abort')
                 check_input_deadline(input_deadline)
+                if before_down is not None and before_down() is not True:
+                    raise RuntimeError('click_target_changed: current target is unavailable')
+                if before_down is not None:
+                    check_input_deadline(input_deadline)
+                    _check_abort_after_verified_frame()
+                    if op_cancelled():
+                        raise AbortRequested('user abort')
+                    if not is_foreground(win.hwnd):
+                        raise RuntimeError('click_focus_lost: game lost focus during target check')
                 # The stack/frame recheck can take time. Reuse neither the
                 # old cursor position nor the old window geometry afterward.
                 _require_pointer_geometry(current)
                 pointer = win32gui.GetCursorPos()
                 if max(abs(pointer[0] - sx), abs(pointer[1] - sy)) > 2:
-                    raise RuntimeError('click_pointer_moved: yield to mouse input')
+                    raise ClickPointerMoved('click_pointer_moved: yield to mouse input')
                 require_game_point(win.hwnd, sx, sy)
                 _check_focus_deadline(focus_deadline)
                 _send_mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_ABSOLUTE, sx, sy)
@@ -986,13 +1002,18 @@ def install_mouse_safety() -> None:
             pass
 
 
-def press_vk(vk: int, *, hwnd: int | None = None, win: WindowInfo | None = None) -> None:
+def press_vk(vk: int, *, hwnd: int | None = None, win: WindowInfo | None = None,
+             until=None, max_hold_s: float = 8., cancelled=None) -> None:
     """SendInput 虚拟键（需前台焦点场景；如 Escape=0x1B）。"""
     from mm_assist.safety.readonly import deny_input
 
     deny_input("press_vk")
     if sys.platform != "win32":
         raise RuntimeError("press_vk only on Windows")
+    if until is not None:
+        import math
+        if not callable(until) or not math.isfinite(max_hold_s) or not 0 < max_hold_s <= 8:
+            raise ValueError('key_hold requires a predicate and at most 8 seconds')
     from mm_assist.safety.lease import (
         ACTION_KEY,
         NotAuthorized,
@@ -1022,15 +1043,14 @@ def press_vk(vk: int, *, hwnd: int | None = None, win: WindowInfo | None = None)
         deadline = record_input(win, 'key', [int(vk)])
         _guard_before_input(ACTION_KEY, win, method='sendinput')
         if not is_foreground(win.hwnd):
-            raise RuntimeError('click_focus_lost: Esc requires foreground game')
-        # 同客户区、新鲜就绪栈、输入所有者和租约；Esc 不抢前台。
+            raise RuntimeError('click_focus_lost: key requires foreground game')
         _refresh_same_client_size(win)
         check_input_deadline(deadline)
         check_abort()
         if op_cancelled():
             raise AbortRequested('user abort')
         if not is_foreground(win.hwnd):
-            raise RuntimeError('click_focus_lost: game lost focus before Esc')
+            raise RuntimeError('click_focus_lost: game lost focus before key')
     elif in_test_mode():
         if not h:
             raise NotAuthorized("press_vk 测试模式需要 hwnd/租约")
@@ -1040,11 +1060,40 @@ def press_vk(vk: int, *, hwnd: int | None = None, win: WindowInfo | None = None)
             ACTION_KEY, int(h or 0), require_foreground=False, method="sendinput"
         )
 
-    _send_key(int(vk))
+    if until is None:
+        _send_key(int(vk))
+    else:
+        if win is None:
+            raise RuntimeError('key_hold requires the current game window')
+        def check_held():
+            check_abort()
+            if op_cancelled() or cancelled is not None and cancelled():
+                raise AbortRequested('user abort')
+            check_input_deadline(deadline)
+            require_action(ACTION_KEY, int(win.hwnd), require_foreground=True, method='sendinput')
+            if not is_foreground(win.hwnd):
+                raise RuntimeError('click_focus_lost: game lost focus during key hold')
+            _refresh_same_client_size(win)
+        check_held()
+        if until():
+            return
+        check_held()
+        def hold():
+            end = time.monotonic()+max_hold_s
+            while True:
+                check_held()
+                done = until()
+                check_held()
+                if done:
+                    return
+                if time.monotonic() >= end:
+                    raise RuntimeError(f'key_hold_timeout: movement stopped after {max_hold_s:g} seconds without target')
+                time.sleep(.025)
+        _send_key(int(vk), while_held=hold)
     _stamp_sendinput_heartbeat()
 
 
-def _send_key(vk: int) -> None:
+def _send_key(vk: int, *, while_held=None) -> None:
     """Win32 INPUT 的联合体必须包含 MOUSEINPUT，不能传短键盘结构。"""
     INPUT_KEYBOARD = 1
     KEYEVENTF_KEYUP = 0x0002
@@ -1074,7 +1123,10 @@ def _send_key(vk: int) -> None:
     if user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(INPUT)) != 1:
         raise RuntimeError('click_key_failed: key down was not dispatched')
     try:
-        time.sleep(0.05)
+        if while_held is None:
+            time.sleep(0.05)
+        else:
+            while_held()
     finally:
         if user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(INPUT)) != 1:
             raise RuntimeError('click_key_failed: key up was not dispatched')
@@ -1097,6 +1149,8 @@ def drag_client(
     duration_s: float = 0.35,
     end_hold_s: float = 0.0,
     transition_id: str | None = None,
+    until=None,
+    cancelled=None,
 ) -> bool:
     from mm_assist.safety.readonly import deny_input
 
@@ -1106,6 +1160,8 @@ def drag_client(
     from mm_assist.safety.lease import ACTION_DRAG, in_test_mode
 
     m = normalize_input_method(method, default="sendinput")
+    if until is not None and (not callable(until) or m not in ('sendinput', 'si')):
+        raise ValueError('drag_until requires a predicate and SendInput')
     x0, y0 = require_valid_client_xy(win, x0, y0)
     x1, y1 = require_valid_client_xy(win, x1, y1)
     from mm_assist.life_plan.live_test import record_input, check_input_deadline
@@ -1121,21 +1177,31 @@ def drag_client(
     def check_drag():
         check_abort()
         from mm_assist.tool_repair import op_cancelled
-        if op_cancelled():
+        if op_cancelled() or cancelled is not None and cancelled():
             raise RuntimeError('已停止操作')
         check_input_deadline(input_deadline)
         if m not in ('unity_hook', 'hook') and not is_foreground(win.hwnd):
             raise RuntimeError('drag_focus_lost')
         if pointer_window is not None:
             _require_pointer_geometry(pointer_window)
+        if until is not None:
+            from mm_assist.safety.lease import require_action
+            require_action(ACTION_DRAG, int(win.hwnd), require_foreground=True, method=m)
 
     pointer_window = None
 
     def hold_endpoint():
-        until = time.monotonic() + hold
+        end = time.monotonic() + hold
         while True:
             check_drag()
-            remaining = until - time.monotonic()
+            if until is not None:
+                done = until()
+                check_drag()
+                if done:
+                    return
+                time.sleep(.025)
+                continue
+            remaining = end - time.monotonic()
             if remaining <= 0:
                 return
             time.sleep(min(.025, remaining))
@@ -1208,10 +1274,20 @@ def drag_client(
                     require_game_point(win.hwnd, int(sx0), int(sy0))
                 check_input_deadline(input_deadline)
                 _check_focus_deadline(focus_deadline)
+                if until is not None:
+                    done = until()
+                    check_drag()
+                    if done:
+                        return True
                 _send_mouse(MOUSEEVENTF_LEFTDOWN)
                 _wait_input(after_down, check_drag)
                 for sx, sy in points[1:]:
                     check_drag()
+                    if until is not None:
+                        done = until()
+                        check_drag()
+                        if done:
+                            return True
                     if foreground_input_enabled(win.hwnd):
                         require_game_point(win.hwnd, int(sx), int(sy))
                     user32.SetCursorPos(int(sx), int(sy))

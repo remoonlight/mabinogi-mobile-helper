@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from native_geometry import recorded_geometry
 from mm_assist.life_plan.game_stop import ClientGeometry
-from mm_assist.platform import match as _image_match
 import pytest
 
 from mm_assist.life_execute.gather_wait import GatherObservation
@@ -18,10 +17,6 @@ from mm_assist.life_plan.controller import (
 from mm_assist.life_plan.types import ExecuteResult, PlanItem
 from test_life_plan import _snap
 
-@pytest.fixture(autouse=True)
-def forbid_pixels(monkeypatch):
-    monkeypatch.setattr(_image_match, 'match_template',
-        lambda *a, **k: pytest.fail('native gather scheduling used pixels'))
 
 
 RUN0 = 10.0
@@ -694,3 +689,5 @@ def test_pump_complete_chain_waits_four_seconds_after_resume(monkeypatch):
     clock.sleep(1);pump_life_once(None,object())
     assert get_controller().current.recipe=='原木'
     assert clicks==[(30,40)]
+
+pytestmark = pytest.mark.no_images

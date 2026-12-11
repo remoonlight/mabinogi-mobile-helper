@@ -46,7 +46,11 @@ def test_controls_use_current_native_geometry_without_text_or_pixels(controls):
     assert controls.clicks==[(1050,620)] and controls.reads==2
 
 
-@pytest.mark.parametrize('fault',['missing','disabled','covered','profile','changed','cancel'])
+@pytest.mark.parametrize('controls,fault',[
+    (mode,fault) for mode in ('skip','confirm')
+    for fault in ('missing','disabled','covered','profile','changed','cancel')
+    if mode=='skip' or fault=='missing'
+], indirect=['controls'])
 def test_controls_never_fall_back_to_ocr_when_current_native_is_invalid(controls,fault):
     controls.fault=fault
     if fault=='missing':controls.data=None

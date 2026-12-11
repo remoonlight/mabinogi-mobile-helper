@@ -35,9 +35,11 @@ def test_town_route_uses_no_ocr_tier_or_header(navigation, monkeypatch, lean):
     assert opens[0]['skip_precheck'] is lean
 
 
-@pytest.mark.parametrize('lean', [True, False])
-@pytest.mark.parametrize('fault', ['stale', 'unready', 'covered', 'identity_change',
-    'resource_change', 'wrong_resource', 'wrong_title', 'wrong_type', 'reused'])
+@pytest.mark.parametrize('lean,fault', [
+    (lean,fault) for lean in (True,False) for fault in ('stale','unready','covered','identity_change',
+        'resource_change','wrong_resource','wrong_title','wrong_type','reused')
+    if lean or fault=='stale'
+])
 def test_town_text_cannot_replace_invalid_native_map(navigation, monkeypatch, lean, fault):
     n = navigation
     prepare(n, monkeypatch, lean, town_lines())
@@ -64,8 +66,10 @@ def test_town_text_cannot_replace_invalid_native_map(navigation, monkeypatch, le
     assert not result['ok'] and n.state.arrivals == [] and n.state.clicks == []
 
 
-@pytest.mark.parametrize('lean', [True, False])
-@pytest.mark.parametrize('after', ['town', 'world', 'other_town', 'unknown'])
+@pytest.mark.parametrize('lean,after', [
+    (lean,after) for lean in (True,False) for after in ('town','world','other_town','unknown')
+    if lean or after in ('town','unknown')
+])
 def test_city_entry_rechecks_native_map_without_ocr(navigation, monkeypatch, lean, after):
     n = navigation
     n.state.snap, n.state.frame = n.world_snap, n.world

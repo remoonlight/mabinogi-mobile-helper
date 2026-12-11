@@ -77,8 +77,6 @@ def test_prepare_hud_closes_current_memory_card_before_inventory(monkeypatch,mis
     clicks=[]
     def resolve(_):return replace(pages[min(len(clicks),2)],stack_sampled_ts=time.time())
     def click(x,y):clicks.append((x,y));return True
-    def forbid(*a,**k):pytest.fail('unexpected image or OCR identification')
-    monkeypatch.setattr(ui_nav,'_match',forbid)
     result=ui_act.prepare_to('main_hud',grab=lambda:FRAME,click=click,
         resolve=resolve,sleep_fn=lambda _:None,read_stp=lambda:0)
     if missing_close:
@@ -86,3 +84,5 @@ def test_prepare_hud_closes_current_memory_card_before_inventory(monkeypatch,mis
         assert clicks==[]
     else:
         assert result.ok and clicks==[(960,1334),(1862,58)]
+
+pytestmark = pytest.mark.no_images

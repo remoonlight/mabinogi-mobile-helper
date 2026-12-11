@@ -17,7 +17,6 @@ def fact(name):
 @pytest.fixture
 def no_images(monkeypatch):
     def forbidden(*a,**kw):pytest.fail('native item locator requested image/OCR')
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     for name in ('match_template',):
         if hasattr(sense,name):monkeypatch.setattr(sense,name,forbidden)
 
@@ -76,3 +75,5 @@ def test_default_executor_resolves_native_detail_even_with_supplied_click(no_ima
         defer_completion=True)
     assert result.status==('action_pending' if valid else 'wrong_gather_detail')
     assert len(clicks)==(1 if valid else 0)
+
+pytestmark = pytest.mark.no_images

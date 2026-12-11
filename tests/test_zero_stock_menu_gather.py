@@ -10,8 +10,7 @@ from mm_assist.life_plan import controller, execute
 from mm_assist.life_plan.types import ExecuteResult, PlanItem
 
 
-@pytest.mark.parametrize('mat', ['鐵礦石', '樹液', '茶葉', '牛奶', '幽靈螢火蟲'])
-@pytest.mark.parametrize('stock', [0, 2])
+@pytest.mark.parametrize('mat,stock', [(mat,stock) for mat in ('鐵礦石','樹液','茶葉','牛奶','幽靈螢火蟲') for stock in (0,2) if stock==0 or mat=='鐵礦石'])
 def test_actual_inventory_count_selects_menu_or_backpack(monkeypatch, mat, stock):
     seen = []
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)

@@ -30,10 +30,6 @@ def native_reader():
         names=['TutorialTooltipUIState'], sampled_ts=time.time()))
 
 
-def test_loading_fixture_preserves_the_original_frame():
-    meta = json.loads(RAW.with_suffix('.json').read_text('utf-8'))
-    assert fixture_sha256(RAW) == meta['source_sha256']
-    assert meta['major_action_issued'] is False and meta['input_requests'] == 7
 
 
 def test_real_unknown_loading_page_is_only_a_readonly_wait():

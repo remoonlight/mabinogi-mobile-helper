@@ -81,6 +81,20 @@ def apply_review(claim: dict, digest: str, reviews: dict) -> None:
         claim['subtype'] = 'evidence_not_instruction'
 
 
+def _regression_path(root: Path, path: str) -> Path:
+    target = root / path
+    if target.is_file():
+        return target
+    manifest = root / 'knowledge/archive/test_evidence_manifest.json'
+    if manifest.is_file():
+        for entry in json.loads(manifest.read_text('utf8')).get('files', []):
+            archived = root / entry['archive']
+            if (entry['original'] == path and archived.resolve().is_relative_to((root / '_ref/ui_archive').resolve())
+                    and archived.is_file() and hashlib.sha256(archived.read_bytes()).hexdigest() == entry['archive_sha256']):
+                return archived
+    return target
+
+
 def review_errors(inventory: dict, reviews: dict, root: Path) -> list[str]:
     errors = []
     if not inventory.get('files') or not inventory.get('claims'):
@@ -109,10 +123,11 @@ def review_errors(inventory: dict, reviews: dict, root: Path) -> list[str]:
         if not tests:
             errors.append(f'{name}: missing executable regression reference')
         for path in tests:
-            if not (root / path).is_file():
+            target = _regression_path(root, path)
+            if not target.is_file():
                 errors.append(f'{name}: regression missing: {path}')
             elif not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test_')
-                         for node in ast.walk(ast.parse((root / path).read_text(encoding='utf-8-sig')))):
+                         for node in ast.walk(ast.parse(target.read_text(encoding='utf-8-sig')))):
                 errors.append(f'{name}: no executable regression: {path}')
     return sorted(set(errors))
 

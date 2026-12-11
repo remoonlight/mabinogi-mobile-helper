@@ -5,7 +5,10 @@ import threading
 import time
 import logging
 from dataclasses import dataclass, field, replace
+from copy import deepcopy
+from mm_assist.life_plan.fishing import FishingLoop
 from mm_assist.life_plan.action_finish import PendingAction
+from mm_assist.life_plan.tasks import LifeTask, plan_task, task_finished
 from mm_assist.life_plan import execution_records
 
 from mm_assist.life_plan.planner import (
@@ -43,6 +46,12 @@ _PERIODIC_READ: _PeriodicRead | None = None
 
 @dataclass
 class LifeController:
+    fishing: FishingLoop | None = None
+    task: LifeTask | None = None
+    task_completed: int = 0
+    task_before: LifeSnapshot | None = None
+    task_prepared_id: str = ""
+    task_verify_started_at: float = 0.0
     running: bool = False
     paused: bool = False
     pause_on_failure: bool = False
@@ -85,6 +94,7 @@ class LifeController:
 
     def view(self) -> LifeController:
         return replace(self,
+            fishing=deepcopy(self.fishing),
             queue=list(self.queue),
             blocked_facilities=set(self.blocked_facilities),
             unsupported=set(self.unsupported),
@@ -112,6 +122,49 @@ def get_controller() -> LifeController:
     with _LOCK:
         _state()
         return _STATE.view()
+
+
+def update_fishing(loop: FishingLoop, message: str, *, run_started_at: float, finished=False) -> bool:
+    with _LOCK:
+        st = _state()
+        if (not st.running or st.paused or st.life_started_at != run_started_at
+                or st.task is None or st.task.mode != 'fishing'):
+            return False
+        st.fishing = deepcopy(loop)
+        st.task_completed = loop.completed
+        st.current_action = str(message)
+        execution_records.phase(st.current_action)
+        if finished:
+            if st.current is not None:
+                execution_records.finish(st.life_started_at, st.current.id, 'done' if not loop.stopped or '已完成' in loop.stopped else 'failed', message)
+            st.running = False
+            st.current = None
+            st.queue.clear()
+        return True
+
+
+def set_task_baseline(snap: LifeSnapshot, *, run_started_at: float, item_id: str) -> bool:
+    with _LOCK:
+        st = _state()
+        if (st.task is None or not st.running or st.paused or st.pending_action is not None
+                or st.life_started_at != run_started_at or st.current is None or st.current.id != item_id):
+            return False
+        st.task_before = st.snapshot = snap
+        st.task_prepared_id = item_id
+        st.task_verify_started_at = 0.0
+        st.feed_spend = {key: value for key, value in st.feed_spend.items() if value[0] > snap.taken_at}
+        return True
+
+
+def start_task_verification(*, run_started_at: float, item_id: str) -> float:
+    with _LOCK:
+        st = _state()
+        if (not st.running or st.paused or st.life_started_at != run_started_at
+                or st.task_prepared_id != item_id):
+            return 0.0
+        if not st.task_verify_started_at:
+            st.task_verify_started_at = time.time()
+        return st.task_verify_started_at
 
 
 def execution_items(st: LifeController) -> dict[str, int]:
@@ -410,6 +463,9 @@ def _apply_current_after_queue(state: LifeController, *, now: float | None = Non
     if not state.queue:
         state.current = None
         state.current_action = "暂无可做的计划"
+        if state.task is not None and task_finished(state.task, state.task_completed, snapshot=state.snapshot):
+            state.running = False
+            state.current_action = "工具已满耐久，无需修理" if state.task.mode == "repair" and not state.task_completed else "专项任务已完成"
         return
     state.current = state.queue[0]
     _hold_gather_pending(state)
@@ -445,17 +501,36 @@ def _plan_key(item: PlanItem) -> tuple[str, ...]:
     ))
 
 
-def _plan_from_state(state: LifeController, snap: LifeSnapshot) -> list[PlanItem]:
+def pending_feed_counts(state: LifeController) -> dict[str, int]:
     from mm_assist.life_plan.recipes import RECIPES
-
     reserved = {}
-    for _, cost in state.feed_spend.values():
+    snap = state.snapshot
+    for completed_at, cost in state.feed_spend.values():
+        if snap is not None and completed_at <= snap.taken_at:
+            continue
         recipe = next((name for name, rec in RECIPES.items() if rec.inputs == cost), None)
         if recipe is not None:
             reserved[recipe] = reserved.get(recipe, 0) + 1
+    if snap is not None:
+        from mm_assist.life_plan.planner import _slot_outputs
+        for fac, slots in snap.facilities.items():
+            for slot in slots:
+                if slot.start_ms <= snap.taken_at * 1000:
+                    continue
+                for name, _ in _slot_outputs(fac, (slot,)):
+                    if reserved.get(name, 0):
+                        reserved[name] -= 1
+    return {name: count for name, count in reserved.items() if count}
+
+
+def _plan_from_state(state: LifeController, snap: LifeSnapshot) -> list[PlanItem]:
+    if state.task is not None:
+        return plan_task(state.task, replace(snap, items=execution_items(state)),
+                         start_id=state.seq, completed=state.task_completed,
+                         blocked_facilities=frozenset(state.blocked_facilities))
     return plan_life(replace(snap, items=execution_items(state)), start_id=state.seq,
                      blocked_facilities=frozenset(state.blocked_facilities),
-                     training_counts=state.training_counts, reserved_feeds=reserved,
+                     training_counts=state.training_counts, reserved_feeds=pending_feed_counts(state),
                      training_target=next((p for p in state.queue if p.gather_mode == 'skill'), None),
                      gather_yields=state.gather_yields)
 
@@ -514,6 +589,9 @@ def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
             break
     state.queue.extend(added)
     state.queue = _filter_unsupported(state, state.queue)
+    if state.task is not None:
+        _apply_current_after_queue(state)
+        return
     if any(p.gather_mode == 'process_mat' for p in state.queue):
         state.queue[existing_n:] = group_plan_actions(state.queue[existing_n:])
         _apply_current_after_queue(state)
@@ -546,6 +624,10 @@ def _top_up(state: LifeController, snap: LifeSnapshot) -> None:
 
 def _refill_empty(state: LifeController, snap: LifeSnapshot, *, now: float | None = None) -> None:
     state.current = None
+    if state.task is not None and task_finished(state.task, state.task_completed, snapshot=snap):
+        state.running = False
+        state.current_action = "专项任务已完成"
+        return
     if not state.batch_refresh_pending:
         state.batch_refresh_pending = True
         state.refresh_requested = True
@@ -577,6 +659,11 @@ def _replan(state: LifeController, snap: LifeSnapshot) -> None:
 
 
 def _commit_start(st: LifeController, snap: LifeSnapshot, now: float | None) -> None:
+    st.fishing = FishingLoop(st.task.rounds, immediate_hook=True) if st.task is not None and st.task.mode == 'fishing' else None
+    st.task_completed = 0
+    st.task_before = None
+    st.task_prepared_id = ""
+    st.task_verify_started_at = 0.0
     execution_records.interrupt_current()
     st.pending_action = None
     st.skipped_claim_facilities.clear()
@@ -624,11 +711,12 @@ def _commit_start(st: LifeController, snap: LifeSnapshot, now: float | None) -> 
     _replan(st, snap)
 
 
-def mark_life_preparing(*, pause_on_failure: bool = False) -> tuple[int, LifeController]:
+def mark_life_preparing(*, pause_on_failure: bool = False, task: LifeTask | None = None) -> tuple[int, LifeController]:
     """界面线程只打准备中，不扫内存。返回 token，过期快照不得提交。"""
     with _LOCK:
         st = _state()
         st.prepare_token += 1
+        st.task = task
         st.pause_on_failure = bool(pause_on_failure)
         st.preparing = True
         st.running = False
@@ -676,12 +764,13 @@ def apply_prepared_snapshot(
 
 
 def start_life(*, snapshot: LifeSnapshot | None = None, now: float | None = None,
-               pause_on_failure: bool = False) -> LifeController:
+               pause_on_failure: bool = False, task: LifeTask | None = None) -> LifeController:
     """开始=立刻新快照并重排，丢弃暂停队列。测试可注入 snapshot。"""
     snap = snapshot if snapshot is not None else take_snapshot(now=now, budget_s=0, include_skills=True)
     ts = float(now if now is not None else time.time())
     with _LOCK:
         st = _state()
+        st.task = task
         st.pause_on_failure = bool(pause_on_failure)
         _commit_start(st, snap, ts)
         view = st.view()
@@ -808,9 +897,17 @@ def acknowledge_done(
             st.gather_pending_run = 0.0
             st.gather_pending_busy = False
         done = next((item for item in st.queue if item.id == item_id), None)
+        if done is not None and st.task_prepared_id == item_id:
+            st.task_before = None
+            st.task_prepared_id = ""
+            st.task_verify_started_at = 0.0
         if done is not None:
             execution_records.finish(st.life_started_at, item_id, 'skipped' if gather_satisfied else 'completed',
                                      result_message if gather_satisfied else '调度完成')
+        if (not gather_satisfied and done is not None and st.task is not None
+                and (st.task.mode == "gather" and done.kind == "gather"
+                     or st.task.mode == "repair" and done.kind == "repair")):
+            st.task_completed += 1
         if not gather_satisfied and done is not None and done.kind == 'gather' and done.skill:
             from mm_assist.life_plan.recipes import SKILL_GATHER
             if done.skill in {skill for skill, _ in SKILL_GATHER}:
@@ -849,7 +946,7 @@ def acknowledge_done(
             snap = st.snapshot or LifeSnapshot(ok=False, error="snapshot_missing")
             _refill_empty(st, snap, now=ts)
         st.seq = max(st.seq, 1)
-        st.running = True
+        st.running = not (st.task is not None and task_finished(st.task, st.task_completed, snapshot=st.snapshot))
         return st.view()
 
 

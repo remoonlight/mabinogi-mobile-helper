@@ -22,6 +22,7 @@ def try_execute(
     items: dict[str, int] | None = None,
     facility_slot_caps: dict | None = None,
     planning_snapshot=None,
+    reserved_feeds=None,
     **kwargs: Any,
 ) -> ExecuteResult:
     if item is None:
@@ -71,11 +72,20 @@ def try_execute(
             kwargs['native_only'] = True
         if item.gather_mode != 'skill' and not kwargs.get('observe_only'):
             from mm_assist.life_plan.snapshot import refresh_items, ItemsReadBusy
+            storage = None
             try:
                 if kwargs.get('read_items'):
                     stock = kwargs['read_items']()
+                    if kwargs.get('read_storage'):
+                        storage = kwargs['read_storage']()
+                        if storage is None or set(storage) != {'account', 'character'}:
+                            return ExecuteResult(False, 'stock_read_wait', '仓库库存未读就绪')
                 elif win is not None and kwargs.get('do_click') is None:
-                    stock = refresh_items()
+                    if planning_snapshot is not None and item.gather_mode == 'process_mat':
+                        storage = {}
+                        stock = refresh_items(budget_s=.75, storage_out=storage)
+                    else:
+                        stock = refresh_items()
                 else:
                     stock = items if items is not None else refresh_items()
             except ItemsReadBusy:
@@ -87,9 +97,9 @@ def try_execute(
             items = stock
             if item.gather_mode == 'process_mat' and planning_snapshot is not None and planning_snapshot.ok:
                 from dataclasses import replace
-                from mm_assist.life_plan.planner import _virtual_have, necessary_desired
+                from mm_assist.life_plan.planner import projected_items, necessary_desired
                 from mm_assist.life_plan.recipes import display_need_totals
-                current = _virtual_have(replace(planning_snapshot, items=stock, storage_items=None))
+                current = projected_items(replace(planning_snapshot, items=stock, storage_items=storage), reserved_feeds)
                 needs = display_need_totals(current, necessary_desired(current))
                 want = next((want for name, _, want in needs if name == out), 0)
                 if current.get(out, 0) >= want:

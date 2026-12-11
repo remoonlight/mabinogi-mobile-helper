@@ -47,8 +47,6 @@ def scene(model, monkeypatch):
     monkeypatch.setattr(maps.time, 'sleep', s.sleeps.append)
     for name in ('snap', '_grab_map_frame'):
         monkeypatch.setattr(maps, name, forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
-    monkeypatch.setattr(ui_nav, '_match', forbidden)
     return s
 
 
@@ -118,3 +116,5 @@ def test_each_round_uses_refreshed_client_and_its_native_geometry(scene, monkeyp
     assert result == s.win and result.width == 1280
     assert [row[1:] for row in s.clicks] == [(1876, 40), (1236, 40)]
     assert [kw['client_size'] for kw, _ in s.views] == [(1920, 1440), (1280, 960), (1280, 960)]
+
+pytestmark = pytest.mark.no_images

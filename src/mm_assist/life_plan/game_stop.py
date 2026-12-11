@@ -46,15 +46,30 @@ class NativeSessionChanged(Exception):
 
 def native_read_error(context,error):
     kind=(NativeSessionChanged if error=='client_session_changed' else
-          NativeReadBusy if error in {'reader_busy','heap_read_busy','budget:recheck'}
-          or re.fullmatch(r'changed:0x[0-9a-f]+/[1-9]\d*',error) else FrameUnavailable)
+          NativeReadBusy if error in {'reader_busy','heap_read_busy','budget:recheck','budget/address','typeinfo_unready'}
+          or re.fullmatch(r'(?:changed|unreadable:recheck):0x[0-9a-f]+/[1-9]\d*|unreadable 0x[0-9a-f]+ size=[1-9]\d*',error)
+          else FrameUnavailable)
     return kind(context+error)
 
 
 def note_input_dispatched():
     watch = _WATCH.get()
     if watch is not None:
+        watch.input_count += 1
         _INPUT_SENT_KEYS.add((watch.state.life_started_at, watch.state.current.id))
+
+
+def native_input_checkpoint():
+    watch = _WATCH.get()
+    return (watch, watch.input_count) if watch is not None else (None, 0)
+
+
+def unissued_native_read_error(checkpoint):
+    watch, count = checkpoint
+    if (watch is not None and watch is _WATCH.get() and watch.stopped and watch.input_count == count
+            and isinstance(getattr(watch, 'observation_failure', None), NativeReadBusy)):
+        return str(watch.observation_failure)
+    return ''
 
 
 def _native_stop_fact():
@@ -130,6 +145,7 @@ class GameStopWatch:
         self.network_after_frame = None
         self.network_cleared_at = None
         self.retry_point = None
+        self.input_count = 0
 
     def active(self):
         from mm_assist.life_plan.controller import get_controller
@@ -350,6 +366,7 @@ class GameStopWatch:
                     frame = _capture(self.cfg,self.win)
             reason = '；'.join(LABELS[d] for d in dialogs)
         except Exception as exc:
+            self.observation_failure = exc
             self.observation_error = {'type': type(exc).__name__, 'detail': str(exc)}
             logging.getLogger(__name__).warning('game_stop_observation_failed type=%s detail=%s plan=%s run=%s',
                 type(exc).__name__, str(exc), self.state.current.id, self.state.life_started_at)
@@ -370,8 +387,9 @@ class GameStopWatch:
                 already_saved = (_FRAME_FAILURE is not None
                     and _FRAME_FAILURE[:2] == (self.state.life_started_at,self.state.current.id))
                 key = (self.state.life_started_at, self.state.current.id)
-                retryable = (isinstance(exc, NativeReadBusy) and key not in _INPUT_SENT_KEYS
-                    and get_controller().pending_action is None)
+                fishing = self.state.current.kind == 'fishing'
+                retryable = (isinstance(exc, NativeReadBusy) and (fishing or key not in _INPUT_SENT_KEYS
+                    and get_controller().pending_action is None))
                 if already_saved:
                     retryable &= len(_FRAME_FAILURE) > 3 and _FRAME_FAILURE[3]
                 _FRAME_FAILURE = (*key, reason, retryable) if isinstance(exc, NativeReadBusy) else (*key, reason)
@@ -381,7 +399,7 @@ class GameStopWatch:
                     now=time.monotonic(),item_id=self.state.current.id,
                     run_started_at=self.state.life_started_at)
                 release_mouse_buttons()
-                set_current_action('等待原生读者空闲，暂不输入' if isinstance(exc, NativeReadBusy)
+                set_current_action('等待原生读数恢复，暂不输入' if isinstance(exc, NativeReadBusy)
                                    else '等待有效游戏画面，暂不输入；恢复画面后处理失败项',
                                    run_started_at=self.state.life_started_at)
                 if not already_saved:
@@ -581,8 +599,8 @@ def guard_life_pump(function):
                     _FRAME_FAILURE = None
                     if failure[:2] == (state.life_started_at,state.current.id):
                         pending = get_controller().pending_action
-                        retry_unissued = (len(failure) > 3 and failure[3] and pending is None
-                            and failure[:2] not in _INPUT_SENT_KEYS)
+                        retry_unissued = (len(failure) > 3 and failure[3] and (state.current.kind == 'fishing'
+                            or pending is None and failure[:2] not in _INPUT_SENT_KEYS))
                         if (pending is None or not pending.actions_complete) and not retry_unissued:
                             from mm_assist.life_plan.bar_ui import _note_fail_and_continue
                             _note_fail_and_continue(win=win,item=state.current,

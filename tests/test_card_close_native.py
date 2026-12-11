@@ -59,9 +59,13 @@ def test_owned_card_close_reaches_public_navigation_and_status_markers(monkeypat
     assert node_inspect.locate_spot(node,'右上 X',FRAME,memory_view=view)==(960,1334)
 
 
-@pytest.mark.parametrize('sid',['insect_card_buttons','sap'])
-@pytest.mark.parametrize('fault',['missing_top','wrong_top_type','top_slot_binding','close_slot_binding',
-    'wrong_wrapper','wrong_raw','disabled','inactive','no_ray','dirty_geometry','pending_geometry','zero_geometry'])
+@pytest.mark.parametrize('sid,fault',[
+    (sid,fault) for sid in ('insect_card_buttons','sap') for fault in (
+        'missing_top','wrong_top_type','top_slot_binding','close_slot_binding','wrong_wrapper',
+        'wrong_raw','disabled','inactive','no_ray','dirty_geometry','pending_geometry','zero_geometry')
+    if sid=='insect_card_buttons' or fault=='missing_top'
+])
+@pytest.mark.independent_dimensions('12种共享卡片关闭故障取技能卡；物品卡只保留missing_top验证接线，其独有模型测试另存')
 def test_unbound_or_unavailable_card_close_preserves_material_controls(monkeypatch,sid,fault):
     source,m,geo_put,_,refs,read_card=card_memory(monkeypatch,sid)
     if fault=='missing_top':refs['put'](refs['top_field'],'<Q',0)

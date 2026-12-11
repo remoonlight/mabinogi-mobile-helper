@@ -20,8 +20,6 @@ def isolated(monkeypatch):
     flow.reset_insect_visits_for_tests()
     reset_stage_gates_for_tests()
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **kw: pytest.fail('native navigation used image matching'))
     yield
     flow.reset_insect_visits_for_tests()
     reset_stage_gates_for_tests()
@@ -220,3 +218,5 @@ def test_late_stack_observation_cannot_clear_old_gate_or_dispatch(monkeypatch,ch
                 mmml_view=native_obtain('滴答螢火蟲'), stack_sampled_ts=1000.001),now_fn=lambda:1000,sleep_fn=lambda n:None,
             defer_completion=True)
         assert second.status=='action_pending' and second.action_issued and len(clicks)==1
+
+pytestmark = pytest.mark.no_images

@@ -1,3 +1,4 @@
+from mm_assist.memory.readers.ui_stack import sample_in_window
 from mm_assist.life_execute.ui_logic import UiTarget
 import time
 
@@ -59,7 +60,7 @@ def execute_inventory_gather(cfg=None, win=None, *, mat, items=None, grab=None, 
             native = getattr(where, 'mmml_view', None) or {}
             if cancelled():
                 return None
-            if (getattr(where, 'stack_ready', False) and started <= stamp <= time.time()
+            if (getattr(where, 'stack_ready', False) and sample_in_window(stamp, started, clock=time.time, inclusive_after=True)
                     and image is not None and native):
                 return image, where, native
             if attempt < 19:

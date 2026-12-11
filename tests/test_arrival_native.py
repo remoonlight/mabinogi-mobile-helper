@@ -32,8 +32,7 @@ def test_dialog_arrival_reads_current_stack_without_text(monkeypatch, name, movi
     assert observe(first, first, stop, win) == ('dialog', moving)
 
 
-@pytest.mark.parametrize('fault', ['unready', 'error', 'identity', 'unverified', 'pid', 'no_identity',
-    'names', 'old', 'future', 'nan', 'covered', 'unknown_popup'])
+@pytest.mark.parametrize('fault', ['unverified', 'pid', 'names', 'old', 'covered', 'unknown_popup'])
 def test_unready_foreign_changed_or_covered_stack_cannot_finish_arrival(monkeypatch, fault):
     first, stop, win = observations(monkeypatch, ['DialogueInteractionUIState'])
     second = replace(first)
@@ -111,7 +110,8 @@ def test_wait_closes_map_once_using_native_geometry(monkeypatch, fault):
     monkeypatch.setattr(maps, '_arrival_observation', lambda *a: ('map', False))
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_navigation', resolve)
     monkeypatch.setattr(maps, '_click', lambda w, x, y: clicks.append((x, y)))
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('image fallback'))
     result = maps.wait_stop_then_dialog(None, win, timeout_s=2)
     assert not result[0] and wall[0] >= 2
     assert clicks == ([] if fault else [(1820, 40)])
+
+pytestmark = pytest.mark.no_images

@@ -13,7 +13,6 @@ from mm_assist.life_plan.types import LifeSnapshot, PlanItem
 @pytest.fixture
 def waiting(monkeypatch, tmp_path):
     m = importlib.import_module('mm_assist.life_plan.game_stop')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('network regression requested image matching'))
     controller.reset_controller_for_tests()
     items = [PlanItem('p1','feed','投料 鋼錠'), PlanItem('p2','gather','采集 樹液')]
     monkeypatch.setattr(controller,'plan_life',lambda *a,**k:list(items))
@@ -187,7 +186,6 @@ def test_unbound_native_boundary_reacquires_after_network_before_authorization(w
 def test_held_gesture_abort_poll_defers_network_wait_to_next_boundary(monkeypatch):
     from mm_assist.safety import input as inputs
     m = importlib.import_module('mm_assist.life_plan.game_stop')
-    monkeypatch.setattr('mm_assist.platform.match.match_template', lambda *a, **kw: pytest.fail('network regression requested image matching'))
     calls = []
     monkeypatch.setattr(m,'game_stop_interrupted',lambda **kw:calls.append(kw) or False)
     inputs.check_abort()
@@ -507,3 +505,5 @@ def test_native_new_result_target_after_network_does_not_replay_claim(waiting,mo
         if change=='exception':assert gates._stage_counts['設施結果確認']==1
         assert w.m._LOCATED_RESULT.get() is None
     work(None,SimpleNamespace(hwnd=123))
+
+pytestmark = pytest.mark.no_images

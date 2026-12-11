@@ -43,8 +43,6 @@ def isolated(monkeypatch):
     ui_nav.reset_edge_memo_for_tests()
     gates.reset_stage_gates_for_tests()
     flow.reset_insect_visits_for_tests()
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-        lambda *a, **k: pytest.fail('native crafting return used pixels'))
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'stack_has_common_popup', lambda **kw: False)
     monkeypatch.setattr(ui_act, 'stack_has_facility_result', lambda **kw: False)
@@ -129,3 +127,5 @@ def test_card_exit_without_current_independent_recipe_proof_keeps_attempt(case):
         click=lambda *xy:clicks.append(xy) or True, sleep_fn=lambda _:None)
     assert not result.ok and len(clicks) == 1
     assert gates._stage_counts['清界面'] == 1
+
+pytestmark = pytest.mark.no_images

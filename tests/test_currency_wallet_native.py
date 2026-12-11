@@ -69,7 +69,6 @@ def test_wallet_binding_or_permission_changes_reject_close(wallet,monkeypatch,fa
 def test_wallet_navigation_and_status_publish_paired_native_fact(wallet,monkeypatch):
     reader=install(wallet,monkeypatch)
     try:
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('wallet reached image matching'))
         where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
         assert where.node=='currency_wallet' and where.source=='direct+mem'
         monitor=SceneMonitor(load_config());monitor._stack_reader=reader
@@ -83,7 +82,6 @@ def test_pending_wallet_never_uses_image_or_parent_page(wallet,monkeypatch,nativ
     reader=install(wallet,monkeypatch)
     try:
         monkeypatch.setattr(reader,'read_currency_wallet_ui',lambda *a,**kw:None)
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('pending wallet requested image'))
         where=ui_logic.resolve_navigation(np.zeros((1440,1920,3),np.uint8),reader=reader,native_only=native_only)
         assert where.node=='unknown' and where.mmml_view is None
         assert ui_nav.locate_edge({'id':'currency_wallet_close_main_hud'},None,client_size=(1920,1440)) is None
@@ -98,7 +96,6 @@ def test_invalid_wallet_fact_never_authorizes_native_close(wallet,monkeypatch,fa
     elif fault=='present':fact['present']=False
     elif fault=='error':fact['error']='changed'
     else:fact['diagnostic_only']=True
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('invalid wallet fact requested image'))
     assert ui_nav.locate_edge({'id':'currency_wallet_close_main_hud'},None,memory_view=fact,client_size=(1920,1440)) is None
     assert node_inspect.locate_spot('currency_wallet','右上 X',None,memory_view=fact,client_size=(1920,1440)) is None
 
@@ -124,3 +121,5 @@ def test_wallet_api_discards_changed_process_binding(wallet,monkeypatch):
         assert reader.read_currency_wallet_ui(1920,1440,diagnostics=diagnostic) is None
         assert diagnostic['error']=='process_binding_changed'
     finally:reader._h=None
+
+pytestmark = pytest.mark.no_images

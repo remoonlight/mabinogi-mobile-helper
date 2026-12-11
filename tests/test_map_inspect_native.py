@@ -1,5 +1,4 @@
 
-from mm_assist.platform import match as _image_match
 import json
 import time
 from pathlib import Path
@@ -16,15 +15,16 @@ FRAME=NS(shape=(1440,1920,3),size=1920*1440*3)
 def forbid_visual_map_refinement(monkeypatch):
     from mm_assist.life_execute import repair_dialog,ui_nav
     def forbidden(*a,**k):pytest.fail('map inspection requested image/OCR')
-    for name in ('match_template',):monkeypatch.setattr(_image_match, name, forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',forbidden)
     monkeypatch.setattr(repair_dialog,'npc_dialog_visible',lambda *a,**k:False)
     monkeypatch.setattr(ui_nav,'_hud_xy',lambda *a,**k:None)
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',forbidden)
 
 
-@pytest.mark.parametrize('label,node',[('current','map_dunbarton'),('continent','map_continent'),('laert','map')])
-@pytest.mark.parametrize('fault',['none','identity','stale','future','reused','missing_view'])
+@pytest.mark.parametrize('label,node,fault',[
+    (label,node,fault) for label,node in [('current','map_dunbarton'),('continent','map_continent'),('laert','map')]
+    for fault in ('none','identity','stale','missing_view')
+    if label=='current' or fault in ('none','missing_view')
+])
 def test_map_inspection_uses_current_resource_and_never_reinterprets_pixels(label,node,fault):
     row=json.loads((Path(__file__).parent/'fixtures/map_memory'/f'{label}_20261013.json').read_text('utf-8'))['before']
     fact={**row['viewing'],'resource_name':row['resource_name'],'titles':{k:v['raw'] for k,v in row['titles'].items()}}
@@ -62,3 +62,5 @@ def test_hud_or_unknown_snapshot_cannot_be_promoted_to_map_by_pixels(names,empty
     out=ni.compute_inspect(FRAME,view=view)
     assert out['node'] in {'','main_hud'}
     assert out['cost']['tpl_n']==out['cost']['ocr_n']==0
+
+pytestmark = pytest.mark.no_images

@@ -112,6 +112,62 @@ def test_drag_window_change_stops_movement_and_releases(dispatch, change, fail_a
     assert not inputs.foreground_input_enabled(11)
 
 
+@pytest.mark.parametrize('end',['target','pause','stop','f8','focus','lease','window','read_error'])
+def test_drag_until_holds_past_eight_seconds_and_always_releases(dispatch,monkeypatch,end):
+    stopped=[False];valid=[True]
+    def lease(*a,**k):
+        if not valid[0]:raise RuntimeError('lease ended')
+    monkeypatch.setattr('mm_assist.safety.lease.require_action',lease)
+    def until():
+        if dispatch.clock<9:return False
+        if end=='target':return True
+        if end in {'pause','stop'}:stopped[0]=True
+        if end=='f8':
+            def abort():raise inputs.AbortRequested('F8')
+            monkeypatch.setattr(inputs,'check_abort',abort)
+        if end=='focus':monkeypatch.setattr(inputs,'is_foreground',lambda hwnd:False)
+        if end=='lease':valid[0]=False
+        if end=='window':dispatch.fail_at=0
+        if end=='read_error':raise ValueError('native read failed')
+        return False
+    def run():return inputs.drag_client(dispatch.win,20,300,20,100,steps=2,duration_s=.1,
+                                       until=until,cancelled=lambda:stopped[0])
+    if end=='target':assert run()
+    else:
+        with pytest.raises((RuntimeError,ValueError)):run()
+    events=[e for e in dispatch.events if isinstance(e,tuple) and e[0]=='mouse']
+    assert sum(bool(e[2]&inputs.MOUSEEVENTF_LEFTDOWN) for e in events)==1
+    ups=[e for e in events if e[2]&inputs.MOUSEEVENTF_LEFTUP]
+    assert len(ups)==1 and ups[0][1]>=9
+    assert dispatch.events[-1]=='release'
+
+
+def test_drag_target_found_before_down_does_not_press(dispatch,monkeypatch):
+    monkeypatch.setattr('mm_assist.safety.lease.require_action',lambda *a,**k:None)
+    assert inputs.drag_client(dispatch.win,20,300,20,100,until=lambda:True)
+    assert not any(isinstance(e,tuple) and e[0]=='mouse' and e[2]&inputs.MOUSEEVENTF_LEFTDOWN for e in dispatch.events)
+
+
+def test_fishing_missing_read_in_real_before_down_guard_never_presses(dispatch,monkeypatch):
+    from mm_assist.life_plan import fishing_runtime as runtime
+    from test_fishing_runtime import fact
+    monkeypatch.setattr(runtime.time,'time',lambda:100.)
+    original=fact();original['screen_size']=[dispatch.win.width,dispatch.win.height]
+    original['buttons']['cast']['rect']=[10,10,20,20]
+    calls=[]
+    def read(*a,**k):
+        calls.append(True)
+        if len(calls)==2:
+            k['diagnostics']['error']='snapshot_changed'
+            return None
+        return original
+    with inputs.foreground_input_scope(11),pytest.raises(runtime.FishingReadNotReady,match='snapshot_changed'):
+        runtime._dispatch(SimpleNamespace(read_fishing_state=read),dispatch.win,original,'cast',cancelled=lambda:False)
+    assert len(calls)==2
+    assert not any(isinstance(e,tuple) and e[0]=='mouse' and e[2]&inputs.MOUSEEVENTF_LEFTDOWN for e in dispatch.events)
+    assert dispatch.events[-1]=='release'
+
+
 def test_click_window_move_during_settle_never_presses(dispatch):
     dispatch.fail_at = .04
     with inputs.foreground_input_scope(11), pytest.raises(RuntimeError, match='window_moved'):
@@ -119,6 +175,50 @@ def test_click_window_move_during_settle_never_presses(dispatch):
     assert not any(isinstance(event, tuple) and event[0] == 'mouse'
                    and event[2] & inputs.MOUSEEVENTF_LEFTDOWN for event in dispatch.events)
     assert dispatch.events[-1] == 'release'
+
+
+def test_disappeared_target_during_pointer_settle_never_presses(dispatch):
+    def current_target():
+        assert dispatch.clock >= .08
+        return False
+    with inputs.foreground_input_scope(11), pytest.raises(RuntimeError, match='click_target_changed'):
+        inputs.click_client(dispatch.win, 20, 20, before_down=current_target)
+    assert not any(isinstance(event, tuple) and event[0] == 'mouse'
+                   and event[2] & inputs.MOUSEEVENTF_LEFTDOWN for event in dispatch.events)
+    assert dispatch.events[-1] == 'release'
+
+
+@pytest.mark.parametrize('after_target',[False,True])
+def test_pointer_move_before_down_has_typed_yield_and_never_presses(dispatch,monkeypatch,after_target):
+    if not after_target:
+        monkeypatch.setattr('win32gui.GetCursorPos',lambda:(0,0))
+    def target():
+        dispatch.pointer=(0,0)
+        return True
+    with inputs.foreground_input_scope(11),pytest.raises(inputs.ClickPointerMoved):
+        inputs.click_client(dispatch.win,20,20,before_down=target if after_target else None)
+    assert not any(isinstance(e,tuple) and e[0]=='mouse' and e[2]&inputs.MOUSEEVENTF_LEFTDOWN for e in dispatch.events)
+    assert dispatch.events[-1]=='release'
+
+
+def test_target_recheck_cannot_hide_window_movement(dispatch):
+    def current_target():
+        dispatch.fail_at = 0
+        return True
+    with inputs.foreground_input_scope(11), pytest.raises(RuntimeError, match='window_moved'):
+        inputs.click_client(dispatch.win, 20, 20, before_down=current_target)
+    assert not any(isinstance(event, tuple) and event[0] == 'mouse'
+                   and event[2] & inputs.MOUSEEVENTF_LEFTDOWN for event in dispatch.events)
+
+
+def test_target_recheck_cannot_hide_focus_loss(dispatch, monkeypatch):
+    def current_target():
+        monkeypatch.setattr(inputs, 'is_foreground', lambda hwnd: False)
+        return True
+    with inputs.foreground_input_scope(11), pytest.raises(RuntimeError, match='click_focus_lost'):
+        inputs.click_client(dispatch.win, 20, 20, before_down=current_target)
+    assert not any(isinstance(event, tuple) and event[0] == 'mouse'
+                   and event[2] & inputs.MOUSEEVENTF_LEFTDOWN for event in dispatch.events)
 
 
 @pytest.mark.parametrize('change', ['focus', 'pointer', 'geometry'])

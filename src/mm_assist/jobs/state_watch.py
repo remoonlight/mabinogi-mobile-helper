@@ -28,8 +28,9 @@ from mm_assist.perception.state_ui import (
     clear_state_ui,
     write_state_ui,
 )
-from mm_assist.platform.window import WindowInfo, refresh_window
+from mm_assist.platform.window import WindowInfo
 from mm_assist.platform.win_spawn import hide_own_console
+from mm_assist.platform.tk_layout import configure_fonts, FONT_FAMILY
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,12 @@ def format_mem_panel(snap: Any, ms: Any = None) -> str:
     _ = ms
     if snap is None:
         return "内存：等待首拍…"
+    phase = str(getattr(snap, 'game_phase', '') or '')
+    if phase:
+        from mm_assist.memory.readers.game_phase import PHASE_LABELS
+        label = PHASE_LABELS.get(phase, phase)
+        if phase != 'in_game':
+            return f"游戏：{label}"
     st = str(
         getattr(snap, "mem_status_label", None)
         or getattr(snap, "mem_status", None)
@@ -65,7 +72,8 @@ def format_mem_panel(snap: Any, ms: Any = None) -> str:
     stp = _stp_token(str(getattr(snap, "ui_params", "") or "")) or "stp=—"
     stack = str(getattr(snap, "ui_stack", "") or "").strip()
     stack_s = f"  {stack}" if stack and stack != "—" else ""
-    return f"内存：{st}  坐标：{xy_s}{geo_s}  {stp}{stack_s}"
+    prefix = '游戏：进入游戏  ' if phase else ''
+    return f"{prefix}内存：{st}  坐标：{xy_s}{geo_s}  {stp}{stack_s}"
 
 
 def format_warm_progress(loaded: int, total: int) -> str:
@@ -126,6 +134,8 @@ def build_watch_ready_payload(
         "pid": int(pid if pid is not None else os.getpid()),
         "updated_at_unix": float(time.time() if now is None else now),
         "tick_completed": bool(tick_completed),
+        "game_phase": str(getattr(getattr(mon, 'last', None), 'game_phase', '') or ''),
+        "game_process": dict(getattr(getattr(mon, 'last', None), 'game_process', {}) or {}),
         "warming": warming,
         "busy": bool(busy or warming or resolving),
         "warm_loaded": int(loaded),
@@ -216,6 +226,8 @@ def watch_ready_refuse_reason(
         return "watch_ready_stale"
     if not row.get("tick_completed"):
         return "watch_ready_initializing"
+    if row.get('game_phase') and row['game_phase'] != 'in_game':
+        return 'watch_game_' + str(row['game_phase'])
     diagnostic = row.get('memory_diagnostic') or {}
     build = diagnostic.get('build') or {}
     if build and not build.get('verified'):
@@ -235,9 +247,20 @@ def watch_ready_refuse_reason(
     return ""
 
 
+def resolve_game_window(cfg):
+    from mm_assist.memory.process import bind_game_window
+    from mm_assist.platform.window import find_window, _hwnd_exe_basename
+    title = str(getattr(getattr(cfg, 'window', None), 'title_substr', '') or '瑪奇')
+    win = find_window(title)
+    if win is not None and _hwnd_exe_basename(win.hwnd).lower() != 'mabinogimobile.exe':
+        win = None
+    bind_game_window(win.hwnd if win is not None else 0)
+    return win
+
+
 def run_state_watch(
     cfg: AppConfig,
-    win: WindowInfo,
+    win: WindowInfo | None,
     *,
     interval_s: float = 0.25,
     duration_s: float | None = None,
@@ -259,8 +282,9 @@ def run_state_watch(
         log.warning("game_frame 失败: %s", exc)
 
     root = tk.Tk()
+    configure_fonts(root)
     root.title("mm-assist 状态栏")
-    root.attributes("-topmost", True)
+    root.attributes("-topmost", False)
     root.update_idletasks()
     import win32gui
     from mm_assist.safety.input import register_input_hud
@@ -272,7 +296,7 @@ def run_state_watch(
     stop = threading.Event()
     ui_mailbox = TkMailbox(root, stop=stop)
     load_var = tk.StringVar(value=format_warm_progress(0, len(WARM_BASE_LIMITS)))
-    tk.Label(header, textvariable=load_var, font=("Segoe UI", 8)).pack(side="right")
+    tk.Label(header, textvariable=load_var, font=(FONT_FAMILY, 8)).pack(side="right")
 
     def _on_warm(loaded: int, total: int) -> None:
         ui_mailbox.post('warm', load_var.set, format_warm_progress(loaded, total))
@@ -280,20 +304,7 @@ def run_state_watch(
     mon.set_warm_progress(_on_warm)
     mem_var = tk.StringVar(value="内存：等待首拍…")
     def _life_game_win():
-        current = refresh_window(win)
-        try:
-            import win32gui
-
-            hwnd = int(getattr(current, "hwnd", 0) or 0)
-            if hwnd > 0 and win32gui.IsWindow(hwnd):
-                return current
-        except Exception:
-            if getattr(current, "hwnd", 0):
-                return current
-        from mm_assist.platform.window import find_window
-
-        title = str(getattr(cfg.window, "title_substr", "") or "")
-        return find_window(title) or find_window("Mobile") or find_window("瑪奇") or current
+        return resolve_game_window(cfg)
 
     def _grab_frame():
         from mm_assist.platform.capture import grab_client
@@ -317,7 +328,7 @@ def run_state_watch(
     tk.Label(
         root,
         textvariable=mem_var,
-        font=("Segoe UI", 8),
+        font=(FONT_FAMILY, 8),
         justify="left",
         wraplength=640,
     ).pack(anchor="w", padx=8, pady=(0, 4))
@@ -335,7 +346,7 @@ def run_state_watch(
         log.warning("生活调度栏失败: %s", exc)
 
     def _ctx() -> JobContext:
-        w = refresh_window(win) if win else win
+        w = _life_game_win()
         return JobContext(cfg=cfg, win=w, mon=mon)
 
     watcher = JobWatcher(_ctx)
@@ -376,7 +387,7 @@ def run_state_watch(
                     write_watch_ready(mon=mon, tick_completed=bool(getattr(_loop, "tick_ok", False)), busy=True)
                     stop.wait(0.1)
                     continue
-                w = refresh_window(win)
+                w = _life_game_win()
                 with heavy_read_lock:
                     snap = mon.tick_lean(w) if lean else mon.tick(w)
                 _loop.tick_ok = True

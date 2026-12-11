@@ -53,8 +53,6 @@ def test_claim_waits_for_paired_result_widgets_without_repeating_claim(monkeypat
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.read_inspect_page', lambda **_: '')
     monkeypatch.setattr('mm_assist.life_execute.ui_logic.resolve_ui_node',
                         lambda **_: NS(node='unknown', facility_id=''))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',
-                        lambda *a, **k: pytest.fail('result wait matched images'))
     try:
         out = process._run_process(None, facility='metal', recipe='', mode='claim', items={},
             do_click=click, read_items=None, grab=lambda: np.zeros((1440, 1920, 3), np.uint8),
@@ -69,3 +67,5 @@ def test_claim_waits_for_paired_result_widgets_without_repeating_claim(monkeypat
             assert out.status == 'no_confirm_ui'
     finally:
         reset_stage_gates_for_tests()
+
+pytestmark = pytest.mark.no_images

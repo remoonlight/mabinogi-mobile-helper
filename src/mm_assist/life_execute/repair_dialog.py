@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from mm_assist.memory.readers.ui_stack import native_sample_age_valid, stack_pair_current
+
 import logging
 import math
 import time
@@ -69,10 +71,9 @@ def _npc_keyword_view(win=None):
     native=read();after=reader.read(force=True)
     if (not isinstance(native,dict) or native.get('error') or native.get('diagnostic_only')
             or native.get('profile')!='npc_keywords' or native.get('present') is not True
-            or not after.ready or after.error or before.names!=after.names or not before.process_identity
-            or native.get('game_pid')!=before.process_identity.get('pid')
-            or before.process_identity!=after.process_identity or before.process_identity!=native.get('process_identity')
-            or any(not -.05<=time.time()-snap.sampled_ts<=1.5 for snap in (before,after))):return None
+            or not before.process_identity or native.get('game_pid')!=before.process_identity.get('pid')
+            or not stack_pair_current(before,after,native.get('process_identity'))
+            or any(not native_sample_age_valid(time.time()-snap.sampled_ts) for snap in (before,after))):return None
     identity=native.get('identity')
     if (not isinstance(identity,(list,tuple)) or len(identity)!=7 or type(identity[5]) is not int or identity[5]<1
             or any(type(identity[i]) is not int or identity[i]<0x10000 for i in (0,1,2,3,4,6))):return None
@@ -422,10 +423,9 @@ def _read_repair_control_view(win,profile='repair_all',*,evidence=None):
     second=read(win.width,win.height,**options);after=reader.read(force=True)
     first=_paired_repair_view(first,second,profile)
     if (not isinstance(first,dict) or first.get('profile')!=profile
-            or first.get('present') is not True or not after.ready or after.error or before.names!=after.names
-            or not before.process_identity or before.process_identity!=after.process_identity
-            or before.process_identity!=first.get('process_identity') or pid_from_hwnd(win.hwnd)!=first.get('game_pid')
-            or any(not -.05<=time.time()-snap.sampled_ts<=1.5 for snap in (before,after))):return None
+            or first.get('present') is not True or not stack_pair_current(before,after,first.get('process_identity'))
+            or pid_from_hwnd(win.hwnd)!=first.get('game_pid')
+            or any(not native_sample_age_valid(time.time()-snap.sampled_ts) for snap in (before,after))):return None
     identity=first.get('identity')
     if (not isinstance(identity,(list,tuple)) or len(identity)!=7
             or any(type(p) is not int or p<0x10000 for p in identity)):return None
@@ -557,7 +557,7 @@ def _wait_leave_dialog(cfg: AppConfig, win: WindowInfo, *, timeout_s: float = 6.
             return False
         age = time.time() - float(where.stack_sampled_ts or 0)
         return (where.node == 'main_hud'
-                and where.stack_ready and -.5 <= age <= 3)
+                and where.stack_ready and native_sample_age_valid(age, max_age_s=3, future_tolerance_s=.5))
 
     _ = away_clicks
     from mm_assist.life_execute.ui_act import pump_aborted

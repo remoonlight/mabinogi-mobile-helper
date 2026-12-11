@@ -1,6 +1,5 @@
 from native_geometry import synthetic_frame
 
-from mm_assist.platform import match as _image_match
 import time
 from dataclasses import replace
 from types import SimpleNamespace
@@ -156,7 +155,6 @@ def test_recorded_currency_and_underlying_repair_never_authorize_hud_menu(monkey
     reader = SimpleNamespace(read=lambda **_:UiStackSnap(ready=True,
         names=names, sampled_ts=time.time()))
     monkeypatch.setattr(ui_logic,'_main_hud_confirmed',lambda *a, **k:True)
-    monkeypatch.setattr(_image_match, 'match_template', lambda *a, **k: True)
     assert ui_logic.resolve_navigation(image,reader=reader).node == ('unknown' if currency else expected)
 
 
@@ -231,3 +229,5 @@ def test_recovery_only_retires_scroll_after_independent_list_close(monkeypatch, 
             press_esc=lambda:pytest.fail('recovery must not send again'),sleep_fn=lambda _:None)
     assert (key not in skill_list._pending) == (case=='closed')
     assert gates._stage_counts[stage] == (0 if case=='closed' else 1)
+
+pytestmark = pytest.mark.no_images

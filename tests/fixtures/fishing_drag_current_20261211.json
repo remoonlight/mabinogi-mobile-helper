@@ -1,0 +1,48 @@
+{
+  "instruction": "用户指定游戏中上部向上拖动；当前截图两点之间为无遮挡水面",
+  "source_capture": "logs\\fishing_drag_20261211\\current.json",
+  "source_image": "D:\\code\\mabinogi-mobile-helper\\logs\\fishing_drag_20261211\\current_20261211T071246Z.png",
+  "source_image_sha256": "cadb10948929257ff784883e0d92b5942f9c59cc8b01bb03c1ed75c6c43aaf3a",
+  "client_size": [
+    1920,
+    1440
+  ],
+  "client_points": [
+    960,
+    504,
+    960,
+    288
+  ],
+  "normalized_points": [
+    0.5,
+    0.35,
+    0.5,
+    0.2
+  ],
+  "transform": "客户区原图无裁剪，按客户区宽高比例映射；仅已采证4:3宽高比",
+  "game_process": {
+    "pid": 33388,
+    "birth": 134414298281369388,
+    "module_base": 140729567281152,
+    "build_id": "tw-20261202-unity-b1ef9f51",
+    "config_sha256": "48e0d5f03b052a9fd4d1cea16b6968c131dcd785f8e782edfa58cdf9c8a693d4",
+    "module_paths": {
+      "GameAssembly.dll": [
+        140729567281152,
+        "D:\\MabinogiMobile_TW\\appdata\\GameAssembly.dll"
+      ],
+      "UnityPlayer.dll": [
+        140731312635904,
+        "D:\\MabinogiMobile_TW\\appdata\\UnityPlayer.dll"
+      ]
+    },
+    "files": {
+      "GameAssembly.dll": "acfcc855e2e1c50236c712a16bc177ee0b6263f0b04e968cfadc313e0c05afca",
+      "UnityPlayer.dll": "b1ef9f51407c9133b669571dbe7d42c61366ec9bb323d2e1a152e9b00e158213",
+      "global-metadata.dat": "a02b838050139e5982bc9a958ddee90c0869c9b021de1a39d9af1062c8763265"
+    },
+    "verified": true,
+    "reason": "verified"
+  },
+  "game_inputs": 0
+}

@@ -40,7 +40,9 @@ def read_mmml_windows(handle, ga, uiapi_rva, *, budget_s=.18, diagnostics=None, 
     try:
         config=_config();off={k:parse_int(v) for k,v in config['offsets'].items()}
         native={k:parse_int(v) for k,v in load_config()['offsets'].items()}
-        api=resolve_klass(handle,ga,uiapi_rva);offset=o.fields(api)['<System>k__BackingField']
+        api=resolve_klass(handle,ga,uiapi_rva)
+        if not api:raise ValueError('typeinfo_unready')
+        offset=o.fields(api)['<System>k__BackingField']
         if not 0<=offset<=4096:raise ValueError('UI system static offset')
         system=o.typed(o.ptr(o.ptr(api+0xb8)+offset),'UISystem')
         service=o.link(system,'<MMML>k__BackingField','MMMLService')
@@ -57,6 +59,7 @@ def read_mmml_windows(handle, ga, uiapi_rva, *, budget_s=.18, diagnostics=None, 
             return ids,values
         ids,values=arrays(table,128)
         klass=resolve_klass(handle,ga,parse_int(config['semantic_model']['typeinfo_rva']))
+        if not klass:raise ValueError('typeinfo_unready')
         static=o.ptr(klass+0xb8);names=o.ptr(static+off['NameTable.strings'])
         count=o.integer(static+off['NameTable.next_index'])
         if not 0<count<=o.integer(names+0x18)<=1000000:raise ValueError('MMML names bounds')

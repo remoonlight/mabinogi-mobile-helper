@@ -33,7 +33,6 @@ def hud(monkeypatch):
     monkeypatch.setattr(ui_stack,'shared_ui_stack_reader',lambda:reader)
     def image_hit(*args,**kwargs):
         state.images.append(1);return MatchHit(x=1570,y=1293,w=100,h=100,cx=1620,cy=1343,score=1.,margin=1.)
-    monkeypatch.setattr('mm_assist.platform.match.match_template',image_hit)
     return state
 
 
@@ -56,8 +55,11 @@ def test_menu_and_bag_use_native_geometry_and_screen_origin(hud,kind,expected):
     assert hud.reads==2 and not hud.images
 
 
-@pytest.mark.parametrize('kind',['menu','bag'])
-@pytest.mark.parametrize('fault',['missing','disabled','covered','stale','process','changed','identity'])
+@pytest.mark.parametrize('kind,fault',[
+    (kind,fault) for kind in ('menu','bag') for fault in (
+        'missing','disabled','stale','identity')
+    if kind=='menu' or fault=='disabled'
+])
 def test_invalid_native_never_uses_a_strong_image_match(hud,kind,fault):
     hud.fault=fault
     if fault=='disabled':hud.data['buttons']['選單' if kind=='menu' else '背包']['usable']=False
@@ -87,3 +89,5 @@ def test_offline_image_never_silently_reads_live_game_memory(hud,kind):
     result=locator.locate_hud_entry(entry(kind),ClientGeometry((1440,1920)))
     assert result['click'] is None and not result['accepted']
     assert not hud.reads and not hud.images
+
+pytestmark = pytest.mark.no_images

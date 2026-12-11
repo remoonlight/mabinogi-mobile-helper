@@ -47,8 +47,6 @@ def close_memory(monkeypatch,sid='mine'):
 
 @pytest.fixture(autouse=True)
 def forbid_image_and_implicit_live_read(monkeypatch):
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**k:pytest.fail('skill close image recognition'))
-    monkeypatch.setattr('mm_assist.platform.match.match_template',lambda *a,**k:pytest.fail('image recognition'))
     monkeypatch.setattr('mm_assist.memory.readers.ui_stack.shared_ui_stack_reader',lambda *a,**k:pytest.fail('implicit live read'))
 
 
@@ -141,3 +139,5 @@ def test_detail_card_does_not_publish_parent_list_close(monkeypatch,sid):
     view=mod.read_living_skill(1,1,1,1920,1440,budget_s=3)
     assert view==source['fact'] and view['profile']=='skill_detail'
     assert ui_nav.locate_edge(EDGE,FRAME,memory_view=view) is None
+
+pytestmark = pytest.mark.no_images

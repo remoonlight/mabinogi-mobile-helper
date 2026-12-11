@@ -99,7 +99,6 @@ def test_changed_shop_ownership_layout_or_permissions_never_authorize_close(shop
 def test_formal_navigation_and_status_publisher_use_actual_shop_mmml(shop,monkeypatch):
     reader=install(shop,monkeypatch)
     try:
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('cash shop reached image matching'))
         where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
         assert where.node=='cash_shop' and where.mmml_view['profile']=='cash_shop'
         assert ui_nav.locate_edge({'id':'cash_shop_close_main_hud'},None,
@@ -114,7 +113,6 @@ def test_pending_shop_has_no_image_fallback_in_page_or_close_detection(shop,monk
     reader=install(shop,monkeypatch)
     try:
         monkeypatch.setattr(reader,'read_cash_shop_ui',lambda *a,**kw:None)
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('pending shop requested a template'))
         where=ui_logic.resolve_navigation(np.zeros((1440,1920,3),np.uint8),reader=reader)
         assert where.node=='unknown' and where.mmml_view is None
         assert ui_nav.locate_edge({'id':'cash_shop_close_main_hud'},np.zeros((1440,1920,3),np.uint8)) is None
@@ -129,7 +127,6 @@ def test_invalid_explicit_cash_fact_never_reaches_image_fallback(shop,monkeypatc
     elif fault=='present':fact['present']=False
     elif fault=='error':fact['error']='changed'
     else:fact['diagnostic_only']=True
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('invalid cash fact reached template'))
     assert ui_nav.locate_edge({'id':'cash_shop_close_main_hud'},None,memory_view=fact,client_size=(1920,1440)) is None
 
 
@@ -170,3 +167,5 @@ def test_shared_cash_api_discards_a_changed_process_binding(shop,monkeypatch):
         assert reader.read_cash_shop_ui(1920,1440,diagnostics=diagnostic) is None
         assert diagnostic['error']=='process_binding_changed'
     finally:reader._h=None
+
+pytestmark = pytest.mark.no_images

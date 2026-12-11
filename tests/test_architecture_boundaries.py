@@ -51,8 +51,37 @@ def test_ocr_backend_retired():
         assert not any(name.startswith(('rapidocr', 'onnxruntime')) for name in _imports(path))
 
 
+def _visual_dependencies(source):
+    hits = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module == 'mm_assist.platform.match':
+            hits.extend(alias.name for alias in node.names if alias.name in {'match_template', '*'})
+        if isinstance(node, ast.Call):
+            name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, 'attr', '')
+            if name in {'match_template', 'ocr_image', '_match'}:
+                hits.append(name)
+            if name == 'getattr' and len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
+                if node.args[1].value in {'match_template', 'ocr_image'}:
+                    hits.append(node.args[1].value)
+    return hits
+
+
+def test_native_production_has_no_image_or_ocr_dependency():
+    hits = {str(path.relative_to(ROOT)): found for path in SRC.rglob('*.py')
+            if (found := _visual_dependencies(path.read_text('utf8')))}
+    assert hits == {}
+
+
+def test_visual_dependency_guard_catches_import_alias_and_call():
+    assert _visual_dependencies('from mm_assist.platform.match import match_template as probe')
+    assert _visual_dependencies('match.match_template(frame)')
+    assert _visual_dependencies('ocr_image(frame)')
+    assert _visual_dependencies("getattr(match, 'match_template')(frame)")
+    assert not _visual_dependencies('from mm_assist.platform.match import MatchHit')
+
+
 def test_openprocess_is_readonly():
-    write = 0x0008 | 0x0020  # PROCESS_VM_WRITE | PROCESS_VM_OPERATION
+    write = 0x0008 | 0x0020
     assert PROCESS_VM_READ == 0x0010
     assert PROCESS_QUERY_INFORMATION == 0x0400
     assert (PROCESS_VM_READ | PROCESS_QUERY_INFORMATION) & write == 0

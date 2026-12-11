@@ -20,7 +20,6 @@ def native_detail_only(monkeypatch):
         pytest.fail('native detail requested a legacy path or real input preparation')
     monkeypatch.setattr(ui_act, 'pump_aborted', lambda: False)
     monkeypatch.setattr(ui_act, 'prepare_to', forbidden)
-    monkeypatch.setattr('mm_assist.platform.match.match_template', forbidden)
 
 
 @pytest.mark.parametrize('path', [CURRENT, OLD])
@@ -70,3 +69,5 @@ def test_insect_wrong_or_incomplete_page_refuses_input(missing, monkeypatch):
     monkeypatch.setattr(ui_logic, 'read_inspect_record', lambda **kw: {'node': f'gather_detail:{NAME}'})
     result = skill_nearby.execute_skill_nearby(skill_id='insect', item_name=NAME, output=NAME, grab=lambda: image, do_click=lambda *xy: clicks.append(xy) or True, defer_completion=True, resolve=native_resolve)
     assert not result.ok and (not result.action_issued) and (clicks == [])
+
+pytestmark = pytest.mark.no_images

@@ -95,7 +95,6 @@ def test_outside_region_requires_free_current_geometry(menu,monkeypatch,fault):
 def test_menu_formal_navigation_and_status_share_owned_outside_point(menu,monkeypatch):
     reader=install(menu,monkeypatch)
     try:
-        monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('native menu requested image'))
         where=ui_logic.resolve_navigation(None,reader=reader,native_only=True,client_size=(1920,1440))
         assert where.node=='overlay' and where.source=='direct+mem' and where.mmml_view['profile']=='quick_navigator'
         assert ui_nav.locate_edge({'id':'overlay_x_main_hud'},None,memory_view=where.mmml_view,client_size=(1920,1440))==(960,114)
@@ -127,7 +126,6 @@ def test_pre_map_menu_close_needs_no_ocr_escape_or_fixed_point(menu,monkeypatch,
     forbidden=lambda *a,**kw:pytest.fail('menu requested OCR, image, escape or fixed point')
     monkeypatch.setattr(maps,'_steal_focus_allowed',lambda:False)
     monkeypatch.setattr(maps,'_foreground_grab',grab);monkeypatch.setattr(maps,'_click',click)
-    monkeypatch.setattr(ui_nav,'_match',forbidden)
     monkeypatch.setattr(repair_dialog,'click_skip_dialog',lambda *a,**kw:False)
     monkeypatch.setattr('mm_assist.perception.network_retry.observe_network_retry',lambda *a,**kw:None)
     monkeypatch.setattr('mm_assist.safety.input.press_escape',forbidden)
@@ -153,7 +151,6 @@ def test_explicit_menu_fact_uses_same_gate_for_navigation_and_spot(menu,fault):
 def test_pending_menu_fact_cannot_fall_back_to_parent_page(menu,monkeypatch,native_only):
     reader=install(menu,monkeypatch)
     monkeypatch.setattr(reader,'read_quick_navigator_ui',lambda *a,**kw:None)
-    monkeypatch.setattr(ui_nav,'_match',lambda *a,**kw:pytest.fail('pending menu requested image'))
     try:
         where=ui_logic.resolve_navigation(np.zeros((1440,1920,3),np.uint8),reader=reader,native_only=native_only)
         assert where.node=='unknown' and where.mmml_view is None
@@ -166,3 +163,5 @@ def test_map_snapshot_preserves_capture_and_tuple_without_ocr(monkeypatch):
     monkeypatch.setattr('mm_assist.nav.compat.check_abort',lambda:None)
     result=maps.snap(AppConfig(),win)
     assert result[0] is win and result[1] is frame and result[2:]==([],None)
+
+pytestmark = pytest.mark.no_images
